@@ -12,7 +12,7 @@ import { mountAttachMenu } from './attach.js';
 import { h, mountKidParentPanel } from './kendra-parent.js';
 import { createApprovedStage, createApprovedAssetControls, initApprovedPresence } from './approved-presence.js';
 import { configureCharacterSync } from './character-sync.js';
-import { mountLanguageButtons, uiLabel, currentLanguage, kidText, kidNotice } from './language-buttons.js';
+import { mountLanguageButtons, uiLabel, currentLanguage, kidText, kidNotice, kidError } from './language-buttons.js';
 import { mountGuardianAngel } from './guardian-angel-ui.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 
@@ -164,7 +164,7 @@ function renderPair(message = '') {
     instruction.textContent = kt('Pídele a papá el código para activar Kendra en este aparato.');
     code.setAttribute('aria-label', kt('Código de papá'));
     activate.textContent = kt('Activar');
-    error.textContent = kt(message);
+    error.textContent = kidError(message);
   }
   mountLanguageButtons(languageHost, 'kendra', { onChange: localize });
   localize();
@@ -179,7 +179,7 @@ function renderPair(message = '') {
     else {
       activate.disabled = false;
       message = result.status === 0 ? 'Parece que no hay internet. Inténtalo en un ratito.' : (result.body.error || 'No pude activarlo. Inténtalo otra vez.');
-      error.textContent = kt(message);
+      error.textContent = kidError(message);
       code.focus();
     }
   });
@@ -428,7 +428,7 @@ function buildChat() {
       add('pet', kidNotice(result.body.reply));
       speak(kidNotice(result.body.reply));
       if (result.body.blocked === 'access') showLock(result.body.reply);
-    } else add('pet', result.body.error || kt('Uy, no pude responder. ¿Lo intentamos otra vez?'));
+    } else add('pet', kidError(result.body.error) || kt('Uy, no pude responder. ¿Lo intentamos otra vez?'));
   });
   const root = h('div', { class: 'chat' }, h('div', { class: 'card' }, msgs), form);
   return { root, msgs, localize:()=>{input.placeholder=kt('Escribe o dicta…');input.setAttribute('aria-label',kt('Mensaje'));send.textContent=kt('Enviar');mic.setAttribute('aria-label',kt('Hablar en vez de escribir'));} };
@@ -443,7 +443,7 @@ function tabDia() {
     event.preventDefault();
     if (!agendaInput.value.trim()) return;
     const result = await api('POST', '/api/kid/agenda', { text: agendaInput.value });
-    if (result.status === 201) { flash(kt('¡Apuntado! Te lo recordaré. ✨')); await load(); } else agendaMsg.textContent = result.body.error || kt('No pude apuntarlo.');
+    if (result.status === 201) { flash(kt('¡Apuntado! Te lo recordaré. ✨')); await load(); } else agendaMsg.textContent = kidError(result.body.error) || kt('No pude apuntarlo.');
   });
   out.push(h('section', { class: 'card' },
     h('h2', {}, kt('📅 Mi agenda')),
@@ -461,13 +461,13 @@ function tabDia() {
     event.preventDefault();
     if (!taskInput.value.trim()) return;
     const result = await api('POST', '/api/kid/tasks', { title: taskInput.value, ...(taskDue.value ? { due: taskDue.value } : {}) });
-    if (result.status === 201) { flash(kt('Tarea añadida.')); await load(); } else taskMsg.textContent = result.body.error || kt('No pude añadirla.');
+    if (result.status === 201) { flash(kt('Tarea añadida.')); await load(); } else taskMsg.textContent = kidError(result.body.error || 'No pude añadirla.');
   });
   out.push(h('section', { class: 'card' },
     h('h2', {}, kt('✏️ Mis tareas')),
     view.tasks.all.length === 0 ? h('p', { class: 'muted' }, kt('¡Nada pendiente! 🎉')) : h('ul', { class: 'list' }, view.tasks.all.map((task) => h('li', { style: 'align-items:flex-start;flex-wrap:wrap' },
       h('label', { class: 'check grow' },
-        h('input', { type: 'checkbox', onChange: async (event) => { const result = await api('POST', `/api/kid/tasks/${task.id}/status`, { status: 'hecha' }); if(result.status===200){ flash(kt('¡Bien hecho!')); await load(); } else { event.target.checked=false; flash(result.body.error || kt('No pude guardar la tarea.')); } } }),
+        h('input', { type: 'checkbox', onChange: async (event) => { const result = await api('POST', `/api/kid/tasks/${task.id}/status`, { status: 'hecha' }); if(result.status===200){ flash(kt('¡Bien hecho!')); await load(); } else { event.target.checked=false; flash(kidError(result.body.error) || kt('No pude guardar la tarea.')); } } }),
         h('span', {}, task.title, task.due ? h('small', {}, ' · '+dateLabel(task.due)+(lateIds.has(task.id)?kt(' (¡ya pasó!)'):'')) : null)),
       task.steps && task.steps.length > 0 ? h('ul', { class: 'list', style: 'inline-size:100%' }, task.steps.map((step, index) => h('li', {},
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: step.done, onChange: async () => { await api('POST', `/api/kid/tasks/${task.id}/step`, { index }); await load(); } }), h('span', { class: step.done ? 'done' : '' }, step.text))))) : null))),
@@ -697,7 +697,7 @@ function openProfile() {
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'primary', onClick: async () => {
         const result = await api('PUT', '/api/kid/profile', { displayName: name.value, icon: draft.icon, theme: draft.theme, companionId: draft.companionId });
-        if (result.status === 200) { sheet.remove(); chat = null; await load(); flash(kt('¡Listo! Ahora es todo tuyo. 🌈')); } else error.textContent = result.body.error || kt('No pude guardarlo.');
+        if (result.status === 200) { sheet.remove(); chat = null; await load(); flash(kt('¡Listo! Ahora es todo tuyo. 🌈')); } else error.textContent = kidError(result.body.error) || kt('No pude guardarlo.');
       } }, kt('Guardar')),
       h('button', { type: 'button', onClick: () => sheet.remove() }, kt('Cancelar')))));
   document.body.append(sheet);
@@ -719,7 +719,7 @@ function openParent() {
     event.preventDefault();
     const result = await api('POST', '/api/kid/parent/unlock', { pin: pin.value });
     pin.value = '';
-    if (result.status !== 200) { error.textContent = result.body.error || 'No se pudo abrir.'; return; }
+    if (result.status !== 200) { error.textContent = kidError(result.body.error || 'No se pudo abrir.'); return; }
     const unlockToken = result.body.unlockToken;
     timer = setTimeout(close, Math.max(10_000, new Date(result.body.expiresAt).getTime() - Date.now()));
     const host = h('div');

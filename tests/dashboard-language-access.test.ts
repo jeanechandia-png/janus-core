@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 // @ts-expect-error Browser ESM component without a declaration file.
-import { LANGUAGES, currentLanguage, uiLabel, kidText, kidNotice } from '../apps/pwa/language-buttons.js';
+import { LANGUAGES, currentLanguage, uiLabel, kidText, kidNotice, kidError } from '../apps/pwa/language-buttons.js';
 
 const text = (path: string) => readFileSync(path, 'utf8');
 
@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v39/);
+  assert.match(sw, /janus-shell-v40/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -300,4 +300,20 @@ test('Founder static localizations preserve route identifiers and private values
  assert.equal(ft('Sin eventos'),'Geen afspraken');
  assert.equal(ft('mi texto privado sin traducción'),'mi texto privado sin traducción');
  assert.equal(ft('ingresos'),'ingresos');
+});
+
+test('Known runtime errors localize only for Dutch; unknown text and Spanish are preserved',()=>{
+  assert.equal(kidError('El área de padres está bloqueada. Introduce el PIN.','nl'),'De ouderzone is vergrendeld. Voer de pincode in.');
+  assert.equal(kidError('PIN incorrecto. Te quedan 1 intentos.','nl'),'Onjuiste pincode. Je hebt nog 1 poging.');
+  assert.equal(kidError('PIN incorrecto. Te quedan 3 intentos.','nl'),'Onjuiste pincode. Je hebt nog 3 pogingen.');
+  assert.equal(kidError('Bloqueado por seguridad. Prueba de nuevo en 5 min.','nl'),'Om veiligheidsredenen geblokkeerd. Probeer het over 5 min. opnieuw.');
+  assert.equal(kidError('Respuesta no válida.','es'),'Respuesta no válida.');
+  assert.equal(kidError('Mensaje privado: PIN incorrecto. Te quedan 3 intentos.','nl'),'Mensaje privado: PIN incorrecto. Te quedan 3 intentos.');
+  assert.equal(kidError('constructor','nl'),'constructor');
+  assert.equal(kidError(undefined,'nl'),undefined);
+  const parent=text('apps/pwa/kendra-parent.js');
+  assert.match(parent,/kidError\(result\.body\.error,locale\(\)\)/);
+  assert.match(parent,/De actie is niet gelukt/);
+  assert.match(parent,/De afspraken blijven behouden/);
+  assert.match(text('apps/pwa/kendra.js'),/kidError\(result\.body\.error\)/);
 });

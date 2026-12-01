@@ -312,3 +312,58 @@ export function kidNotice(value,language=currentLanguage('kendra')){
  if(m)return 'Je tijd voor deze activiteit is op. Je kunt iets anders leuks doen. 🎈';
  return value;
 }
+
+// Closed catalog of runtime-owned errors; unknown text is preserved verbatim.
+const KID_ERRORS_NL=Object.freeze({
+  "Se cambió a la vez desde otro sitio. Inténtalo otra vez.": "Er is tegelijkertijd ergens anders een wijziging aangebracht. Probeer het opnieuw.",
+  "Este dispositivo no está emparejado.": "Dit apparaat is niet gekoppeld.",
+  "Este dispositivo no está emparejado o fue desactivado.": "Dit apparaat is niet gekoppeld of is gedeactiveerd.",
+  "Identificador de niña no válido.": "Ongeldige profiel-ID.",
+  "El área de padres está bloqueada. Introduce el PIN.": "De ouderzone is vergrendeld. Voer de pincode in.",
+  "Demasiados intentos. Espera unos minutos.": "Te veel pogingen. Wacht een paar minuten.",
+  "Ese código no sirve o ya caducó. Pídele a papá uno nuevo.": "Deze code is ongeldig of verlopen. Vraag papa om een nieuwe.",
+  "Respuesta no válida.": "Ongeldig antwoord.",
+  "Ese personaje todavía no está listo.": "Dat personage is nog niet klaar.",
+  "Estado no válido.": "Ongeldige status.",
+  "Paso no válido.": "Ongeldige stap.",
+  "Escribe o dicta algo.": "Schrijf of spreek iets in.",
+  "Un adjunto ya no existe.": "Een bijlage bestaat niet meer.",
+  "Actividad no válida.": "Ongeldige activiteit.",
+  "No entendí la fecha. Prueba: «el sábado tengo el cumple de mi prima».": "Ik begreep de datum niet. Probeer: ‘zaterdag is mijn nichtje jarig’.",
+  "La agenda está llena.": "De agenda is vol.",
+  "Hay demasiadas tareas. Termina algunas primero.": "Er zijn te veel taken. Rond er eerst een paar af.",
+  "Hay demasiados proyectos.": "Er zijn te veel projecten.",
+  "Ya tienes muchos intereses.": "Je hebt al veel interesses.",
+  "Esa criatura no existe.": "Dat vriendje bestaat niet.",
+  "Todavía no hay PIN de padres. Créalo desde el panel de Janus.": "Er is nog geen ouderpincode. Maak er een aan via het Janus-paneel.",
+  "No encontrado.": "Niet gevonden.",
+  "Elige un ejercicio de Janus School.": "Kies een oefening van Janus School.",
+  "Visibilidad no válida.": "Ongeldige zichtbaarheidsinstelling.",
+  "Zona horaria no válida.": "Ongeldige tijdzone.",
+  "Zona horaria desconocida.": "Onbekende tijdzone.",
+  "La zona necesita nombre, latitud y longitud válidos.": "De locatie heeft een geldige naam, breedtegraad en lengtegraad nodig.",
+  "Los minutos extra deben estar entre 0 y 120.": "De extra minuten moeten tussen 0 en 120 liggen.",
+  "La lista está llena; retira cosas antiguas.": "De lijst is vol; verwijder oude items.",
+  "Decisión no válida.": "Ongeldige beslissing.",
+  "Ese especialista no está en su equipo.": "Die specialist maakt geen deel uit van haar zorgteam.",
+  "El equipo está lleno.": "Het zorgteam is vol.",
+  "Especialista no encontrado.": "Specialist niet gevonden.",
+  "Dispositivo no encontrado.": "Apparaat niet gevonden.",
+  "Datos no válidos.": "Ongeldige gegevens.",
+  "Escribe el nombre del especialista.": "Voer de naam van de specialist in.",
+  "Especialidad no válida.": "Ongeldige specialisatie.",
+  "El teléfono solo puede llevar números, espacios, +, - y paréntesis.": "Het telefoonnummer mag alleen cijfers, spaties, +, - en haakjes bevatten.",
+  "El correo no es válido.": "Het e-mailadres is ongeldig.",
+  "No pude activarlo. Inténtalo otra vez.": "Activeren is niet gelukt. Probeer het opnieuw.",
+  "No pude añadirla.": "Toevoegen is niet gelukt.",
+  "No se pudo abrir.": "Openen is niet gelukt."
+});
+export function kidError(value,language=currentLanguage('kendra')){
+ if(language!=='nl'||typeof value!=='string')return value;
+ if(Object.hasOwn(KID_ERRORS_NL,value))return KID_ERRORS_NL[value];
+ let m=/^Bloqueado por seguridad\. Prueba de nuevo en (\d+) min\.$/u.exec(value);
+ if(m)return 'Om veiligheidsredenen geblokkeerd. Probeer het over '+m[1]+' min. opnieuw.';
+ m=/^PIN incorrecto\. Te quedan (\d+) intentos\.$/u.exec(value);
+ if(m)return 'Onjuiste pincode. Je hebt nog '+m[1]+(m[1]==='1'?' poging.':' pogingen.');
+ return kidText(value,language);
+}

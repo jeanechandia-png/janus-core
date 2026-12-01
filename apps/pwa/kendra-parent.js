@@ -1,4 +1,4 @@
-import { currentLanguage } from './language-buttons.js';
+import { currentLanguage, kidError } from './language-buttons.js';
 /**
  * Panel de padres del dashboard de la niña (pieza reutilizable).
  *
@@ -277,7 +277,12 @@ export function mountKidParentPanel(host, options) {
   const { request, mode = 'pin', kidId = 'kendra', onClose } = options;
   const founder = mode === 'founder';
   const locale=()=>currentLanguage(founder?'founder':'kendra');
-  const pt=value=>locale()==='nl'?(PARENT_NL[value]??value):value;
+  const pt=value=>locale()==='nl'&&Object.hasOwn(PARENT_NL,value)?PARENT_NL[value]:value;
+  const errorLabel=(result, fallback)=>typeof result.body?.error==='string' && result.body.error
+    ? kidError(result.body.error,locale()) : fallback;
+  const httpFailure=(status,load=false)=>locale()==='nl'
+    ? (load?'Laden is niet gelukt':'De actie is niet gelukt')+` (HTTP ${status}).`
+    : (load?'No se pudo cargar':'No se pudo')+` (HTTP ${status}).`;
   const kidParam = founder ? `kidId=${encodeURIComponent(kidId)}` : '';
   let destroyed = false;
   let overview = null;
@@ -292,7 +297,7 @@ export function mountKidParentPanel(host, options) {
       notice = okMessage ?? pt('Hecho.');
       await load();
     } else {
-      notice = (result.body && result.body.error) || `No se pudo (HTTP ${result.status}).`;
+      notice = errorLabel(result,httpFailure(result.status));
       render();
     }
     return result;
@@ -302,11 +307,11 @@ export function mountKidParentPanel(host, options) {
     const result = await request('GET', founder ? `/api/parent/kid/overview?${kidParam}` : '/api/parent/kid/overview');
     if (destroyed) return;
     if (result.status === 403 || result.status === 401) {
-      host.replaceChildren(h('p', { class: 'kp-error' }, (result.body && result.body.error) || pt('El área de padres está bloqueada.')));
+      host.replaceChildren(h('p', { class: 'kp-error' }, errorLabel(result,pt('El área de padres está bloqueada.'))));
       return;
     }
     if (result.status !== 200) {
-      host.replaceChildren(h('p', { class: 'kp-error' }, (result.body && result.body.error) || `No se pudo cargar (HTTP ${result.status}).`));
+      host.replaceChildren(h('p', { class: 'kp-error' }, errorLabel(result,httpFailure(result.status,true))));
       return;
     }
     overview = result.body;
@@ -552,7 +557,7 @@ export function mountKidParentPanel(host, options) {
       provider.email ? h('div', { class: 'kp-muted' }, provider.email) : null,
       provider.address ? h('div', { class: 'kp-muted' }, provider.address) : null,
       provider.notes ? h('div', { class: 'kp-muted' }, provider.notes) : null,
-      h('button', { type: 'button', class: 'kp-small', onClick: () => { if (confirm(`¿Quitar a ${provider.name} del equipo? Sus citas se conservan.`)) act('DELETE', url(`/api/parent/kid/care-team/${provider.id}`), undefined, pt('Quitado del equipo.')); } }, pt('Quitar')));
+      h('button', { type: 'button', class: 'kp-small', onClick: () => { if (confirm(locale()==='nl'?`${provider.name} uit het team verwijderen? De afspraken blijven behouden.`:`¿Quitar a ${provider.name} del equipo? Sus citas se conservan.`)) act('DELETE', url(`/api/parent/kid/care-team/${provider.id}`), undefined, pt('Quitado del equipo.')); } }, pt('Quitar')));
     return h('section', { class: 'kp-card' },
       h('h3', {}, pt('Equipo que cuida a ')+overview.profile.displayName),
       h('p', { class: 'kp-muted' }, pt('Médicos, logopedia, Kentalis, Youz… Ella solo ve el nombre y el centro, nunca teléfonos ni notas.')),
@@ -626,7 +631,7 @@ export function mountKidParentPanel(host, options) {
         device.revokedAt ? null : h('button', { type: 'button', class: 'kp-small kp-danger', onClick: () => act('DELETE', `/api/parent/kid/devices/${device.id}`, undefined, pt('Dispositivo desactivado.')) }, pt('Desactivar'))))),
       h('button', { type: 'button', onClick: async () => {
         const result = await request('POST', '/api/parent/kid/pairing', { kidId });
-        codeBox.textContent = result.status === 201 ? pt('Código: ')+result.body.code+pt(' (10 min, un solo uso). Escríbelo en el dispositivo de ella.') : ((result.body && result.body.error) || pt('No se pudo crear el código.'));
+        codeBox.textContent = result.status === 201 ? pt('Código: ')+result.body.code+pt(' (10 min, un solo uso). Escríbelo en el dispositivo de ella.') : errorLabel(result,pt('No se pudo crear el código.'));
       } }, pt('Emparejar un dispositivo nuevo')),
       codeOut,
       h('form', { class: 'kp-form', onSubmit: async (event) => {
