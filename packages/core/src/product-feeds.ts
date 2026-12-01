@@ -32,6 +32,13 @@ export type ProductFeedReader = (source: ProductFeedSource) => Promise<unknown>;
 const idPattern = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const envPattern = /^[A-Z][A-Z0-9_]{2,63}$/;
 const REQUEST_STATUSES = new Set(['new', 'read', 'handled', 'closed']);
+const FEED_MAX_AGE_MS = 300_000;
+const FEED_CLOCK_SKEW_MS = 60_000;
+/** Igual que el diagnóstico de integraciones: no tratar un feed viejo o futuro como vigente. */
+function isCurrentFeed(generatedAt: string, nowMs: number): boolean {
+  const age = nowMs - Date.parse(generatedAt);
+  return Number.isFinite(age) && age >= -FEED_CLOCK_SKEW_MS && age <= FEED_MAX_AGE_MS;
+}
 const clip = (value: unknown, max: number) => (typeof value === 'string' ? value : '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const count = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 1_000_000 ? value as number : NaN);
 
@@ -103,8 +110,16 @@ export class ProductFeedSync {
         try {
           const feed = parseProductFeed(await this.options.read(source), source.productId);
           this.states.set(source.productId, { feed, lastSuccess: at, lastAttempt: at });
+          const receivedAtMs = this.now().getTime();
+          // Conservar la lectura histórica, pero no generar avisos ni consumir IDs
+          // hasta recibir una fuente vigente. Así una lectura obsoleta no oculta
+          // una solicitud válida en la siguiente actualización.
+          if (!isCurrentFeed(feed.generatedAt, receivedAtMs)) continue;
           const firstLook = !this.baselined.has(source.productId);
           for (const request of feed.requests) {
+            const createdAtMs = Date.parse(request.createdAt);
+            if (createdAtMs > receivedAtMs + FEED_CLOCK_SKEW_MS ||
+                createdAtMs > Date.parse(feed.generatedAt) + FEED_CLOCK_SKEW_MS) continue;
             const key = source.productId + ':' + request.id;
             if (this.notified.has(key)) continue;
             this.notified.add(key);
@@ -124,12 +139,13 @@ export class ProductFeedSync {
   }
 
   snapshot() {
+    const nowMs = this.now().getTime();
     const products = this.options.sources.map((source) => {
       const state = this.states.get(source.productId) ?? {};
       const feed = state.feed;
       return {
         productId: source.productId, name: source.name, openUrl: source.openUrl ?? null,
-        state: !source.url ? 'not_connected' : feed ? (state.error ? 'stale' : 'live') : (state.error ?? 'pending'),
+        state: !source.url ? 'not_connected' : feed ? (state.error || !isCurrentFeed(feed.generatedAt, nowMs) ? 'stale' : 'live') : (state.error ?? 'pending'),
         lastSuccess: state.lastSuccess ?? null, lastAttempt: state.lastAttempt ?? null,
         generatedAt: feed?.generatedAt || null,
         customers: feed?.customers ?? null,

@@ -1,5 +1,10 @@
 # START HERE — Janus
 
+## CONTINUIDAD DE DESARROLLO — 01 diciembre 2026
+
+**Producto único:** `jeanechandia-png/janus-core`. La actualización #97 está fusionada en main `480a0b9` (24-nov). La PR #98 existente contiene la evolución posterior de Founder/Kendra, 3D, localización y pruebas; su HEAD entrante `5363f41` pasó Core CI 45663431794 y Dashboard CI 45663431421. Esta es una referencia histórica, no un HEAD fijo. Antes de trabajar, recuperar el HEAD actual de la PR #98 y comprobar que contiene el main actual; leer el primer bloque de `docs/STATE.md`. No crear otra rama ni otra dashboard para este frente. No confundir CI con aprobación visual, instalación física, conexión real o autorización de merge. La PR sigue en borrador hasta superar sus filtros.
+
+
 ## ÚLTIMO MAIN CERTIFICADO — 20 noviembre 2026, después de PR #88
 
 **Un solo JANUS:** `jeanechandia-png/janus-core`, siempre desde `origin/main` remoto vigente. PR #88 **fusionada** (`1cca7df31333cb2ff10fdf6393c96b54c81e1dcb`) sobre PR #87 y visuales Claude aprobados; CI Core de main `44693093002` SUCCESS; CI A/B `44691655974` SUCCESS. Se portaron selectivamente los módulos de verdad, voz Janus/Melanie, contratos 538, Forge GLB, Termux y seguridad infantil, **sin copiar dashboards**. No confundir CI con aceptación acústica/dispositivo real ni contratos inventariados con verificados: 536 todavía carecen de evidencia individual. PR #83 histórica sigue abierta/conflictiva, no fusionarla entera. Ver `docs/STATE.md` y `docs/handoffs/2026-11-20-janus-selective-pr83-reconciliation.md`. Los SHAs aquí son historia, no HEAD permanente.
