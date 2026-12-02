@@ -415,6 +415,7 @@ export function createKidRoutes(deps: KidRoutesDeps) {
       // ── Parte de la niña ───────────────────────────────────────────────────────────────────────────────
       if (path.startsWith('/api/kid/')) {
         const kid = kidSession(request);
+        const replyText = (message: string) => localizeKidMessage(message, deps.headerValue(request,'x-janus-language')==='nl'?'nl':'es');
 
         if (method === 'GET' && path === '/api/kid/state') {
           const { state } = loadState(kid.kidId);
@@ -646,17 +647,17 @@ export function createKidRoutes(deps: KidRoutesDeps) {
           const access = accessFor(state, 'home', at);
           if (!access.allowed) { json(response, 200, { ok: true, status: 'blocked', message: access.message }); return true; }
           const command = parseHomeCommand(text);
-          if (!command) { json(response, 200, { ok: true, status: 'unknown', message: 'No entendí qué quieres hacer en la casa. Prueba: «apaga la luz de la cama».' }); return true; }
+          if (!command) { json(response, 200, { ok: true, status: 'unknown', message: replyText('No entendí qué quieres hacer en la casa. Prueba: «apaga la luz de la cama».') }); return true; }
           const resolution = resolveHomeCommand(command, deps.homeInventory?.() ?? [], state.settings.home);
-          if (resolution.status !== 'ok') { json(response, 200, { ok: true, ...resolution }); return true; }
+          if (resolution.status !== 'ok') { json(response, 200, { ok: true, ...resolution, message: replyText(resolution.message) }); return true; }
           if (!deps.homeExecutor) {
             store.kidAppendActivity({ kidId: kid.kidId, at: at.toISOString(), category: 'home', seconds: 0, detail: `[sin ejecutar: la casa aún no está conectada] ${resolution.summary}` });
-            json(response, 200, { ok: true, status: 'dormant', message: 'Todavía no estoy conectado a las luces de la casa. Se lo digo a papá. 💡', planned: resolution.summary });
+            json(response, 200, { ok: true, status: 'dormant', message: replyText('Todavía no estoy conectado a las luces de la casa. Se lo digo a papá. 💡'), planned: resolution.summary });
             return true;
           }
           const result = await deps.homeExecutor.execute(resolution.actions);
           store.kidAppendActivity({ kidId: kid.kidId, at: at.toISOString(), category: 'home', seconds: 0, detail: `${result.ok ? '' : '[falló] '}${resolution.summary}` });
-          json(response, 200, { ok: true, status: result.ok ? 'done' : 'failed', message: result.ok ? resolution.summary : 'No pude hacerlo ahora. Se lo digo a papá.' });
+          json(response, 200, { ok: true, status: result.ok ? 'done' : 'failed', message: result.ok ? resolution.summary : replyText('No pude hacerlo ahora. Se lo digo a papá.') });
           return true;
         }
 
@@ -665,7 +666,7 @@ export function createKidRoutes(deps: KidRoutesDeps) {
           const text = typeof body.text === 'string' ? body.text.trim().slice(0, 200) : '';
           const { state } = loadState(kid.kidId);
           const intent = parseMediaRequest(text);
-          if (!intent) { json(response, 200, { ok: true, status: 'unknown', message: 'No entendí. Prueba: «ponme vídeos de baile».' }); return true; }
+          if (!intent) { json(response, 200, { ok: true, status: 'unknown', message: replyText('No entendí. Prueba: «ponme vídeos de baile».') }); return true; }
           const category: KidActivityCategory = intent.kind === 'youtube.open' ? 'youtube' : 'tv';
           const access = accessFor(state, category, at);
           if (!access.allowed) { json(response, 200, { ok: true, status: 'blocked', message: access.message }); return true; }
@@ -673,17 +674,17 @@ export function createKidRoutes(deps: KidRoutesDeps) {
           if (decision.decision === 'needs-parent') {
             const duplicate = state.mediaRequests.some((request) => request.status === 'pending' && request.text === decision.requestText);
             if (!duplicate) mutate(kid.kidId, (current) => ({ mediaRequests: [...current.mediaRequests, { id: newId('mreq'), text: decision.requestText, at: at.toISOString(), status: 'pending' as const }].slice(-CAPS.mediaRequests) }));
-            json(response, 200, { ok: true, status: 'needs-parent', message: decision.message });
+            json(response, 200, { ok: true, status: 'needs-parent', message: replyText(decision.message) });
             return true;
           }
-          if (decision.decision === 'deny') { json(response, 200, { ok: true, status: 'denied', message: decision.message }); return true; }
+          if (decision.decision === 'deny') { json(response, 200, { ok: true, status: 'denied', message: replyText(decision.message) }); return true; }
           if (intent.kind !== 'youtube.open') {
             // Tele y Netflix: aún sin conexión al equipo (POR CONFIRMAR: modelo de tele y método de control).
             store.kidAppendActivity({ kidId: kid.kidId, at: at.toISOString(), category: 'tv', seconds: 0, detail: `[sin ejecutar: la tele aún no está conectada] ${intent.kind}` });
-            json(response, 200, { ok: true, status: 'dormant', message: 'Todavía no estoy conectado a la tele. Se lo digo a papá. 📺' });
+            json(response, 200, { ok: true, status: 'dormant', message: replyText('Todavía no estoy conectado a la tele. Se lo digo a papá. 📺') });
             return true;
           }
-          json(response, 200, { ok: true, status: 'allow', message: decision.message, videos: (decision.videos ?? []).map((video) => ({ id: video.id, label: video.label, embedUrl: youtubeEmbedUrl(video.id) })) });
+          json(response, 200, { ok: true, status: 'allow', message: replyText(decision.message), videos: (decision.videos ?? []).map((video) => ({ id: video.id, label: video.label, embedUrl: youtubeEmbedUrl(video.id) })) });
           return true;
         }
 

@@ -171,16 +171,32 @@ test('dashboard de la niña: emparejamiento, PIN parental, filtros, casa latente
     assert.ok(typeof fine.body.reply === 'string' && fine.body.reply.length > 0);
     assert.equal((await call('POST', '/api/kid/chat', kid, { text: '   ' })).status, 400);
 
+    const dutchKid = {...kid, 'x-janus-language':'nl'};
+    const disabledNl = await call('POST', '/api/kid/home', dutchKid, {text:'apaga la luz de la cama'});
+    assert.equal(disabledNl.body.status, 'disabled');
+    assert.equal(disabledNl.body.message, 'De huisbediening staat nu uit. Vraag het aan papa of mama.');
+
     // 7) Casa: apagada por defecto; con política del tutor y sin ejecutor, queda en modo latente (no actúa); la cerradura nunca.
     assert.equal((await call('POST', '/api/kid/home', kid, { text: 'apaga la luz de la cama' })).body.status, 'disabled');
     await call('PUT', '/api/parent/kid/settings', founder, { kidId: 'kendra', home: { enabled: true, allowedRooms: ['cama'], allowedKinds: ['light'] } });
     const dormant = await call('POST', '/api/kid/home', kid, { text: 'apaga la luz de la cama' });
     assert.equal(dormant.body.status, 'dormant');
     assert.match(String(dormant.body.planned), /cama/i);
+    const dormantNl = await call('POST', '/api/kid/home', dutchKid, {text:'apaga la luz de la cama'});
+    assert.equal(dormantNl.body.status, 'dormant');
+    assert.match(dormantNl.body.message, /Er is niets uitgevoerd/);
+    assert.equal(dormantNl.body.planned, dormant.body.planned);
+    const unknownHomeNl = await call('POST', '/api/kid/home', dutchKid, {text:'xyz'});
+    assert.equal(unknownHomeNl.body.status, 'unknown');
+    assert.match(unknownHomeNl.body.message, /Ik begreep niet/);
 
     // 8) Vídeo: YouTube sin lista aprobada → petición al tutor (nunca búsqueda libre).
     const media = await call('POST', '/api/kid/media', kid, { text: 'ponme videos de baile coreano en youtube' });
     assert.equal(media.body.status, 'needs-parent');
+    const mediaNl = await call('POST', '/api/kid/media', dutchKid, {text:'ponme videos de baile coreano en youtube'});
+    assert.equal(mediaNl.body.status, 'needs-parent');
+    assert.match(mediaNl.body.message, /nog niet goedgekeurd|nog geen goedgekeurde/);
+    assert.equal(mediaNl.body.videos, undefined);
 
     // 9) Agenda y tareas.
     const agenda = await call('POST', '/api/kid/agenda', kid, { text: 'mañana a las 5 tengo dentista' });
@@ -286,6 +302,10 @@ test('dashboard de la niña: emparejamiento, PIN parental, filtros, casa latente
     const allowed = await call('POST', '/api/kid/media', kid, { text: 'ponme youtube' });
     assert.equal(allowed.body.status, 'allow');
     assert.match(allowed.body.videos[0].embedUrl, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/);
+    const allowedNl = await call('POST', '/api/kid/media', dutchKid, {text:'ponme youtube'});
+    assert.equal(allowedNl.body.status, 'allow');
+    assert.equal(allowedNl.body.message, 'Dit zijn je goedgekeurde video’s. Kies er een!');
+    assert.deepEqual(allowedNl.body.videos, allowed.body.videos);
     assert.equal((await call('POST', '/api/parent/kid/bonus', founder, { kidId: 'kendra', minutes: 500 })).status, 400);
     assert.equal((await call('POST', '/api/parent/kid/bonus', founder, { kidId: 'kendra', minutes: 15 })).status, 200);
 
