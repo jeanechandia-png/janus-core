@@ -154,6 +154,27 @@ try {
   await page.locator('.vh [data-go=""]').click();
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('portada consulta fuentes privadas reales y no inventa ventas');
+  stage='tablet detail navigation and legibility';
+  for (const id of ['chatbots', 'prioridades', 'familia', 'janus']) {
+    await page.goto(origin + '/dashboard/a#' + id);
+    const header = page.locator('#view > .vh');
+    await header.waitFor();
+    assert.ok(await header.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.top >= 0 && box.bottom <= innerHeight;
+    }), id + ': cabecera visible dentro del viewport');
+    assert.ok(await header.locator('.tb2 em').first().evaluate(el => {
+      const style = getComputedStyle(el);
+      return parseFloat(style.fontSize) >= 13 && Number(style.fontWeight) >= 700;
+    }), id + ': pestañas con cuerpo y grosor legibles');
+    const card = page.locator('#view > .vb .cd').first();
+    assert.equal(await card.evaluate(el => getComputedStyle(el).overflowY), 'auto');
+    await card.dispatchEvent('pointerdown', {pointerType:'touch'});
+    assert.equal(await card.evaluate(el => el.classList.contains('tilt')), false);
+    await header.locator('[data-go=""]').click();
+    await page.locator('[data-layout="approved-option-2"]').waitFor();
+  }
+  ok('pestañas interiores: cabecera, tamaño, panel desplazable y gesto táctil sin inclinación');
   stage='integration readiness with isolated credentials';
   const readiness=await page.evaluate(async()=>{
     const path='/api/founder/integration-readiness';

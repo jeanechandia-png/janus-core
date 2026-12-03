@@ -6,13 +6,34 @@ function parseHash() { const h = decodeURIComponent((location.hash || '').replac
 function render() {
   const M = model(), X = derived(M);
   const dash = document.getElementById('dash'), view = document.getElementById('view');
+  const routeKey = ROUTE.v + '/' + ROUTE.sub;
+  const sameDetail = !view.hidden && view.dataset.renderedRoute === routeKey;
+  const scrollTargets = '.vb, .vb .cd, .vb .tll, .vb .mls, .vb .fls, .vb .lg2, .vb .rls';
+  const panes = sameDetail ? Array.from(view.querySelectorAll(scrollTargets), el => [el.scrollTop, el.scrollLeft]) : [];
+  const previousTabs = sameDetail ? view.querySelector('.tabs')?.scrollLeft : undefined;
   const skin = skinNow(), phone = isPhone() && !(innerWidth >= 780 && innerWidth > innerHeight), isB = skin === 'b';
   const tabletHome = !phone && (!ROUTE.v || ROUTE.v === 'inicio');
   $root.className = 'stage ' + skin + (isB && phone ? ' pl-flow' : '') + (tabletHome ? ' janus-home-layout' : '');
   // A: sin cambios. B: el dashboard de tablet se compone aparte; el resto (teléfono, vistas de detalle, Sala) es el HTML de A con la paleta traducida.
   const sk = (h) => (isB ? SkinMap.mapHtml(h) : h);
   dash.innerHTML = phone ? sk(renderPhoneV(M, X)) : tabletHome ? renderApprovedTabletHome(M, X) : '';
-  if (ROUTE.v && VIEWS[ROUTE.v] && !tabletHome) { view.innerHTML = sk(VIEWS[ROUTE.v](M, X, ROUTE.sub)); view.hidden = false; dash.setAttribute('aria-hidden', 'true'); document.title = 'Janus · ' + ft(TABS.find((t) => t[0] === ROUTE.v)[2]); centerTab(); setTimeout(centerTab, 350); }
+  if (ROUTE.v && VIEWS[ROUTE.v] && !tabletHome) {
+    view.innerHTML = sk(VIEWS[ROUTE.v](M, X, ROUTE.sub));
+    view.hidden = false;
+    view.dataset.renderedRoute = routeKey;
+    dash.setAttribute('aria-hidden', 'true');
+    document.title = 'Janus · ' + ft(TABS.find((t) => t[0] === ROUTE.v)[2]);
+    const tabs = view.querySelector('.tabs');
+    if (sameDetail) {
+      if (tabs && previousTabs !== undefined) tabs.scrollLeft = previousTabs;
+      view.querySelectorAll(scrollTargets).forEach((el, i) => {
+        if (panes[i]) [el.scrollTop, el.scrollLeft] = panes[i];
+      });
+    } else {
+      view.scrollTop = 0;
+      centerTab();
+    }
+  }
   else { view.hidden = true; view.innerHTML = ''; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
   decorate(ROUTE.v || '');
   if (typeof avatarSync === 'function') avatarSync();
@@ -132,6 +153,7 @@ setInterval(() => { if (ST.settings.mode === 'vivo') refreshWeather(); }, 15 * 6
   let cur = null;
   const off = () => { if (cur) { cur.classList.remove('tilt'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); cur = null; } };
   const on = (ev) => {
+    if (ev.pointerType === 'touch') return off(); // Un gesto táctil desplaza, no inclina la tarjeta.
     const v = document.getElementById('view'); if (!v || v.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return off();
     const cd = ev.target.closest && ev.target.closest('#view .cd'); if (cd !== cur) off(); if (!cd) return;
     const r = cd.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width - .5, py = (ev.clientY - r.top) / r.height - .5;
@@ -139,7 +161,7 @@ setInterval(() => { if (ST.settings.mode === 'vivo') refreshWeather(); }, 15 * 6
   };
   document.addEventListener('pointermove', on, { passive: true });
   document.addEventListener('pointerdown', on, { passive: true });
-  document.addEventListener('pointerup', (ev) => { if (ev.pointerType === 'touch') setTimeout(off, 350); }, { passive: true });
+  document.addEventListener('pointercancel', off, { passive: true });
   document.addEventListener('pointerleave', off, { passive: true });
   window.addEventListener('hashchange', off);
 })();

@@ -1,5 +1,9 @@
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
+## Tablet: corrección interior tras prueba física del 3-dic
+
+La tablet mostró Chatbots y Prioridades con cabecera fuera de vista y texto pequeño, y detalle de JANUS con tarjeta recortada. El estado físico previo no pasa aceptación. Este cambio conserva portada, rutas y activos, amplía etiquetas interiores, habilita desplazamiento en tarjetas afectadas, conserva la posición al repintar la misma vista y quita inclinación decorativa en gestos táctiles. Prueba Chromium añadida a la ruta real; falta ejecutar y comprobar en Samsung. No confundir relieve de iconos con carga de criaturas/robots. No se conectaron datos ni se publicó ni actualizó la tablet.
+
 Continuación exacta desde `7db06ac`, mismo repositorio y rama de la PR #98. La Samsung respondió con ese candidato, pero Jean señaló en una foto el acceso dorado de la cabecera. La cápsula antigua provenía de la capa de acceso y no usaba la familia azul `.b3d` de la portada nueva. El acceso compacto reutiliza ahora la misma clase y conserva «Mi equipo» / «Mijn team», estado, contador, etiqueta accesible y destino `/work/team`. La tarjeta del teléfono, accesos, datos y criaturas quedan intactos.
 
 Diez comprobaciones aisladas (DOM simulado, clases, rótulos, destino y reglas CSS) superadas. Se añadió una comprobación de estilo computado para las portadas A/B a la prueba real de Chromium. CI de este cambio y aplicación en Samsung pendientes. No se fusionó, desplegó, creó otra rama o reinstaló nada.
