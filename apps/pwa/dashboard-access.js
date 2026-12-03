@@ -2,7 +2,7 @@ import { mountAppInstall } from './app-install.js';
 import { mountAssistantVoiceControls } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { authHeaders, sessionToken } from './founder-session.js';
+import { authHeaders, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
 import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
@@ -66,6 +66,7 @@ for (const [key, href] of links) {
   const a = document.createElement('a');
   a.textContent = uiLabel('founder', key);
   a.href = href;
+  if (key === 'signIn') a.setAttribute('data-founder-inline', '');
   accessList.append(a);
   linkNodes.set(key, a);
 }
@@ -128,6 +129,83 @@ function refreshLabels() {
 mountLanguageButtons(languageControl, 'founder', { onChange: refreshLabels });
 refreshLabels();
 
+// El acceso habitual conserva el A/B y su URL. Solo el alta inicial usa Controles.
+let founderVerifiedToken = null, founderAuthBusy = false, founderCheckedToken = null;
+let founderNotice = '', showFounderSetup = false;
+const founderCopy = (es, nl) => currentLanguage('founder') === 'nl' ? nl : es;
+function paintFounderEntry() {
+  const valid = founderVerifiedToken && founderVerifiedToken === sessionToken();
+  const greeting = document.querySelector('[data-founder-welcome]');
+  if (greeting) {
+    greeting.hidden = !valid;
+    const line = valid ? founderCopy('Hola, Jan. ¿Cómo estás?', 'Hallo, Jan. Hoe gaat het?') : '';
+    if (greeting.textContent !== line) greeting.textContent = line;
+  }
+  const link = linkNodes.get('signIn');
+  if (link) link.hidden = Boolean(valid);
+  document.querySelectorAll('button[data-founder-inline]').forEach(button => { button.disabled = founderAuthBusy; });
+  const result = document.querySelector('[data-founder-entry-status]');
+  if (result && result.textContent !== founderNotice) result.textContent = founderNotice;
+  const setup = document.querySelector('[data-founder-setup]');
+  if (setup) setup.hidden = !showFounderSetup;
+}
+function founderSessionChanged() {
+  document.dispatchEvent(new CustomEvent('janus:founder-session-changed'));
+  paintFounderEntry();
+}
+async function checkFounderEntry() {
+  const token = sessionToken();
+  if (!token || token === founderCheckedToken) { paintFounderEntry(); return; }
+  founderCheckedToken = token;
+  try {
+    const response = await fetch('/api/auth/session', { headers: authHeaders(), cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (sessionToken() !== token) return;
+    if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
+      founderVerifiedToken = token; paintFounderEntry();
+    } else if (response.status === 401 || response.status === 403 || response.ok) {
+      forgetSession(token); founderVerifiedToken = null; founderSessionChanged();
+    } else { founderCheckedToken = null; paintFounderEntry(); }
+  } catch { if (sessionToken() === token) founderCheckedToken = null; paintFounderEntry(); }
+}
+document.addEventListener('click', async event => {
+  const trigger = event.target.closest?.('[data-founder-inline]');
+  if (!trigger) return;
+  event.preventDefault();
+  if (founderAuthBusy) return;
+  founderAuthBusy = true; showFounderSetup = false;
+  founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
+  paintFounderEntry();
+  try {
+    const key = await loadDeviceKey();
+    if (!key) {
+      showFounderSetup = true;
+      founderNotice = founderCopy('Vincula este dispositivo una sola vez.', 'Koppel dit apparaat eenmalig.');
+      return;
+    }
+    const session = await signIn(key);
+    founderVerifiedToken = session.token;
+    founderCheckedToken = session.token;
+    founderNotice = ''; menu.open = false;
+    founderSessionChanged();
+  } catch (error) {
+    const missing = /no está registrada/i.test(String(error?.message || ''));
+    showFounderSetup = missing;
+    founderNotice = missing
+      ? founderCopy('Esta llave aún no está registrada en JANUS.', 'Deze sleutel is nog niet geregistreerd in JANUS.')
+      : founderCopy('No he podido verificar este dispositivo.', 'Dit apparaat kon niet worden geverifieerd.');
+  } finally {
+    founderAuthBusy = false;
+    if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
+    paintFounderEntry();
+  }
+});
+document.addEventListener('janus:language-changed', paintFounderEntry);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  founderCheckedToken = null; void checkFounderEntry();
+});
+
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
     || document.querySelector('#dash .a2h, #dash .pvh, #dash .hd, #dash .pl-hd');
@@ -146,9 +224,10 @@ function mountTeamCard() {
 }
 const app = document.getElementById('app');
 if (app) {
-  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); }).observe(app, { childList: true, subtree: true });
+  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); }).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
+  void checkFounderEntry();
 }
 
 addEventListener('janus:knowledge-applied', (event) => {

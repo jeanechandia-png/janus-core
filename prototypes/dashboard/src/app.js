@@ -59,6 +59,7 @@ function go(r) {
 }
 function onRoute() { ROUTE = parseHash(); if (!ROUTE.v || !VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' }; render(); }
 window.addEventListener('hashchange', onRoute);
+document.addEventListener('janus:founder-session-changed', rerender);
 // La bandera existente actualiza la portada, sin crear otra sesión ni perder el borrador.
 document.addEventListener('janus:language-changed', event => { if (event.detail?.scope === 'founder') render(); });
 try { matchMedia(PHONE_MQ).addEventListener('change', () => render()); } catch (e) { }

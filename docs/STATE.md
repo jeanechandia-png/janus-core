@@ -1,5 +1,9 @@
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
+## Acceso Founder directo, 3-dic
+
+El acceso A/B permanece en su propia ventana. Con sesión confirmada por Core se muestra el saludo de Jean; cuando falta sesión, el CTA de la misma pantalla reutiliza la firma de la llave registrada. No se firma automáticamente en una tablet compartida. Alta o recuperación extraordinaria en Controles, no en la entrada normal. Kendra mantiene ruta y emparejamiento separados. Cambio sin cámara, sin captura biométrica y sin relajar sesión/permisos. Passkey con verificación del sistema y su disponibilidad en Samsung quedan sin validar.
+
 ## Continuidad cruzada del encargo de tablet (3-dic)
 
 - 17–18 nov: la auditoría histórica y la PR #83 ya documentan voz, transcripción y adaptadores; comparar y reutilizar el flujo existente antes de cambiar Sala, no crear un segundo motor.

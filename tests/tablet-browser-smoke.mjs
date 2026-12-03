@@ -109,9 +109,17 @@ try {
   const authorityStatus = await (await fetch(origin + '/api/auth/status', { cache:'no-store' })).json();
   assert.equal(authorityStatus.authority.founderConfigured, true);
   assert.equal(authorityStatus.authority.activeSessions, 0);
+  await page.goto(origin + '/dashboard/a', { waitUntil: 'domcontentloaded' });
+  const founderTabCount = context.pages().length;
+  await page.locator('.jh-presence button[data-founder-inline]').click();
+  await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jan. ¿Cómo estás?');
+  assert.equal(page.url(), origin + '/dashboard/a');
+  assert.equal(context.pages().length, founderTabCount);
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.locator('#founderSignInButton').click();
-  await page.waitForURL(origin + '/dashboard/a');
+  await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jan. ¿Cómo estás?');
+  assert.equal(page.url(), origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   await verifyTeamCta(page, 'Obsidiana');
   if (process.env.SHOTS) {

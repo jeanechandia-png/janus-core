@@ -55,6 +55,7 @@ export function mountFounderHomeData() {
   if(root)new MutationObserver(paint).observe(root,{childList:true,subtree:true});
   document.addEventListener('janus:language-changed',paint);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+  document.addEventListener('janus:founder-session-changed',()=>void refresh());
   let timer=setInterval(()=>void refresh(),30000);
   addEventListener('pagehide',()=>{clearInterval(timer);generation++;pending=false;checkedAt=0;data=null;paint();});
   addEventListener('pageshow',event=>{if(event.persisted){clearInterval(timer);timer=setInterval(()=>void refresh(),30000);void refresh();}});
