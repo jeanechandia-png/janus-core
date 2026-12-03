@@ -143,3 +143,39 @@
 .jh-card,.jh-hero{--mx:50%;--my:-20%;position:relative;isolation:isolate;transition:box-shadow .35s ease,transform .35s ease}
 .jh-card::after,.jh-hero::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;background:radial-gradient(520px circle at var(--mx) var(--my),rgba(150,220,255,.17),rgba(0,140,255,.06) 32%,transparent 58%),linear-gradient(112deg,transparent 40%,rgba(255,255,255,.07) 48%,rgba(255,255,255,0) 56%);opacity:.45;transition:opacity .35s ease}
 .jh-card:is(:hover,[data-lit="true"],:focus-within)::after,.jh-hero:is(:hover,[data-lit="true"],:focus-within)::after{opacity:1}
+
+/* El aro indica respuesta verificada del núcleo, no conexión a internet o voz lista. */
+.jh-robot{position:relative;isolation:isolate}
+.jh-robot[data-core-ready="true"] img{animation:jm-spin 9s linear infinite;transform-origin:center}
+.jh-robot[data-core-ready="true"]::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;border:2px solid #42c69b50;border-top-color:#42c69b;border-inline-end-color:#42c69b;filter:drop-shadow(0 0 4px #42c69b);animation:jm-orbit 2.8s linear infinite}
+@media(prefers-reduced-motion:reduce){.jh-robot[data-core-ready="true"] img,.jh-robot[data-core-ready="true"]::after{animation:none}}
+
+/* Tablet: conservar el diseño interior, con cabecera al alcance y paneles que se desplazan. */
+@media (min-width:47.51em) and (min-height:31.26em) {
+  /* El detalle ocupa el viewport sin heredar el desplazamiento de la portada.
+     La cabecera queda fuera del área que se desplaza. */
+  #app.stage:has(> #view:not([hidden])){top:0;height:100dvh;overflow:clip}
+  #view{position:fixed;inset:0;grid-template-rows:auto minmax(0,1fr);animation:none;overflow:clip}
+  #view > .vh{min-width:0;position:relative;z-index:2}
+  #view > .vb{min-height:0;overflow:auto;overscroll-behavior:contain}
+  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) .cd{
+    min-height:0;overflow-y:auto;scrollbar-width:thin
+  }
+  #view .vb .lb, #view .vb .sb, #view .vb .kpi .k{
+    font-size:18px;font-weight:700;letter-spacing:.035em
+  }
+  #view .vh .tb2 em{font-size:15px;font-weight:700;letter-spacing:.02em}
+  #view .vh .tb2{min-height:56px;padding:4px 8px}
+  #view .vh .tb2 i{font-size:40px;line-height:1}
+  #view .vh .tb2 i img.ji3{width:40px!important;height:40px!important}
+  #view .vb-prioridades :is(.ml,.fu){flex:0 0 auto;min-height:56px}
+  #view .vh .tb2 i :is(svg,img).ji-relief{
+    min-width:1em;min-height:1em;filter:drop-shadow(0 2px 2px #151b2a88)
+  }
+  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) :is(.dim,.pb,.hbr,.sj,.ml .who){
+    font-size:18px;font-weight:600;line-height:1.35
+  }
+}
+@media (any-pointer:coarse) {
+  #view img.ji3{animation:none}
+}

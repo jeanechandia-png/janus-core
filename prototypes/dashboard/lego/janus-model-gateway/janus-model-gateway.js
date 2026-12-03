@@ -26,22 +26,24 @@ const JanusGateway = (() => {
     } catch (_) { return {}; }
   };
   async function probeCore() {
-    coreReady = false;
     try {
-      if (!/^https?:$/.test(window.location.protocol)) return false;
+      if (!/^https?:$/.test(window.location.protocol)) { coreReady = false; return false; }
       const base = new URL(window.location.origin);
-      if (coreUrl && coreUrl !== base.origin) return false;
-      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit' });
+      if (coreUrl && coreUrl !== base.origin) { coreReady = false; return false; }
+      const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(3500) : undefined;
+      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit', signal });
       const health = await response.json();
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
-        coreIssue = 'El servicio del origen no es JANUS CORE';
+        coreReady = false; coreIssue = 'El servicio del origen no es JANUS CORE';
         return false;
       }
       coreUrl = base.origin; coreReady = true; coreIssue = '';
       return true;
     } catch (error) {
-      coreIssue = String((error && error.message) || error).slice(0, 160);
+      coreReady = false; coreIssue = String((error && error.message) || error).slice(0, 160);
       return false;
+    } finally {
+      if (typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('janus:core-health'));
     }
   }
   function setCoreUrl(url) {
@@ -229,6 +231,9 @@ const JanusGateway = (() => {
   if (/^https?:$/.test(window.location.protocol)) {
     setTimeout(() => { void probeCore(); }, 0);
     window.addEventListener('online', () => { void probeCore(); });
+    if (window.document?.querySelector('meta[name="janus-runtime"]')) {
+      setInterval(() => { if (!window.document.hidden) void probeCore(); }, 20000);
+    }
   }
   return { register, ask, live, status, imageLimits, setCoreUrl, probeCore, coreConnected, coreIssue: () => coreIssue, toSampleInput };
 })();

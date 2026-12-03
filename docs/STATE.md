@@ -1,5 +1,17 @@
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
+## Continuidad cruzada del encargo de tablet (3-dic)
+
+- 17–18 nov: la auditoría histórica y la PR #83 ya documentan voz, transcripción y adaptadores; comparar y reutilizar el flujo existente antes de cambiar Sala, no crear un segundo motor.
+- 24 nov: encargo de rediseño de tablet y diseños de Kendra recuperados del chat «Recuperación de instrucciones», donde se conservaron los adjuntos procedentes de ChatBox/Claude. Founder opción 2 clara/oscura, texto general 18 px, títulos destacados, botones .b3d y activos de oro ya existentes; detalles completos y navegación estable; evidencia real en Samsung. El estudio anterior ya citaba Google Home, Nest Hub, Echo Show y Home Assistant.
+- 24 nov: PR #95 integra la biblioteca 3D y #96 conserva el traspaso de Claude. Vistas de referencia, GLB localizados o selector no significan personajes activos. Conservar originales y circuito existente: identidad visual, reducción, hash, aprobación, carga en su perfil; no usar fixtures ni publicar archivos privados.
+- 24 nov–3 dic: continuar exclusivamente en PR #98, heredera de #97. Kendra: acceso separado, Paseo / Mi cuarto / Escenario y protagonistas en la escena. El código de paletas y las superficies provisionales no acreditan escenarios 3D finales. No cambiar ChatBox, IBA ni la web por estas instrucciones.
+- 3 dic: «Mi equipo» permanece como CTA azul; mantener separado el botón de hablar de los ajustes del robot y no mostrar controles de demostración como funciones reales. Cuatro criterios de entrega pendientes de validar en conjunto: cabecera y scroll de pestañas; tipografía/controles/contraste en Samsung; acceso independiente y figuras; Sala con un control de voz y transcripción real. El historial privado completo de Claude no se ha verificado.
+
+## Tablet: encabezado e indicador de núcleo, 3-dic
+
+La prueba Chromium del cambio anterior falló en Prioridades: encabezado fuera del viewport. Esta revisión fija el marco de detalle al área visible y deja la cabecera fuera del contenido desplazable. La portada recupera medallón giratorio y aro visible solo con respuesta de salud de JANUS CORE, respetando movimiento reducido; no demuestra voz/IA ni disponibilidad de figuras. Contraste de referencias: Linear, Todoist y Fluent 2 (priorizar lista y detalle, navegación predecible y legibilidad); no sustituir identidad visual, no instalar antes de verificar.
+
 ## Tablet: corrección interior tras prueba física del 3-dic
 
 La tablet mostró Chatbots y Prioridades con cabecera fuera de vista y texto pequeño, y detalle de JANUS con tarjeta recortada. El estado físico previo no pasa aceptación. Este cambio conserva portada, rutas y activos, amplía etiquetas interiores, habilita desplazamiento en tarjetas afectadas, conserva la posición al repintar la misma vista y quita inclinación decorativa en gestos táctiles. Prueba Chromium añadida a la ruta real; falta ejecutar y comprobar en Samsung. No confundir relieve de iconos con carga de criaturas/robots. No se conectaron datos ni se publicó ni actualizó la tablet.

@@ -446,27 +446,3 @@ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!impo
     border-radius:6px
   }
 }
-
-/* Tablet: conservar el diseño interior, con cabecera al alcance y paneles que se desplazan. */
-@media (min-width:47.51em) and (min-height:31.26em) {
-  #view{grid-template-rows:auto minmax(0,1fr);animation:none}
-  #view > .vh{min-width:0}
-  #view > .vb{min-height:0;overflow:auto;overscroll-behavior:contain}
-  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) .cd{
-    min-height:0;overflow-y:auto;scrollbar-width:thin
-  }
-  #view .vb .lb, #view .vb .sb, #view .vb .kpi .k{
-    font-size:clamp(13px,1.22vw,17px);font-weight:700;letter-spacing:.055em
-  }
-  #view .vh .tb2 em{font-size:clamp(13px,1.2vw,16px);font-weight:700;letter-spacing:.02em}
-  #view .vh .tb2 i{font-size:clamp(19px,1.75vw,24px)}
-  #view .vh .tb2 i :is(svg,img).ji-relief{
-    min-width:1em;min-height:1em;filter:drop-shadow(0 2px 2px #151b2a88)
-  }
-  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) :is(.dim,.pb,.hbr,.sj,.ml .who){
-    font-size:clamp(14px,1.26vw,17px);font-weight:600;line-height:1.35
-  }
-}
-@media (any-pointer:coarse) {
-  #view img.ji3{animation:none}
-}

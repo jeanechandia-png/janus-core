@@ -40,6 +40,7 @@ function render() {
   if (window.Janus3D) Janus3D.hydrate(document);
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
   if (typeof cpAfterRender === 'function') cpAfterRender();
+  syncFounderMedal();
 }
 function rerender() { render(); }
 function centerTab() { const tb = document.querySelector('#view .tabs'), on = tb && tb.querySelector('.tb2.on'); if (on) { const a = tb.getBoundingClientRect(), b = on.getBoundingClientRect(); tb.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2); } }
@@ -169,3 +170,13 @@ setInterval(() => { if (ST.settings.mode === 'vivo') refreshWeather(); }, 15 * 6
 // Luz del medallón: verde girando con conexión, gris sin ella (sin repintar la dashboard).
 const jmSync = () => { for (const el of document.querySelectorAll('.jmw')) { el.classList.toggle('off', navigator.onLine === false); el.title = navigator.onLine === false ? 'Sin conexión' : 'Conectado'; } };
 window.addEventListener('online', jmSync); window.addEventListener('offline', jmSync);
+
+function syncFounderMedal() {
+  const button = document.querySelector('[data-founder-robot]');
+  if (!button) return;
+  const ready = navigator.onLine !== false && typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected();
+  button.dataset.coreReady = String(ready);
+  button.title = ft(ready ? 'Núcleo JANUS disponible' : 'Conexión con el núcleo no verificada');
+}
+window.addEventListener('janus:core-health', syncFounderMedal);
+window.addEventListener('offline', syncFounderMedal);

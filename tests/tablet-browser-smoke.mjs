@@ -154,18 +154,23 @@ try {
   await page.locator('.vh [data-go=""]').click();
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('portada consulta fuentes privadas reales y no inventa ventas');
-  stage='tablet detail navigation and legibility';
+  stage='verified Founder medallion and tablet detail navigation';
+  const medal = page.locator('[data-founder-robot][data-core-ready="true"]');
+  await medal.waitFor();
+  assert.equal(await medal.evaluate(el => getComputedStyle(el, '::after').animationName), 'jm-orbit');
+  assert.equal(await medal.locator('img').evaluate(el => getComputedStyle(el).animationName), 'jm-spin');
   for (const id of ['chatbots', 'prioridades', 'familia', 'janus']) {
     await page.goto(origin + '/dashboard/a#' + id);
     const header = page.locator('#view > .vh');
     await header.waitFor();
-    assert.ok(await header.evaluate(el => {
+    const bounds = await header.evaluate(el => {
       const box = el.getBoundingClientRect();
-      return box.top >= 0 && box.bottom <= innerHeight;
-    }), id + ': cabecera visible dentro del viewport');
+      return { top: box.top, bottom: box.bottom, height: innerHeight, viewTop: el.parentElement.getBoundingClientRect().top };
+    });
+    assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height, id + ': cabecera visible dentro del viewport ' + JSON.stringify(bounds));
     assert.ok(await header.locator('.tb2 em').first().evaluate(el => {
       const style = getComputedStyle(el);
-      return parseFloat(style.fontSize) >= 13 && Number(style.fontWeight) >= 700;
+      return parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
     }), id + ': pestañas con cuerpo y grosor legibles');
     const card = page.locator('#view > .vb .cd').first();
     assert.equal(await card.evaluate(el => getComputedStyle(el).overflowY), 'auto');
