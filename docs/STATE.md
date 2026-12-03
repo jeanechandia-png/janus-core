@@ -1,5 +1,9 @@
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
+## Tipografía interior aprobada de la tablet (3-dic)
+
+Se corrigen directamente las vistas interiores existentes de Founder A/B: lectura de 18 px, encabezados de 22 px con peso 700, secundarios de 15 px, filas con altura real y texto que vuelve a línea. El verificador Chromium mide estilos calculados de Chatbots, Prioridades, Familia y JANUS en ambos temas, no solo el menú. Pendiente aceptación física; el cambio no actualiza la Samsung.
+
 ## Presentadores interactivos y originales privados, 3-dic
 
 La portada A/B monta el NEXO elegido usando la biblioteca existente, solo con bytes aprobados y clips reales de reposo/saludo/habla. Kendra exige también caminar en su escenario; los modelos parciales siguen disponibles para revisión privada. La animación de habla infantil sigue el inicio/fin de la síntesis local real sin enviar su texto al visor ni a terceros. Esto NO fabrica huesos, clips, desplazamiento por toda la escena ni configura voz de Founder. La reducción privada reproducida desde los originales de Musgo y Melanie con el procedimiento del traspaso coincide byte por byte con los dos GLB de 70.000 triángulos ya entregados. Son bases estáticas, no se instalaron como final. Los originales/derivados se conservan fuera de Git; falta recuperar/retargetear los originales finales y validar en Samsung con sesión real.

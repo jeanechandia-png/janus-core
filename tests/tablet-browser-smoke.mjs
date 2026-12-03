@@ -167,8 +167,9 @@ try {
   await medal.waitFor();
   assert.equal(await medal.evaluate(el => getComputedStyle(el, '::after').animationName), 'jm-orbit');
   assert.equal(await medal.locator('img').evaluate(el => getComputedStyle(el).animationName), 'jm-spin');
-  for (const id of ['chatbots', 'prioridades', 'familia', 'janus']) {
-    await page.goto(origin + '/dashboard/a#' + id);
+  const reading = {chatbots:'.hbr .hl',prioridades:'.ml2 .who',familia:'.cl2',janus:'.li2'};
+  for (const skin of ['a','b']) for (const id of Object.keys(reading)) {
+    await page.goto(origin + '/dashboard/' + skin + '#' + id);
     const header = page.locator('#view > .vh');
     await header.waitFor();
     const bounds = await header.evaluate(el => {
@@ -182,6 +183,16 @@ try {
     }), id + ': pestañas con cuerpo y grosor legibles');
     const card = page.locator('#view > .vb .cd').first();
     assert.equal(await card.evaluate(el => getComputedStyle(el).overflowY), 'auto');
+    const heading = card.locator('.lb').first();
+    const paragraph = page.locator('#view > .vb ' + reading[id]).first();
+    for (const [locator, size, weight] of [[heading,22,700],[paragraph,18,600]]) {
+      const actual = await locator.evaluate(el => {
+        const font = getComputedStyle(el);
+        return [parseFloat(font.fontSize), Number(font.fontWeight), font.fontFamily];
+      });
+      assert.ok(actual[0] >= size && actual[1] >= weight && /system-ui/.test(actual[2]),
+        skin + '/' + id + ': letra interior no cumple ' + JSON.stringify(actual));
+    }
     await card.dispatchEvent('pointerdown', {pointerType:'touch'});
     assert.equal(await card.evaluate(el => el.classList.contains('tilt')), false);
     await header.locator('[data-go=""]').click();

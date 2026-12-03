@@ -161,9 +161,40 @@
   #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) .cd{
     min-height:0;overflow-y:auto;scrollbar-width:thin
   }
-  #view .vb .lb, #view .vb .sb, #view .vb .kpi .k{
-    font-size:18px;font-weight:700;letter-spacing:.035em
+  /* Jerarquía del encargo aprobado: portada intacta, tipografía real de las pestañas. */
+  #view .vb{
+    --janus-reading-face:system-ui,-apple-system,Arial,sans-serif;
+    --janus-reading-copy:#f3ebdd;
+    font:600 18px/1.35 var(--janus-reading-face)
   }
+  .stage.b #view .vb{--janus-reading-copy:#25364d}
+  #view .vb .cd>.lb{
+    font:700 22px/1.2 var(--janus-reading-face);letter-spacing:0;text-transform:none;
+    flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere;row-gap:4px;padding-block-end:8px
+  }
+  #view .vb :is(.sb,.kpi .k,.sumb b){
+    font:700 18px/1.35 var(--janus-reading-face);letter-spacing:0;text-transform:none
+  }
+  #view .vb :is(.lb .mt,.mono.dim,.pill2,.note,.stp,.due,.kvr b,.li2 b,.kt small){
+    font:600 15px/1.35 var(--janus-reading-face);letter-spacing:0
+  }
+  #view .vb :is(.ml2 .who,.ml2 .sj,.fl2 .tx b,.sumb,.cl2,.li2,.kvr,.kt .tx,.igc,.pjr .mid b,.bub){
+    font:600 18px/1.35 var(--janus-reading-face)
+  }
+  #view .vb :is(.ml2 .who,.fl2 .tx b,.sumb b){font-weight:700}
+  #view .vb :is(.ml2 .who,.ml2 .sj,.fl2 .tx,.hbr .hl,.li2>span:not(.bb):not(.dim),.kvr>span:not(.bb),.kt .tx,.bub){
+    white-space:normal;overflow-wrap:anywhere;text-overflow:clip;color:var(--janus-reading-copy)
+  }
+  #view .vb :is(.ml2 .mid,.sumb>div,.fl2 .tx,.kvr>span:not(.bb)){min-width:0}
+  #view .vb .rdh b.big2{font:700 24px/1.2 var(--janus-reading-face);overflow-wrap:anywhere}
+  #view .vb :is(.btn,.sg,.cmp textarea,.addf input,.addf select){font:600 16px/1.35 var(--janus-reading-face)}
+  #view .vb .kp3{grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr))}
+  #view .vb .kp3 .dim{font-size:15px;overflow-wrap:anywhere}
+  #view .vb :is(.mls,.fls,.lg2,.tll){scrollbar-width:thin}
+  #view .vb :is(.mls .ml2,.fls .fl2){flex:0 0 auto;min-height:56px;max-height:none}
+  #view .vb .lg2 .li2{flex:0 0 auto}
+  #view .vb .bcol .two{min-height:min-content}
+  #view .vb-prioridades .sig{flex:none}
   #view .vh .tb2 em{font-size:15px;font-weight:700;letter-spacing:.02em}
   #view .vh .tb2{min-height:56px;padding:4px 8px}
   #view .vh .tb2 i{font-size:40px;line-height:1}
@@ -172,8 +203,8 @@
   #view .vh .tb2 i :is(svg,img).ji-relief{
     min-width:1em;min-height:1em;filter:drop-shadow(0 2px 2px #151b2a88)
   }
-  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) :is(.dim,.pb,.hbr,.sj,.ml .who){
-    font-size:18px;font-weight:600;line-height:1.35
+  #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) :is(.pb,.hbr,.ml .who){
+    font:600 18px/1.35 var(--janus-reading-face)
   }
 }
 @media (any-pointer:coarse) {
