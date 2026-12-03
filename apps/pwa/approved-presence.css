@@ -55,3 +55,9 @@
 .janus-library-actions button{min-height:40px;padding:6px 14px;border-radius:12px;border:1px solid #b89565;background:#241f2c;color:#f7eddf;font:inherit}
 
 .janus-nexo-choice{display:flex;gap:8px;flex-wrap:wrap;margin-block-end:12px}.janus-nexo-choice button{flex:1 1 140px}.janus-nexo-choice button[aria-pressed=true]{border-color:#f6d38d;box-shadow:0 0 0 2px #d9a545;color:#ffe6b1}
+
+/* Solo el NEXO aprobado con clips visibles sustituye al medallón de la portada.
+   El botón sigue abriendo los ajustes originales y el aro sigue siendo del núcleo. */
+.jh-robot .janus-founder-nexo-stage{display:none;position:absolute;inset:0;min-block-size:0;block-size:100%;border-radius:50%}
+.jh-robot .janus-founder-nexo-stage:has([data-visual-approval="approved"] canvas){display:block}
+.jh-robot:has(.janus-founder-nexo-stage [data-visual-approval="approved"] canvas)>img{visibility:hidden}

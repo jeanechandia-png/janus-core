@@ -1,5 +1,9 @@
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
+## Presentadores interactivos y originales privados, 3-dic
+
+La portada A/B monta el NEXO elegido usando la biblioteca existente, solo con bytes aprobados y clips reales de reposo/saludo/habla. Kendra exige también caminar en su escenario; los modelos parciales siguen disponibles para revisión privada. La animación de habla infantil sigue el inicio/fin de la síntesis local real sin enviar su texto al visor ni a terceros. Esto NO fabrica huesos, clips, desplazamiento por toda la escena ni configura voz de Founder. La reducción privada reproducida desde los originales de Musgo y Melanie con el procedimiento del traspaso coincide byte por byte con los dos GLB de 70.000 triángulos ya entregados. Son bases estáticas, no se instalaron como final. Los originales/derivados se conservan fuera de Git; falta recuperar/retargetear los originales finales y validar en Samsung con sesión real.
+
 ## Acceso Founder directo, 3-dic
 
 El acceso A/B permanece en su propia ventana. Con sesión confirmada por Core se muestra el saludo de Jean; cuando falta sesión, el CTA de la misma pantalla reutiliza la firma de la llave registrada. No se firma automáticamente en una tablet compartida. Alta o recuperación extraordinaria en Controles, no en la entrada normal. Kendra mantiene ruta y emparejamiento separados. Cambio sin cámara, sin captura biométrica y sin relajar sesión/permisos. Passkey con verificación del sistema y su disponibilidad en Samsung quedan sin validar.

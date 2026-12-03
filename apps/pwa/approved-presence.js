@@ -163,6 +163,16 @@ function mountPoster(target, id, key, url) {
   target.append(poster);
   target.dataset.media = 'approved-2d-reference';
 }
+const speakingCharacters = new Set();
+export function setApprovedCharacterSpeaking(id, speaking) {
+  if (!JANUS_CHARACTER_IDS.includes(id)) return;
+  if (speaking) speakingCharacters.add(id); else speakingCharacters.delete(id);
+}
+export function hasApprovedCharacterMotion(id, requiredClips) {
+  if (!window.JanusCharacterSync?.canDisplay?.(id)) return false;
+  const clips = window.JanusCreatureSlot?.report?.(id)?.stats?.clips;
+  return Array.isArray(clips) && requiredClips.every(clip => clips.includes(clip));
+}
 function mountModel(target, id) {
   const T = window.THREE;
   const rig = window.JanusCreatureSlot?.rigFor(id);
@@ -225,7 +235,8 @@ function mountModel(target, id) {
     if (document.visibilityState === 'visible') {
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
       rig.root.rotation.y += (yaw - rig.root.rotation.y) * .12;
-      if (!reducedMotion || down || playing !== 'idle') rig.update(now / 1000, dt, { pose: playing, mood: playing !== 'idle' ? 'alegre' : 'contento' });
+      const pose = speakingCharacters.has(id) && window.JanusCreatureSlot?.report?.(id)?.stats?.clips?.includes('habla') ? 'habla' : playing;
+      if (!reducedMotion || down || pose !== 'idle') rig.update(now / 1000, dt, { pose, mood: pose !== 'idle' ? 'alegre' : 'contento' });
       renderer.render(scene, camera);
     }
     frame = requestAnimationFrame(tick);
@@ -260,26 +271,30 @@ async function refreshViewer(viewer) {
   await initApprovedPresence();
   if (version !== viewer.__janusVersion || !viewer.isConnected) return;
   // Miniaturas: conservar la referencia exacta sin abrir múltiples contextos WebGL en iPhone.
-  if (!viewer.classList.contains('is-compact') && window.JanusCreatureSlot?.has?.(id) && (window.JanusCharacterSync?.audience !== 'kid' || window.JanusCharacterSync.canDisplay?.(id)) && mountModel(target, id)) {
+  const need = viewer.__janusRequiredClips;
+  const ready = need ? hasApprovedCharacterMotion(id, need)
+    : (window.JanusCharacterSync?.audience !== 'kid' || window.JanusCharacterSync.canDisplay?.(id));
+  if (!viewer.classList.contains('is-compact') && ready && window.JanusCreatureSlot?.has?.(id) && mountModel(target, id)) {
     viewer.__janusDispose = target.__janusDispose;
     return;
   }
   const [key] = referenceFor(id) || [];
-  const url = key ? await artUrl(key) : null;
+  const url = !need && key ? await artUrl(key) : null;
   if (version !== viewer.__janusVersion || !viewer.isConnected) return;
   if (url) { mountPoster(target, id, key, url); return; }
   const notice = document.createElement('span');
   notice.className = 'janus-asset-pending';
-  notice.textContent = 'Original aprobado pendiente de instalar · no se mostrará un sustituto';
+  notice.textContent = need ? 'Personaje animado pendiente de instalar' : 'Original aprobado pendiente de instalar · no se mostrará un sustituto';
   target.dataset.media = 'not-installed';
   target.append(notice);
 }
-export function createApprovedStage(id, { compact = false } = {}) {
+export function createApprovedStage(id, { compact = false, requiredClips = null, embed = false } = {}) {
   if (!JANUS_CHARACTER_IDS.includes(id)) throw new Error('Personaje desconocido');
-  const box = document.createElement('div');
+  const box = document.createElement(embed ? 'span' : 'div');
+  box.__janusRequiredClips = requiredClips;
   box.className = 'janus-approved-stage' + (compact ? ' is-compact' : '');
   box.dataset.character = id;
-  const viewport = document.createElement('div');
+  const viewport = document.createElement(embed ? 'span' : 'div');
   viewport.className = 'janus-approved-viewport';
   box.append(viewport);
   viewers.add(box);

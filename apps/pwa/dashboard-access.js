@@ -5,8 +5,8 @@ import { currentLanguage, mountLanguageButtons, uiLabel } from './language-butto
 import { authHeaders, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
-import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
-import { configureCharacterSync, createCharacterLibraryPanel } from './character-sync.js';
+import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
+import { configureCharacterSync, createCharacterLibraryPanel, syncCharacters } from './character-sync.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 import { mountFounderHomeData } from './founder-home-data.js';
 
@@ -95,7 +95,7 @@ robot.addEventListener('click', () => {
   };
   for (const [id,label] of [['nexo-masculino','Janus NEXO'],['nexo-femenino','Melanie NEXO']]) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.nexo = id; button.textContent = label;
-    button.addEventListener('click', () => { selected=id; try { localStorage.setItem(NEXO_PREF,id); } catch {} paint(); });
+    button.addEventListener('click', () => { selected=id; try { localStorage.setItem(NEXO_PREF,id); } catch {} paint(); mountFounderNexo(); });
     choices.append(button);
   }
   dialog.append(title, choices, stage); paint();
@@ -109,6 +109,23 @@ accessList.append(robot);
 // El rostro de la portada aprobada abre la configuración original, sin duplicar el panel.
 document.addEventListener('click', (event) => { if (event.target.closest?.('[data-founder-robot]')) robot.click(); });
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
+const FOUNDER_NEXO_MOTION = ['idle', 'saluda', 'habla'];
+function mountFounderNexo() {
+  const button = document.querySelector('[data-founder-robot]');
+  if (!button) return;
+  const id = nexoChoice();
+  const current = button.querySelector('.janus-founder-nexo-stage');
+  if (!hasApprovedCharacterMotion(id, FOUNDER_NEXO_MOTION)) { current?.remove(); return; }
+  if (current?.dataset.character === id) return;
+  current?.remove();
+  const stage = createApprovedStage(id, { requiredClips: FOUNDER_NEXO_MOTION, embed: true });
+  stage.classList.add('janus-founder-nexo-stage');
+  stage.setAttribute('aria-hidden', 'true');
+  button.append(stage);
+}
+window.addEventListener('janus:characters-changed', mountFounderNexo);
+document.addEventListener('janus:founder-session-changed', () => { mountFounderNexo(); void initApprovedPresence().then(() => syncCharacters()); });
+if (sessionToken()) void initApprovedPresence();
 const status = document.createElement('span');
 status.setAttribute('role', 'status');
 status.className = 'janus-access-status';
@@ -224,7 +241,7 @@ function mountTeamCard() {
 }
 const app = document.getElementById('app');
 if (app) {
-  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); }).observe(app, { childList: true, subtree: true });
+  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); mountFounderNexo(); }).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
   void checkFounderEntry();

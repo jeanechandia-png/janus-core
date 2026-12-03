@@ -4008,7 +4008,7 @@ const server = createServer(async (request, response) => {
       if (request.method === 'HEAD') response.end();
       else {
         const html = readFileSync(dashboardFile, 'utf8')
-          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/dashboard-access.css"></head>')
+          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/approved-presence.css"><link rel="stylesheet" href="/dashboard-access.css"></head>')
           .replace('</body>', '<script type="module" src="/dashboard-access.js"></script></body>');
         response.end(html);
       }

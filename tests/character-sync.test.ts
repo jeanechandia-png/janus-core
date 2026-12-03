@@ -119,7 +119,7 @@ test('cableado PWA: Founder y Kendra sincronizan; el aviso solo se quita con mod
   assert.match(presence, /3D · revisión visual pendiente/);
   const sw = source('apps/pwa/sw.js');
   assert.match(sw, /'\/character-sync\.js'/);
-  assert.match(sw, /janus-shell-v40/);
+  assert.match(sw, /janus-shell-v42/);
   assert.doesNotMatch(source('apps/pwa/character-sync.js'), /innerHTML|eval\(|new Function/);
 });
 
@@ -138,4 +138,16 @@ test('Kendra: una importación local no hereda la aprobación del slot', async (
   (globalThis as any).fetch = async () => Response.json({ok:false}, {status:403});
   await syncCharacters();
   assert.equal(canDisplayApproved('lumi'), false);
+});
+
+test('un modelo fijo o sin huella aprobada no se presenta como personaje operativo', () => {
+  const presence = source('apps/pwa/approved-presence.js');
+  const results = presence.match(/export function hasApprovedCharacterMotion\(id, requiredClips\) \{[\s\S]*?\n\}/);
+  assert.ok(results);
+  assert.match(presence, /const ready = need \? hasApprovedCharacterMotion\(id, need\)/);
+  assert.match(results[0], /canDisplay/);
+  assert.match(results[0], /requiredClips\.every/);
+  assert.doesNotMatch(source('apps/pwa/kendra.js'), /setApprovedCharacterSpeaking\(id, text\)/);
+  assert.match(source('apps/pwa/kendra.js'), /requiredClips: \['idle', 'saluda', 'camina', 'habla'\]/);
+  assert.match(source('apps/pwa/dashboard-access.js'), /hasApprovedCharacterMotion\(id, FOUNDER_NEXO_MOTION\)/);
 });

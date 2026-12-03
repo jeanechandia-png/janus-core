@@ -10,7 +10,7 @@
  */
 import { mountAttachMenu } from './attach.js';
 import { h, mountKidParentPanel } from './kendra-parent.js';
-import { createApprovedStage, createApprovedAssetControls, initApprovedPresence } from './approved-presence.js';
+import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, setApprovedCharacterSpeaking } from './approved-presence.js';
 import { configureCharacterSync } from './character-sync.js';
 import { mountLanguageButtons, uiLabel, currentLanguage, kidText, kidNotice, kidError } from './language-buttons.js';
 import { mountGuardianAngel } from './guardian-angel-ui.js';
@@ -114,8 +114,13 @@ function dateLabel(ymd) {
 }
 const euros = (cents) => (cents / 100) .toLocaleString(kidLocale(), { style: 'currency', currency: 'EUR' });
 
+let kidUtteranceGeneration = 0;
+let kidSpeakingCharacter = null;
 function speak(text, rate = 1, language = kidLocale()) {
   if (!prefs.speak || !('speechSynthesis' in window) || !text) return;
+  const generation = ++kidUtteranceGeneration;
+  if(kidSpeakingCharacter) setApprovedCharacterSpeaking(kidSpeakingCharacter, false);
+  kidSpeakingCharacter = null;
   try {
     window.speechSynthesis.cancel();
     const voices = window.speechSynthesis.getVoices();
@@ -123,6 +128,17 @@ function speak(text, rate = 1, language = kidLocale()) {
     if (!local) { if (tab === 'school') flash(kt('No hay una voz local instalada para este idioma. Puedes leerlo en pantalla.')); return; }
     const utterance = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ''));
     utterance.voice = local; utterance.lang = local.lang; utterance.pitch = 1.15; utterance.rate = rate;
+    const id = creature()?.id;
+    const finish = () => {
+      if (generation !== kidUtteranceGeneration || !id) return;
+      setApprovedCharacterSpeaking(id, false); kidSpeakingCharacter = null;
+    };
+    utterance.onstart = () => {
+      if (generation !== kidUtteranceGeneration || !id) return;
+      kidSpeakingCharacter = id; setApprovedCharacterSpeaking(id, true);
+    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
     window.speechSynthesis.speak(utterance);
   } catch { /* sin voz local */ }
 }
@@ -326,7 +342,7 @@ function tabInicio() {
   const pet = creature();
   const say = h('p', { class: 'kid-speech' }, pet ? `${pet.name}: «${pet.catchphrase}»` : kt('Tu criatura aún no está disponible.'));
   const stage = pet
-    ? h('button', { type: 'button', class: 'big creature-btn', 'aria-label': kt('Personalizar a ')+pet.name, onClick: openProfile }, createApprovedStage(pet.id))
+    ? h('button', { type: 'button', class: 'big creature-btn', 'aria-label': kt('Personalizar a ')+pet.name, onClick: openProfile }, createApprovedStage(pet.id, { requiredClips: ['idle', 'saluda', 'camina', 'habla'] }))
     : h('div', { class: 'big', 'aria-hidden': 'true' }, view.profile.icon);
   const agenda = view.agenda.slice(0, 2);
   const pending = [...view.tasks.overdue, ...view.tasks.soon.filter((task) => !view.tasks.overdue.some((late) => late.id === task.id))];

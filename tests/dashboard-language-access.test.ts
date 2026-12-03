@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v40/);
+  assert.match(sw, /janus-shell-v42/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -136,7 +136,7 @@ test('la portada tablet usa la opción 2 y la app infantil conserva el mismo hos
   assert.match(kid, /kid-home-grid/);
   assert.match(kid, /kidDatesCard/);
   assert.match(kid, /mountGuardianAngel/);
-  assert.match(kid, /createApprovedStage\(pet.id\)/);
+  assert.match(kid, /createApprovedStage\(pet.id,/);
 });
 
 test('Kendra: sin buscador, cada acceso abre solo un vídeo aún aprobado por Core', async () => {
