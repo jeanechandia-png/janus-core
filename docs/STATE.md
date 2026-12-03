@@ -1,3 +1,9 @@
+## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
+
+Continuación exacta desde `7db06ac`, mismo repositorio y rama de la PR #98. La Samsung respondió con ese candidato, pero Jean señaló en una foto el acceso dorado de la cabecera. La cápsula antigua provenía de la capa de acceso y no usaba la familia azul `.b3d` de la portada nueva. El acceso compacto reutiliza ahora la misma clase y conserva «Mi equipo» / «Mijn team», estado, contador, etiqueta accesible y destino `/work/team`. La tarjeta del teléfono, accesos, datos y criaturas quedan intactos.
+
+Diez comprobaciones aisladas (DOM simulado, clases, rótulos, destino y reglas CSS) superadas. Se añadió una comprobación de estilo computado para las portadas A/B a la prueba real de Chromium. CI de este cambio y aplicación en Samsung pendientes. No se fusionó, desplegó, creó otra rama o reinstaló nada.
+
 ## 02-dic-2026 · Continuidad PR #98 — respuestas de Casa y Vídeo ES/NL
 
 Desde `1ea966f`, base main `480a0b9`, PR #98 en borrador, 78 commits por delante y cero por detrás antes de este cambio. Core CI y Dashboard CI del HEAD entrante completadas con éxito. Preflight remoto: identidad del producto, usuario autorizado, permiso admin, rama, HEAD, ascendencia y documentos esenciales comprobados. AGENTS.md devuelve 404. Git local no resuelve github.com y no hay Desktop Commander conectado: no se ejecutaron los comandos locales de continuidad ni las pruebas locales completas.

@@ -52,6 +52,22 @@ async function start() {
   throw new Error('Runtime timeout');
 }
 
+async function verifyTeamCta(page, skin) {
+  const panel = page.locator('.jh-shell .janus-team-panel');
+  await panel.waitFor({ state: 'visible' });
+  assert.equal(await panel.count(), 1);
+  const mark = await panel.evaluate(link => {
+    const peer = document.querySelector('.jh-shell .jh-alerts .b3d');
+    const label = link.querySelector('.jtp-title');
+    const style = getComputedStyle(link), labelStyle = getComputedStyle(label), peerStyle = getComputedStyle(peer);
+    return { label: label.textContent, transform: labelStyle.textTransform, sameBlue: style.backgroundImage === peerStyle.backgroundImage,
+      sameColor: labelStyle.color === peerStyle.color, sameHeight: style.minHeight === peerStyle.minHeight,
+      path: new URL(link.href).pathname };
+  });
+  assert.deepEqual(mark, { label: 'Mi equipo', transform: 'none', sameBlue: true, sameColor: true, sameHeight: true, path: '/work/team' },
+    'Mi equipo reutiliza la familia azul y conserva su destino (' + skin + ')');
+}
+
 try {
   configureLocal(env);
   await start();
@@ -97,6 +113,7 @@ try {
   await page.locator('#founderSignInButton').click();
   await page.waitForURL(origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
+  await verifyTeamCta(page, 'Obsidiana');
   if (process.env.SHOTS) {
     mkdirSync(process.env.SHOTS, { recursive: true });
     await page.screenshot({ path: join(process.env.SHOTS, 'founder-a-tablet.png') });
@@ -178,6 +195,7 @@ try {
   await page.locator('#founderSignInButton').click();
   await page.waitForURL(origin + '/dashboard/b');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
+  await verifyTeamCta(page, 'Platino');
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'founder-b-tablet.png') });
   const stored = await page.evaluate(async id => {
     const response = await fetch('/api/cases', { headers: { authorization: 'Bearer ' + sessionStorage.getItem('janus.founder.session') } });

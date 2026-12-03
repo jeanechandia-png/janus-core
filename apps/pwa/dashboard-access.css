@@ -84,6 +84,13 @@
 .pl-hd .jtp-title{color:#9a6b12}
 .pl-hd .jtp-lamp.is-offline{color:#7b8494;background:#e3e7ee;border-color:#cbd2dc}
 .pl-hd .jtp-go,.pl-hd .jtp-none,.pl-hd .jtp-more{color:#59627a}
+/* Portada Founder A/B: el acceso compacto comparte el CTA azul aprobado.
+   La tarjeta de la columna del teléfono conserva su presentación y sus luces. */
+.jh-shell .janus-team-panel.b3d{block-size:auto}
+.jh-shell .janus-team-panel.b3d .jtp-title{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
+.jh-shell .janus-team-panel.b3d .jtp-lamps:not(:has(.jtp-lamp,.jtp-more,.jtp-badge:not([hidden]))){display:none}
+.jh-shell .janus-team-panel.b3d :is(.jtp-go,.jtp-none){display:none}
+.jh-shell .janus-team-panel.b3d .jtp-more{color:inherit}
 @media(prefers-reduced-motion:reduce){.jtp-lamp.is-working{animation:none}.janus-team-panel,.janus-team-card{transition:none}}
 @media(max-width:760px),(max-height:500px){
   #view .vh{flex-wrap:wrap}
