@@ -7,9 +7,8 @@ import { join, resolve, sep } from 'node:path';
  * Sin red. El anfitrión decide la carpeta privada, la autenticación y las rutas HTTP.
  * La aprobación visual es SIEMPRE del Founder; una subida nueva nunca nace aprobada.
  */
-export const CHARACTER_SLOTS = [
-  'lumi', 'bombo', 'musgo', 'nimbo', 'nexo-masculino', 'nexo-femenino',
-] as const;
+const KID_CHARACTER_SLOTS = ['lumi', 'bombo', 'musgo', 'nimbo'] as const;
+export const CHARACTER_SLOTS = [...KID_CHARACTER_SLOTS, 'nexo-masculino', 'nexo-femenino'] as const;
 export type CharacterSlot = typeof CHARACTER_SLOTS[number];
 export const CHARACTER_ORIGINS = ['hyper3d-rodin', 'janus-trellis2-local', 'manual-local'] as const;
 export type CharacterOrigin = typeof CHARACTER_ORIGINS[number];
@@ -205,10 +204,10 @@ export class CharacterLibrary {
     });
   }
 
-  /** Para superficies de menores: solo modelos aprobados por el Founder. */
+  /** Para superficies de menores: solo criaturas aprobadas, nunca los NEXO del Founder. */
   kidOverview(): KidCharacter[] {
     const out: KidCharacter[] = [];
-    for (const slot of CHARACTER_SLOTS) {
+    for (const slot of KID_CHARACTER_SLOTS) {
       const entry = this.servableEntry(slot);
       if (entry) out.push({ slot, sha256: entry.sha256, bytes: entry.bytes, tier: entry.tier });
     }

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createServer } from 'node:net';
 import test from 'node:test';
 import { doc, glb, sha } from './helpers/glb-fixture.js';
@@ -25,6 +29,7 @@ async function waitHealthy(base: string): Promise<void> {
 }
 
 test('biblioteca de personajes: el Founder sube y aprueba; Kendra solo recibe lo aprobado', async (t) => {
+  const privateDir = mkdtempSync(join(tmpdir(), 'janus-character-qa-'));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const keys = generateKeyPairSync('ec', { namedCurve: 'prime256v1', publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
@@ -34,13 +39,20 @@ test('biblioteca de personajes: el Founder sube y aprueba; Kendra solo recibe lo
       ...process.env, PORT: String(port), JANUS_DB: ':memory:', JANUS_TIME_ZONE: 'Europe/Amsterdam',
       JANUS_CREDENTIAL_VAULT_KEY: randomBytes(32).toString('base64'), JANUS_CREDENTIAL_VAULT_PATH: '',
       JANUS_FOUNDER_PUBLIC_KEY_PEM: keys.publicKey, JANUS_KID_WEATHER: 'off', JANUS_MODEL_BASE_URL: '', JANUS_MODEL_NAME: '',
-      JANUS_CHARACTERS_DIR: '', GITHUB_TOKEN: '', NETLIFY_AUTH_TOKEN: '', GOOGLE_ACCESS_TOKEN: '',
+      JANUS_CHARACTERS_DIR: join(privateDir, 'characters'), GITHUB_TOKEN: '', NETLIFY_AUTH_TOKEN: '', GOOGLE_ACCESS_TOKEN: '',
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let stderr = '';
   child.stderr!.on('data', (chunk) => { stderr += chunk.toString(); });
-  t.after(() => { child.kill('SIGKILL'); });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit');
+      child.kill('SIGKILL');
+      await exited;
+    }
+    rmSync(privateDir, { recursive: true, force: true });
+  });
 
   try {
     await waitHealthy(base);
@@ -98,20 +110,48 @@ test('biblioteca de personajes: el Founder sube y aprueba; Kendra solo recibe lo
     assert.deepEqual((await call('GET', '/api/kid/characters', kid)).body.characters, []);
     assert.equal((await call('GET', `/api/kid/characters/nexo-masculino/${hash}.glb`, kid)).status, 404, 'pendiente: no se entrega a la niña');
 
-    // Aprobación visual del Founder → ya llega a Kendra (y solo por huella exacta).
+    // Aprobar un NEXO no lo comparte con el perfil infantil.
     assert.equal((await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: hash, decision: 'quizá' })).status, 400);
     assert.equal((await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: 'a'.repeat(64), decision: 'approved' })).status, 404);
     assert.ok([401, 403].includes((await call('POST', '/api/characters/nexo-masculino/review', kid, { sha256: hash, decision: 'approved' })).status), 'la niña no aprueba');
     const approved = await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: hash, decision: 'approved' });
     assert.equal(approved.status, 200);
     assert.equal(approved.body.character.review, 'approved');
+    assert.deepEqual((await call('GET', '/api/kid/characters', kid)).body.characters, []);
+    assert.equal((await call('GET', `/api/kid/characters/nexo-masculino/${hash}.glb`, kid)).status, 404);
+    assert.deepEqual((await call('GET', `/api/characters/nexo-masculino/${hash}.glb`, founder)).body, Buffer.from(bytes));
+
+    const approvedCreatures: string[][] = [];
+    // QA local opcional: usa los binarios privados reales, sin agregarlos a Git ni aprobarlos fuera de este servidor efímero.
+    for (const [slot, envName, childProfile] of [
+      ['nimbo', 'JANUS_QA_NIMBO_GLB', true], ['musgo', 'JANUS_QA_MUSGO_GLB', true],
+      ['nexo-femenino', 'JANUS_QA_NEXO_F_GLB', false], ['nexo-masculino', 'JANUS_QA_NEXO_M_GLB', false],
+    ] as const) {
+      const file = process.env[envName];
+      const model = file ? readFileSync(file) : Buffer.from(glb(doc(slot)));
+      const digest = sha(model);
+      const put = await call('PUT', '/api/characters/' + slot, { ...founder, 'x-character-origin': 'manual-local' }, undefined, model);
+      assert.equal(put.status, 201, JSON.stringify(put.body));
+      assert.equal(put.body.character.sha256, digest);
+      assert.equal(put.body.character.review, 'pending_visual_review');
+      const kidPath = `/api/kid/characters/${slot}/${digest}.glb`;
+      const founderPath = `/api/characters/${slot}/${digest}.glb`;
+      assert.equal((await call('GET', kidPath, kid)).status, 404);
+      assert.equal((await call('POST', founderPath.replace(digest + '.glb', 'review'), founder, { sha256: digest, decision: 'approved' })).status, 200);
+      const visible = await call('GET', kidPath, kid);
+      assert.equal(visible.status, childProfile ? 200 : 404);
+      if (childProfile) {
+        assert.deepEqual(visible.body, model);
+        approvedCreatures.push([slot, digest]);
+      }
+      assert.deepEqual((await call('GET', founderPath, founder)).body, model);
+      if (file) t.diagnostic(slot + ': GLB real, hash y permisos verificados');
+    }
     const kidList = await call('GET', '/api/kid/characters', kid);
-    assert.deepEqual(kidList.body.characters.map((item: Record<string, unknown>) => [item.slot, item.sha256, item.tier]), [['nexo-masculino', hash, 'partial']]);
-    const kidModel = await call('GET', `/api/kid/characters/nexo-masculino/${hash}.glb`, kid);
-    assert.equal(kidModel.status, 200);
-    assert.deepEqual(kidModel.body, Buffer.from(bytes));
-    assert.equal((await call('GET', `/api/kid/characters/lumi/${hash}.glb`, kid)).status, 404, 'otra ranura no sirve con esa huella');
-    assert.equal((await call('GET', `/api/kid/characters/nexo-masculino/${'b'.repeat(64)}.glb`, kid)).status, 404);
+    const sortSlots = (values: string[][]) => values.sort(([a = ''], [b = '']) => a.localeCompare(b));
+    assert.deepEqual(sortSlots(kidList.body.characters.map((item: {slot: string; sha256: string}) => [item.slot, item.sha256])), sortSlots(approvedCreatures));
+    assert.equal((await call('GET', `/api/kid/characters/lumi/${hash}.glb`, kid)).status, 404);
+    assert.equal((await call('GET', `/api/kid/characters/nimbo/${'b'.repeat(64)}.glb`, kid)).status, 404);
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n--- stderr del servidor ---\n${stderr.slice(-1500)}`);
   }

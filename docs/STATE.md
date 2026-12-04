@@ -1,3 +1,9 @@
+## 04-dic-2026 · Cuatro mallas disponibles y separación Founder/Kendra · PR #98
+
+Continuidad sobre `09962ffe`; misma PR y mismos diseños. La biblioteca ahora limita la lista infantil y la entrega por huella a las cuatro criaturas autorizables: los NEXO quedan en el perfil Founder incluso después de una aprobación visual. No se modifica la posibilidad del Founder de subir, inspeccionar y aprobar los seis personajes. El test de la ruta real permite pasar mallas privadas por variables de QA; no sube archivos a Git ni concede aprobación en el equipo de uso.
+
+Prueba local con Nimbo, Musgo y los NEXO masculino/femenino: el Core aceptó los cuatro GLB, devolvió los bytes exactos y verificó sus huellas; la sesión infantil no obtuvo las mallas pendientes ni los NEXO aprobados en el servidor efímero. Kendra recibió Nimbo y Musgo después de una aprobación simulada exclusivamente en ese entorno. Se pospone la exportación de Lumi y Bombo; no se sustituyen. No equivale a aprobación visual del Founder, conversación audible, ni instalación en Samsung. La recepción por voz con archivos debe validarse de extremo a extremo al retomar las mallas pendientes.
+
 ## 04-dic-2026 · Primeras animaciones sobre las mallas originales · PR #98
 
 Después de f8cdcf91, GitHub completó todas las comprobaciones del dashboard. El núcleo se detuvo solo en la declaración TypeScript de una prueba que importa JavaScript; se usa el mismo patrón de importación por URL de las pruebas PCM. No se desactiva ningún filtro.
