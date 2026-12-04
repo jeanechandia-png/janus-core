@@ -291,6 +291,10 @@
 /* El selector de Contenido debe caber también con tipografías más anchas. */
 @media (min-width:47.51em) and (min-height:31.26em){
   #view .vb-contenido > .cd > .lb .mt{flex:1 1 100%;min-width:0;margin-inline-start:0}
-  #view .vb-contenido > .cd > .lb .seg{flex-wrap:wrap;max-width:100%;border-radius:14px}
-  #view .vb-contenido > .cd > .lb .sg{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+  #view .vb-contenido > .cd > .pb > .seg{
+    flex-wrap:wrap;max-width:100%;box-sizing:border-box;border-radius:14px
+  }
+  #view .vb-contenido > .cd > .pb > .seg .sg{
+    flex:0 1 auto;white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%
+  }
 }

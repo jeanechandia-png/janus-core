@@ -238,6 +238,22 @@ try {
       .filter(card => card.clientHeight && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2))
       .map(card => [card.className, card.scrollHeight, card.clientHeight, card.scrollWidth, card.clientWidth]));
     assert.deepEqual(clipped, [], skin + '/' + id + ': contenido cortado');
+    if (id === 'contenido') {
+      const wrapping = await panel.locator(':scope > .cd > .pb > .seg').evaluate(seg => {
+        const card = seg.closest('.cd');
+        const options = [...seg.querySelectorAll('.sg')];
+        // Reproduce el peor caso en el mismo selector: otra fuente o mayor escala de texto.
+        options.forEach(option => { option.style.fontSize = '21px'; option.style.letterSpacing = '1px'; });
+        try {
+          const rows = new Set(options.map(option => option.offsetTop)).size;
+          return { rows, group: seg.scrollWidth - seg.clientWidth, card: card.scrollWidth - card.clientWidth };
+        } finally {
+          options.forEach(option => { option.style.removeProperty('font-size'); option.style.removeProperty('letter-spacing'); });
+        }
+      });
+      assert.ok(wrapping.rows >= 2 && wrapping.group <= 2 && wrapping.card <= 2,
+        skin + ': Reels debe envolver sus filtros sin recorte aun con texto ampliado ' + JSON.stringify(wrapping));
+    }
     if (id === 'ingresos') assert.ok(await panel.locator('.stk2c').evaluateAll(bars =>
       bars.some(bar => bar.clientHeight >= 16)), skin + ': barras semanales dibujadas');
     if (id === 'alcance') assert.ok(await panel.locator('.plot > svg').first().evaluate(svg =>
