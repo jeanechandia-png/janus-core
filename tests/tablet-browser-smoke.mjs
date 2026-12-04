@@ -199,6 +199,22 @@ try {
     await page.locator('[data-layout="approved-option-2"]').waitFor();
   }
   ok('pestañas interiores: cabecera, tamaño, panel desplazable y gesto táctil sin inclinación');
+  for (const skin of ['a','b']) for (const id of ['casa','ingresos','alcance','contenido']) {
+    await page.goto(origin + '/dashboard/' + skin + '#' + id);
+    const panel = page.locator('#view > .vb-' + id);
+    await panel.waitFor();
+    const clipped = await panel.evaluate(el => [...el.querySelectorAll(':scope > .cd, .kp2 .kpi, .kp2 .kpi .k')]
+      .filter(card => card.clientHeight && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2))
+      .map(card => [card.className, card.scrollHeight, card.clientHeight, card.scrollWidth, card.clientWidth]));
+    assert.deepEqual(clipped, [], skin + '/' + id + ': contenido cortado');
+    if (id === 'ingresos') assert.ok(await panel.locator('.stk2c').evaluateAll(bars =>
+      bars.some(bar => bar.clientHeight >= 16)), skin + ': barras semanales dibujadas');
+    if (id === 'alcance') assert.ok(await panel.locator('.plot > svg').first().evaluate(svg =>
+      svg.getBoundingClientRect().height >= 140), skin + ': gráfico de alcance con altura legible');
+    await page.locator('#view > .vh [data-go=""]').click();
+    await page.locator('[data-layout="approved-option-2"]').waitFor();
+  }
+  ok('Casa, Ingresos, Alcance y Contenido: tarjetas sin recorte en las dos apariencias Founder');
   stage='integration readiness with isolated credentials';
   const readiness=await page.evaluate(async()=>{
     const path='/api/founder/integration-readiness';

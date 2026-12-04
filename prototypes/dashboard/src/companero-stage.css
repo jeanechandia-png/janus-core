@@ -168,6 +168,35 @@
     font:600 18px/1.35 var(--janus-reading-face)
   }
   .stage.b #view .vb{--janus-reading-copy:#25364d}
+  /* Las tarjetas de lectura crecen con el texto, en vez de cortarse en filas fijas.
+     Solo se desplaza el cuerpo de la pestaña; la cabecera permanece accesible. */
+  #view .vb:is(.vb-casa,.vb-ingresos,.vb-alcance){
+    grid-template-rows:none;grid-auto-rows:auto;align-content:start
+  }
+  #view .vb:is(.vb-casa,.vb-ingresos,.vb-alcance) > .cd{
+    min-height:min-content
+  }
+  #view .vb:is(.vb-casa,.vb-ingresos,.vb-alcance) > .cd > .pb{
+    flex:none;min-height:auto
+  }
+  #view .vb-ingresos .scol{height:clamp(170px,25dvh,240px);flex:none}
+  #view .vb-alcance .lc .plot{height:clamp(170px,25dvh,240px);flex:none}
+  #view .vb-casa .hsc .a2sc{
+    display:flex;flex-wrap:wrap;gap:8px;margin-block-end:8px
+  }
+  #view .vb-casa .hsc .a2sc .btn2{
+    display:inline-flex;align-items:center;min-height:56px;
+    font:600 16px/1.35 var(--janus-reading-face);white-space:normal
+  }
+  #view .vb-casa .hsc .pb>.dim{
+    font:600 15px/1.35 var(--janus-reading-face);overflow-wrap:anywhere
+  }
+  #view .vb:is(.vb-ingresos,.vb-alcance,.vb-contenido) .kp2{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))
+  }
+  #view .vb:is(.vb-ingresos,.vb-alcance,.vb-contenido) .kp2 .kpi .k{
+    min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:visible
+  }
   #view .vb .cd>.lb{
     font:700 22px/1.2 var(--janus-reading-face);letter-spacing:0;text-transform:none;
     flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere;row-gap:4px;padding-block-end:8px

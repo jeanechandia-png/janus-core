@@ -1,3 +1,7 @@
+## 04-dic-2026 · Pestañas legibles sin recorte · PR #98
+
+Continuidad sobre 0a81e74e, sin retocar la portada ni duplicar el producto. La prueba de tipografía de Founder A/B pasó en Chromium; la regresión general detectó recortes en Casa, Ingresos y Alcance. Se ampliaron las filas y el cuerpo de sus tarjetas, se dio altura real a las gráficas y se ajustó el ancho de indicadores de Ingresos/Alcance/Contenido sin reducir la letra. La cabecera permanece fuera del área desplazable. La regresión del Core comprueba recortes en esas cuatro rutas para ambos temas y protege las gráficas contra colapso. Sin cambio en los personajes, voz ni instalación de Samsung. Verificar los checks de esta revisión y la pantalla física antes de marcar la entrega.
+
 ## 03-dic-2026 · Corrección localizada «Mi equipo» · PR #98
 
 ## Tipografía interior aprobada de la tablet (3-dic)
