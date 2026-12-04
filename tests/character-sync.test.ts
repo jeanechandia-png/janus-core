@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 
 const source = (p: string) => readFileSync(p, 'utf8');
 const hex = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -153,7 +155,7 @@ test('un modelo fijo o sin huella aprobada no se presenta como personaje operati
 });
 
 test('marcha del personaje: desplaza el modelo, pausa al hablar, reanuda y termina sin saltar', async () => {
-  const { advanceApprovedWalk } = await import('../apps/pwa/approved-presence.js');
+  const { advanceApprovedWalk } = await import(pathToFileURL(resolve('apps/pwa/approved-presence.js')).href);
   const start = { from: 0, to: .42, elapsed: 0, duration: 1.65 };
   const moved = advanceApprovedWalk(start, .05);
   assert.ok(moved.x > 0 && moved.x < .42 && moved.active);
