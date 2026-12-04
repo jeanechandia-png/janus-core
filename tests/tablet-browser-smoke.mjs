@@ -144,6 +144,37 @@ try {
   await page.getByRole('button', {name:'Español'}).click();
   assert.equal(await menu.locator('summary').getAttribute('aria-label'), 'Accesos y controles de JANUS');
   ok('menú Founder bilingüe conserva la ruta infantil independiente');
+  stage = 'reactive cards and existing 3D-object icons';
+  for (const skin of ['a','b']) {
+    await page.goto(origin + '/dashboard/' + skin);
+    const card = page.locator('[data-home-card="clima"]');
+    await card.waitFor();
+    assert.ok(await card.locator('.jh-icon').evaluate(img =>
+      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
+    assert.match(await card.locator('.jh-detail').innerText(), /Ver detalle: Clima|Details bekijken: Weer/i);
+    const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
+    const effect = card.locator('.janus-card-sheen');
+    await card.locator('h2').dispatchEvent('pointerdown', at);
+    assert.deepEqual(await effect.evaluate(el => [getComputedStyle(el).animationName, getComputedStyle(el).pointerEvents]),
+      ['janus-card-light-down','none']);
+    await card.dispatchEvent('pointermove', { ...at, clientY:265 });
+    assert.equal(await effect.count(), 0, 'deslizar cancela el destello sin cambiar página');
+    await page.emulateMedia({ reducedMotion:'reduce' });
+    await card.dispatchEvent('pointerdown', at);
+    assert.equal(await effect.evaluate(el => getComputedStyle(el).animationName), 'none');
+    await card.dispatchEvent('pointercancel', at);
+    await page.emulateMedia({ reducedMotion:'no-preference' });
+    await card.locator('.jh-detail').click();
+    await page.locator('#view > .vb-clima').waitFor();
+    const inner = page.locator('#view > .vb-clima .cd').first();
+    await inner.dispatchEvent('pointerdown', at);
+    assert.equal(await inner.locator('.janus-card-sheen').count(), 1);
+    assert.equal(await inner.evaluate(el => el.classList.contains('tilt')), false);
+    await inner.dispatchEvent('pointercancel', at);
+  }
+  await page.goto(origin + '/dashboard/a');
+  await page.locator('[data-layout="approved-option-2"]').waitFor();
+  ok('iconos grandes y brillo táctil sin interferir con scroll, navegación o movimiento reducido');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});

@@ -168,6 +168,56 @@ setInterval(() => { if (ST.settings.mode === 'vivo') refreshWeather(); }, 15 * 6
   window.addEventListener('hashchange', off);
 })();
 
+/* Aplique táctil breve: no transforma la tarjeta ni se adueña del gesto de scroll. */
+(function reactiveFounderCards() {
+  const selector = '.jh-card,.jh-hero,#view .vb .cd';
+  let activeTouch = null;
+  let latestCard = null;
+  const effects = new WeakMap();
+  function clear(card) {
+    const current = effects.get(card);
+    if (!current) return;
+    clearTimeout(current.timer);
+    current.layer.remove();
+    card.classList.remove('janus-card-lit');
+    effects.delete(card);
+  }
+  function light(card) {
+    if (!card) return;
+    if (latestCard) clear(latestCard);
+    latestCard = card;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const layer = document.createElement('span');
+    layer.className = 'janus-card-sheen' + (reduced ? ' static' : '');
+    layer.setAttribute('aria-hidden', 'true');
+    card.append(layer);
+    card.classList.add('janus-card-lit');
+    effects.set(card, { layer, timer: setTimeout(() => clear(card), reduced ? 240 : 720) });
+  }
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const card = event.target.closest?.(selector);
+    if (!card || event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+    if (event.pointerType === 'touch') activeTouch = { id: event.pointerId, card, x: event.clientX, y: event.clientY };
+    light(card);
+  }, { passive: true });
+  function endTouch(event, cancel) {
+    if (activeTouch?.id !== event.pointerId) return;
+    if (cancel) clear(activeTouch.card);
+    activeTouch = null;
+  }
+  document.addEventListener('pointermove', event => {
+    if (activeTouch?.id === event.pointerId && Math.hypot(event.clientX - activeTouch.x, event.clientY - activeTouch.y) > 10) endTouch(event, true);
+  }, { passive: true });
+  document.addEventListener('pointercancel', e => endTouch(e, true), { passive: true });
+  document.addEventListener('pointerup', e => endTouch(e, false), { passive: true });
+  window.addEventListener('hashchange', () => { if (latestCard) clear(latestCard); latestCard = null; activeTouch = null; });
+  document.addEventListener('keydown', event => {
+    if (event.repeat || event.isComposing || (event.key !== 'Enter' && event.key !== ' ')) return;
+    if (event.target.closest?.('button,a[href],summary')) light(event.target.closest(selector));
+  });
+})();
+
 // Luz del medallón: verde girando con conexión, gris sin ella (sin repintar la dashboard).
 const jmSync = () => { for (const el of document.querySelectorAll('.jmw')) { el.classList.toggle('off', navigator.onLine === false); el.title = navigator.onLine === false ? 'Sin conexión' : 'Conectado'; } };
 window.addEventListener('online', jmSync); window.addEventListener('offline', jmSync);

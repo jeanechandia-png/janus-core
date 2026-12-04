@@ -138,9 +138,9 @@ function renderApprovedTabletHome(M, X) {
     'Oraciones':'Gebeden', 'Sin red':'Offline'
   };
   const tr = value => nl && Object.prototype.hasOwnProperty.call(translations,value) ? translations[value] : value;
-  const icon = (e) => { const src = iconAsset(e); return src ? '<img class="jh-icon" src="' + src + '" alt="" aria-hidden="true">' : ''; };
+  const icon = (e) => { const src = iconAsset(e); return src ? '<span class="jh-symbol" aria-hidden="true"><img class="jh-icon" src="' + src + '" alt=""></span>' : ''; };
   const link = (route, label, e, cls) => '<button type="button" class="b3d jh-cta ' + (cls || '') + '" data-go="' + esc(route) + '">' + icon(e) + '<span>' + esc(tr(label)) + '</span></button>';
-  const cards = (route, label, e, body) => '<section class="jh-card" data-home-card="' + esc(route) + '" aria-label="' + esc(tr(label)) + '"><h2>' + icon(e) + esc(tr(label)) + '</h2>' + '<div class="jh-card-body">' + body + '</div><button class="b3d jh-cta jh-detail" type="button" data-go="' + esc(route) + '">' + tr("Ver detalle") + '</button></section>';
+  const cards = (route, label, e, body) => '<section class="jh-card" data-home-card="' + esc(route) + '" aria-label="' + esc(tr(label)) + '"><h2>' + icon(e) + esc(tr(label)) + '</h2>' + '<div class="jh-card-body">' + body + '</div><button class="b3d jh-cta jh-detail" type="button" data-go="' + esc(route) + '">' + '<span aria-hidden="true">→</span><span class="jh-visually-hidden">' + tr("Ver detalle") + ': ' + esc(tr(label)) + '</span></button></section>';
   const session = (() => { try { return !!sessionStorage.getItem('janus.founder.session'); } catch (_) { return false; } })();
   const runtime = !!document.querySelector('meta[name="janus-runtime"]');
   const signed = runtime && session;
@@ -170,6 +170,6 @@ function renderApprovedTabletHome(M, X) {
     '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +
     '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot aria-label="' + tr("Configurar Janus") + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><h1>Janus</h1><p data-founder-welcome hidden></p><p>' + esc(tr(status)) + '</p>' + auth + '</div><div class="jh-chat">' + thread + composer + (UI.micMsg ? '<p role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
-    '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + cards('prioridades','Solicitudes y prioridades','📥','<p class="jh-empty">' + tr("Consulta tus prioridades.") + '</p><p class="jh-note">' + tr("Sin recuento real sincronizado.") + '</p>') + cards('ingresos','Ingresos · 30 días','💶','<p class="jh-empty">' + tr("Sin datos verificados") + '</p><p class="jh-note">' + tr("No se muestran cifras de ejemplo.") + '</p>') + cards('dia','Mi día','🗓',agenda) + '</main>' +
+    '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + cards('prioridades','Prioridades','📥','<p class="jh-empty">' + tr("Sin recuento real sincronizado.") + '</p>') + cards('ingresos','Ingresos · 30 días','💶','<p class="jh-empty">' + tr("Sin datos verificados") + '</p>') + cards('dia','Mi día','🗓',agenda) + '</main>' +
     '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(t[0],t[1],t[2])).join('') + more + '</nav></div>';
 }

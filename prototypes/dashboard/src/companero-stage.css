@@ -239,3 +239,58 @@
 @media (any-pointer:coarse) {
   #view img.ji3{animation:none}
 }
+
+/* Acabado de los objetos de oro existentes; el brillo no cambia la geometría ni tapa controles. */
+.jh-card .jh-symbol,.jh-nav .jh-symbol,.jh-alerts .jh-symbol{
+  display:inline-grid;place-items:center;position:relative;flex:none;border-radius:20%;
+  isolation:isolate;line-height:0;
+}
+.jh-card .jh-symbol{inline-size:clamp(54px,6.1vw,76px);block-size:clamp(54px,6.1vw,76px)}
+.jh-card .jh-symbol .jh-icon,.jh-nav .jh-symbol .jh-icon,.jh-alerts .jh-symbol .jh-icon{
+  width:100%;height:100%;filter:drop-shadow(0 2px 2px #160b06a8) drop-shadow(0 6px 6px #29160260);
+}
+.jh-card .jh-symbol::before{
+  content:"";position:absolute;inset:12% 9% 5%;border-radius:50%;z-index:-1;
+  background:radial-gradient(ellipse at 50% 66%,#ffc56766,transparent 71%);
+}
+.jh-card h2{gap:9px;min-height:0;align-items:center}
+.jh-card h2 .jh-symbol{align-self:center}
+.jh-nav>.jh-cta,.jh-nav>.jh-more>summary{flex-direction:column;gap:3px;padding:5px 7px;min-height:68px}
+.jh-nav>.jh-cta .jh-symbol,.jh-nav>.jh-more>summary .jh-symbol{width:42px;height:42px}
+.jh-alerts .jh-symbol{width:42px;height:42px}
+.jh-card .jh-detail{align-self:flex-end;min-width:58px;padding-inline:12px}
+.jh-card .jh-detail>span[aria-hidden]{font-size:27px;line-height:1}
+.jh-visually-hidden{
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
+.jh-card,.jh-hero,#view .vb .cd{--janus-touch-edge:#91d4ffd0;--janus-touch-shine:#d4ecff56}
+.stage.b :is(.jh-card,.jh-hero),.stage.b #view .vb .cd{--janus-touch-edge:#427fbace;--janus-touch-shine:#9dcfff54}
+.janus-card-sheen{
+  display:block;position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;
+  box-shadow:inset 0 0 0 2px var(--janus-touch-edge),inset 0 0 20px var(--janus-touch-shine);
+  background:linear-gradient(180deg,transparent 26%,var(--janus-touch-shine) 47%,#fff5 50%,transparent 73%) no-repeat;
+  background-size:100% 42%;background-position:0 -80%;animation:janus-card-light-down 680ms ease-out both;
+}
+.janus-card-sheen.static{animation:none;background:none;opacity:1}
+@keyframes janus-card-light-down{
+  0%{background-position:0 -80%;opacity:.48}
+  18%{opacity:1}
+  75%{background-position:0 180%;opacity:.78}
+  100%{background-position:0 210%;opacity:0}
+}
+.jh-card.janus-card-lit .jh-symbol .jh-icon{animation:janus-icon-polish 680ms ease-out both}
+@keyframes janus-icon-polish{
+  0%,100%{filter:drop-shadow(0 2px 2px #160b06a8) drop-shadow(0 6px 6px #29160260)}
+  33%{filter:brightness(1.23) drop-shadow(0 2px 3px #fff3bba0) drop-shadow(0 6px 6px #29160260)}
+}
+@media(prefers-reduced-motion:reduce){
+  .janus-card-sheen,.jh-card.janus-card-lit .jh-symbol .jh-icon{animation:none;background:none;opacity:1}
+}
+
+/* El selector de Contenido debe caber también con tipografías más anchas. */
+@media (min-width:47.51em) and (min-height:31.26em){
+  #view .vb-contenido > .cd > .lb .mt{flex:1 1 100%;min-width:0;margin-inline-start:0}
+  #view .vb-contenido > .cd > .lb .seg{flex-wrap:wrap;max-width:100%;border-radius:14px}
+  #view .vb-contenido > .cd > .lb .sg{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+}

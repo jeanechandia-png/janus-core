@@ -1,3 +1,7 @@
+## 04-dic-2026 · Tarjetas táctiles con iconos protagonistas · PR #98
+
+Sobre las tarjetas existentes de Founder A/B se reutilizan los objetos dorados del catálogo: 54–76 px en las tarjetas y 42 px en navegación. Se acortan dos mensajes redundantes y la flecha de cada tarjeta conserva su nombre accesible. Portada y tarjetas interiores muestran un breve reflejo descendente al tacto, sin inclinar la tarjeta ni interceptar el toque; se cancela al desplazar y se reduce a un borde fijo cuando el sistema pide menos movimiento. El selector de Contenido ahora puede envolver sus controles sin achicar la letra. Validar CI y la Samsung; no se modificaron Kendra, los personajes originales ni la instalación.
+
 ## 04-dic-2026 · Pestañas legibles sin recorte · PR #98
 
 Continuidad sobre 0a81e74e, sin retocar la portada ni duplicar el producto. La prueba de tipografía de Founder A/B pasó en Chromium; la regresión general detectó recortes en Casa, Ingresos y Alcance. Se ampliaron las filas y el cuerpo de sus tarjetas, se dio altura real a las gráficas y se ajustó el ancho de indicadores de Ingresos/Alcance/Contenido sin reducir la letra. La cabecera permanece fuera del área desplazable. La regresión del Core comprueba recortes en esas cuatro rutas para ambos temas y protege las gráficas contra colapso. Sin cambio en los personajes, voz ni instalación de Samsung. Verificar los checks de esta revisión y la pantalla física antes de marcar la entrega.
