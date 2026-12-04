@@ -151,7 +151,7 @@ try {
     await card.waitFor();
     assert.ok(await card.locator('.jh-icon').evaluate(img =>
       img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
-    assert.match(await card.locator('.jh-detail').innerText(), /Ver detalle: Clima|Details bekijken: Weer/i);
+    assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
     const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
     const effect = card.locator('.janus-card-sheen');
     await card.locator('h2').dispatchEvent('pointerdown', at);

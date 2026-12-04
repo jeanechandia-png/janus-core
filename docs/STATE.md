@@ -1,3 +1,7 @@
+## 04-dic-2026 · Nombre accesible de tarjetas Founder · PR #98
+
+GitHub confirmó Contenido sin recortes en ambos temas en 4739056f. La prueba general se detuvo porque midió como recorte el texto de un elemento oculto destinado a accesibilidad. La flecha conserva ahora el mismo nombre directamente en el botón (aria-label), sin nodo oculto ni excepciones en el comprobador de recortes. Se mantiene la misma presentación visual. Verificar de nuevo CI; no se instaló en Samsung.
+
 ## 04-dic-2026 · Ajuste de filtros de Reels · PR #98
 
 La prueba remota de 0f9a33bc aprobó los iconos y el reflejo, pero detectó un ancho de 338 px dentro de una tarjeta de 334 px. En Contenido, los filtros se generan como .cd > .pb > .seg y no dentro de .lb; se corrige el selector y se deja que esos filtros pasen a una segunda fila. La prueba Chromium exige ese ajuste en ambas apariencias aun con tipografía ampliada. Verificar de nuevo CI en GitHub. Samsung sin cambios.
