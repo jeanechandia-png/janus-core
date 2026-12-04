@@ -119,7 +119,7 @@ test('cableado PWA: Founder y Kendra sincronizan; el aviso solo se quita con mod
   assert.match(presence, /3D · revisión visual pendiente/);
   const sw = source('apps/pwa/sw.js');
   assert.match(sw, /'\/character-sync\.js'/);
-  assert.match(sw, /janus-shell-v42/);
+  assert.match(sw, /janus-shell-v43/);
   assert.doesNotMatch(source('apps/pwa/character-sync.js'), /innerHTML|eval\(|new Function/);
 });
 
@@ -150,4 +150,24 @@ test('un modelo fijo o sin huella aprobada no se presenta como personaje operati
   assert.doesNotMatch(source('apps/pwa/kendra.js'), /setApprovedCharacterSpeaking\(id, text\)/);
   assert.match(source('apps/pwa/kendra.js'), /requiredClips: \['idle', 'saluda', 'camina', 'habla'\]/);
   assert.match(source('apps/pwa/dashboard-access.js'), /hasApprovedCharacterMotion\(id, FOUNDER_NEXO_MOTION\)/);
+});
+
+test('marcha del personaje: desplaza el modelo, pausa al hablar, reanuda y termina sin saltar', async () => {
+  const { advanceApprovedWalk } = await import('../apps/pwa/approved-presence.js');
+  const start = { from: 0, to: .42, elapsed: 0, duration: 1.65 };
+  const moved = advanceApprovedWalk(start, .05);
+  assert.ok(moved.x > 0 && moved.x < .42 && moved.active);
+  const paused = advanceApprovedWalk(moved, .05, true);
+  assert.equal(paused.x, moved.x);
+  assert.equal(paused.elapsed, moved.elapsed);
+  assert.equal(paused.active, false);
+  let frame = paused;
+  for (let i = 0; i < 40; i++) frame = advanceApprovedWalk(frame, .05);
+  assert.equal(frame.x, .42);
+  assert.equal(frame.active, false);
+  const back = advanceApprovedWalk({ ...start, from: .42, to: 0 }, .05);
+  assert.ok(back.x < .42 && back.x > 0);
+  assert.match(source('apps/pwa/approved-presence.js'), /rig\.update\(now \/ 1000, dt, \{ pose, walk: speed/);
+  assert.match(source('apps/pwa/kendra.js'), /runApprovedCharacterGesture\(model, 'camina'\)/);
+  assert.match(source('apps/pwa/approved-presence.js'), /playingCharacter\?\.\(\) === id/);
 });

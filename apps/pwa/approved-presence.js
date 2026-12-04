@@ -173,7 +173,18 @@ export function hasApprovedCharacterMotion(id, requiredClips) {
   const clips = window.JanusCreatureSlot?.report?.(id)?.stats?.clips;
   return Array.isArray(clips) && requiredClips.every(clip => clips.includes(clip));
 }
-function mountModel(target, id) {
+export function advanceApprovedWalk(plan, dt, paused = false) {
+  const elapsed = Math.min(plan.duration, plan.elapsed + (paused ? 0 : Math.max(0, Math.min(0.05, dt))));
+  const fraction = elapsed / plan.duration;
+  const eased = fraction * fraction * (3 - 2 * fraction);
+  return { ...plan, elapsed, x: plan.from + (plan.to - plan.from) * eased, active: !paused && elapsed < plan.duration };
+}
+export function runApprovedCharacterGesture(stage, gesture) {
+  if (!stage?.isConnected || !['saluda','camina'].includes(gesture)) return false;
+  return !stage.dispatchEvent(new CustomEvent('janus:stage-gesture', { detail: gesture, cancelable: true }));
+}
+
+function mountModel(target, id, viewer) {
   const T = window.THREE;
   const rig = window.JanusCreatureSlot?.rigFor(id);
   if (!T || !rig) return false;
@@ -208,6 +219,31 @@ function mountModel(target, id) {
     target.append(label);
   }
   let yaw = 0, lastX = 0, down = false, playing = 'idle', clock = performance.now(), frame = 0, gestureUntil = 0;
+  let walk = null;
+  const clips = window.JanusCreatureSlot?.report?.(id)?.stats?.clips ?? [];
+  const onGesture = event => {
+    const gesture = event.detail;
+    if (!clips.includes(gesture) || !window.JanusCharacterSync?.canDisplay?.(id)) return;
+    if (gesture === 'camina') {
+      if (!viewer.__janusAllowWalking || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!walk) {
+        const from = rig.root.position.x;
+        walk = { from, to: from > .2 ? 0 : .42, elapsed: 0, duration: 1.65 };
+      }
+    } else {
+      playing = 'saluda'; gestureUntil = performance.now() + 1500;
+    }
+    event.preventDefault();
+  };
+  viewer.addEventListener('janus:stage-gesture', onGesture);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reportWalk = () => {
+    if (reduced.matches) { walk = null; rig.root.position.x = 0; }
+    viewer.__janusOnWalkReady?.(viewer.__janusAllowWalking === true && !reduced.matches &&
+      clips.includes('camina') && window.JanusCharacterSync?.canDisplay?.(id) === true);
+  };
+  reduced.addEventListener?.('change', reportWalk);
+  reportWalk();
   const action = target.closest('button') || target;
   const onDown = e => { down = true; lastX = e.clientX; };
   const onMove = e => { if (down) { yaw += (e.clientX - lastX) * .008; lastX = e.clientX; } };
@@ -235,8 +271,20 @@ function mountModel(target, id) {
     if (document.visibilityState === 'visible') {
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
       rig.root.rotation.y += (yaw - rig.root.rotation.y) * .12;
-      const pose = speakingCharacters.has(id) && window.JanusCreatureSlot?.report?.(id)?.stats?.clips?.includes('habla') ? 'habla' : playing;
-      if (!reducedMotion || down || pose !== 'idle') rig.update(now / 1000, dt, { pose, mood: pose !== 'idle' ? 'alegre' : 'contento' });
+      const speaking = clips.includes('habla') && (speakingCharacters.has(id) ||
+        window.JanusAssistantVoice?.playingCharacter?.() === id);
+      const pose = speaking ? 'habla' : playing;
+      let speed = 0;
+      if (walk && !reducedMotion) {
+        walk = advanceApprovedWalk(walk, dt, pose !== 'idle');
+        rig.root.position.x = walk.x;
+        if (walk.active) {
+          speed = 1;
+          rig.root.rotation.y += ((walk.to > walk.from ? Math.PI / 2 : -Math.PI / 2) - rig.root.rotation.y) * .2;
+        }
+        if (walk.elapsed >= walk.duration) walk = null;
+      }
+      if (!reducedMotion || down || pose !== 'idle') rig.update(now / 1000, dt, { pose, walk: speed, mood: pose !== 'idle' ? 'alegre' : 'contento' });
       renderer.render(scene, camera);
     }
     frame = requestAnimationFrame(tick);
@@ -249,6 +297,9 @@ function mountModel(target, id) {
     action.removeEventListener('pointerup', onUp);
     action.removeEventListener('pointercancel', onUp);
     action.removeEventListener('click', onClick);
+    viewer.removeEventListener('janus:stage-gesture', onGesture);
+    reduced.removeEventListener?.('change', reportWalk);
+    viewer.__janusOnWalkReady?.(false);
     renderer.dispose(); renderer.domElement.remove();
     // rigFor clones meshes; keep saved source in the shared GLB slot.
   }
@@ -274,7 +325,7 @@ async function refreshViewer(viewer) {
   const need = viewer.__janusRequiredClips;
   const ready = need ? hasApprovedCharacterMotion(id, need)
     : (window.JanusCharacterSync?.audience !== 'kid' || window.JanusCharacterSync.canDisplay?.(id));
-  if (!viewer.classList.contains('is-compact') && ready && window.JanusCreatureSlot?.has?.(id) && mountModel(target, id)) {
+  if (!viewer.classList.contains('is-compact') && ready && window.JanusCreatureSlot?.has?.(id) && mountModel(target, id, viewer)) {
     viewer.__janusDispose = target.__janusDispose;
     return;
   }
@@ -288,10 +339,12 @@ async function refreshViewer(viewer) {
   target.dataset.media = 'not-installed';
   target.append(notice);
 }
-export function createApprovedStage(id, { compact = false, requiredClips = null, embed = false } = {}) {
+export function createApprovedStage(id, { compact = false, requiredClips = null, embed = false, onWalkReady = null } = {}) {
   if (!JANUS_CHARACTER_IDS.includes(id)) throw new Error('Personaje desconocido');
   const box = document.createElement(embed ? 'span' : 'div');
   box.__janusRequiredClips = requiredClips;
+  box.__janusAllowWalking = typeof onWalkReady === 'function';
+  box.__janusOnWalkReady = onWalkReady;
   box.className = 'janus-approved-stage' + (compact ? ' is-compact' : '');
   box.dataset.character = id;
   const viewport = document.createElement(embed ? 'span' : 'div');

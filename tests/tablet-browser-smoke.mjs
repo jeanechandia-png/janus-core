@@ -152,6 +152,12 @@ try {
     assert.ok(await card.locator('.jh-icon').evaluate(img =>
       img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
+    const more = page.locator('.jh-more');
+    await more.locator('summary').click();
+    assert.deepEqual(await more.locator('.jh-more-list .jh-cta').evaluateAll(buttons =>
+      buttons.filter(button => button.scrollWidth > button.clientWidth + 2).map(button => button.textContent)), [],
+      skin + ': menú Más sin recortar destinos');
+    await more.locator('summary').click();
     const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
     const effect = card.locator('.janus-card-sheen');
     await card.locator('h2').dispatchEvent('pointerdown', at);
@@ -175,6 +181,23 @@ try {
   await page.goto(origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('iconos grandes y brillo táctil sin interferir con scroll, navegación o movimiento reducido');
+  stage = 'Founder speaks only on demand';
+  assert.equal(await page.locator('[data-act="readLastResponse"]').count(), 0, 'sin respuesta real no se ofrecen créditos de voz');
+  await page.evaluate(() => {
+    window.JanusGateway.ask = async () => ({text:'Respuesta de Core para validar la interfaz.', via:'core', label:'JANUS CORE'});
+    window.__voiceRequests = [];
+    window.JanusAssistantVoice.speak = async text => { window.__voiceRequests.push(text); return true; };
+  });
+  await page.locator('.jh-chat textarea[data-f="msg"]').fill('Prueba controlada de respuesta');
+  await page.locator('.jh-chat [data-act="send"]').click();
+  const readReply = page.getByRole('button', {name:'Escuchar respuesta',exact:true});
+  await readReply.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.__voiceRequests), [], 'sin reproducción automática');
+  await readReply.click();
+  assert.deepEqual(await page.evaluate(() => window.__voiceRequests), ['Respuesta de Core para validar la interfaz.']);
+  await page.reload();
+  await page.locator('[data-layout="approved-option-2"]').waitFor();
+  ok('Founder ofrece oír solo una respuesta de Core bajo petición, sin llamar al proveedor en la prueba');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});
@@ -340,6 +363,8 @@ try {
   assert.equal(await kid.evaluate(() => sessionStorage.getItem('janus.founder.session')), null);
   await kid.reload();
   await kid.locator('.kid-home-grid').waitFor();
+  assert.equal(await kid.getByRole('button', { name:'Pídele que camine', exact:true }).count(), 0,
+    'Kendra no ve un control de marcha sin un personaje aprobado y capaz de caminar');
   const denial = await kid.evaluate(async () => (await fetch('/api/parent/kid/overview?kidId=kendra', {
     headers: { authorization: 'Bearer ' + localStorage.getItem('kendra.device.v1') }
   })).status);

@@ -294,3 +294,12 @@
     flex:0 1 auto;white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%
   }
 }
+
+/* El menú Más mantiene el icono encima del nombre para que los destinos largos no se recorten. */
+.jh-shell .jh-more-list .jh-cta{
+  flex-direction:column;justify-content:center;gap:4px;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.15;padding:6px 8px;
+}
+.jh-shell .jh-more-list .jh-cta .jh-symbol{inline-size:38px;block-size:38px}
+.jh-shell .jh-more-list .jh-cta>span:not(.jh-symbol){min-inline-size:0;max-inline-size:100%}
+.jh-voice-reply{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

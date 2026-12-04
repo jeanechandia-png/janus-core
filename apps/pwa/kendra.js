@@ -10,7 +10,7 @@
  */
 import { mountAttachMenu } from './attach.js';
 import { h, mountKidParentPanel } from './kendra-parent.js';
-import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, setApprovedCharacterSpeaking } from './approved-presence.js';
+import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, setApprovedCharacterSpeaking, runApprovedCharacterGesture } from './approved-presence.js';
 import { configureCharacterSync } from './character-sync.js';
 import { mountLanguageButtons, uiLabel, currentLanguage, kidText, kidNotice, kidError } from './language-buttons.js';
 import { mountGuardianAngel } from './guardian-angel-ui.js';
@@ -341,8 +341,13 @@ function tabOraciones() {
 function tabInicio() {
   const pet = creature();
   const say = h('p', { class: 'kid-speech' }, pet ? `${pet.name}: «${pet.catchphrase}»` : kt('Tu criatura aún no está disponible.'));
+  const walk = h('button', { type: 'button', hidden: true },
+    currentLanguage('kendra') === 'nl' ? 'Laat je maatje lopen' : 'Pídele que camine');
+  const model = pet ? createApprovedStage(pet.id, { requiredClips: ['idle', 'saluda', 'camina', 'habla'],
+    onWalkReady: ready => { walk.hidden = !ready; } }) : null;
+  walk.addEventListener('click', () => runApprovedCharacterGesture(model, 'camina'));
   const stage = pet
-    ? h('button', { type: 'button', class: 'big creature-btn', 'aria-label': kt('Personalizar a ')+pet.name, onClick: openProfile }, createApprovedStage(pet.id, { requiredClips: ['idle', 'saluda', 'camina', 'habla'] }))
+    ? h('button', { type: 'button', class: 'big creature-btn', 'aria-label': kt('Personalizar a ')+pet.name, onClick: openProfile }, model)
     : h('div', { class: 'big', 'aria-hidden': 'true' }, view.profile.icon);
   const agenda = view.agenda.slice(0, 2);
   const pending = [...view.tasks.overdue, ...view.tasks.soon.filter((task) => !view.tasks.overdue.some((late) => late.id === task.id))];
@@ -359,6 +364,7 @@ function tabInicio() {
     view.reminders.length ? h('button', { type: 'button', class: 'primary', onClick: async () => { await api('POST', '/api/kid/reminders/ack', { keys: view.reminders.map(item => item.key) }); await load(); } }, kt('Vale, ya lo sé')) : null,
     pending.length ? h('button', { type: 'button', onClick: () => go('dia') }, kt('Tienes ')+pending.length+kt(' tareas próximas o pendientes')) : null,
     h('div', { class: 'kid-creature hero' }, stage, say),
+    pet ? walk : null,
     pet ? h('button', { type: 'button', onClick: () => cheer(stage, pet, say) }, kt('Saludar a ')+pet.name) : null,
     h('button', { type: 'button', class: 'primary', onClick: () => go('chat') }, kt('Hablar conmigo')));
   const access = view.access;
@@ -387,8 +393,7 @@ function cheer(button, pet, say) {
   say.dataset.i = String(next);
   const line = lines[next];
   say.textContent = `${pet.name}: «${line}»`;
-  button.classList.add('is-cheer');
-  setTimeout(() => button.classList.remove('is-cheer'), 1400);
+  runApprovedCharacterGesture(button.querySelector('.janus-approved-stage'), 'saluda');
   speak(line);
 }
 

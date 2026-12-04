@@ -29,7 +29,7 @@ export class PcmTtsPlayer {
     });
     this.context = null;
     this.nextStartTime = 0;
-    this.sources = new Set();
+    this.sources = new Map();
     this.generation = 0;
   }
 
@@ -43,8 +43,8 @@ export class PcmTtsPlayer {
       throw new Error('Frame TTS PCM inválido.');
     }
 
-    const context = await this.ensureContext();
     const generation = this.generation;
+    const context = await this.ensureContext();
     const view = new DataView(arrayBuffer);
     const frameCount = arrayBuffer.byteLength / bytesPerFrame;
     const buffer = context.createBuffer(format.channels, frameCount, format.sampleRate);
@@ -65,13 +65,19 @@ export class PcmTtsPlayer {
     const startAt = Math.max(context.currentTime + 0.015, this.nextStartTime);
     source.start(startAt);
     this.nextStartTime = startAt + buffer.duration;
-    this.sources.add(source);
+    this.sources.set(source, { startAt, endAt: this.nextStartTime });
     source.onended = () => this.sources.delete(source);
+  }
+
+  isPlaying() {
+    if (this.context?.state !== 'running') return false;
+    const time = this.context.currentTime;
+    return Array.from(this.sources.values()).some(({ startAt, endAt }) => time >= startAt && time < endAt);
   }
 
   interrupt() {
     this.generation += 1;
-    for (const source of this.sources) {
+    for (const source of this.sources.keys()) {
       try {
         source.stop();
       } catch {

@@ -114,7 +114,7 @@ function askModel(P, list) {
   const parts = typeof attModelParts === 'function' ? attModelParts(list) : Promise.resolve({ messages: list.slice(-14).filter((m) => m.t).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.t })), images: [], asked: 0 });
   parts.then((pp) => JanusGateway.ask({ system: janusSystem(P), messages: pp.messages, images: pp.images, inputMode: list[list.length - 1]?.v ? 'voice' : 'text' }).then((r) => { r.noImg = pp.asked && (r.imagesSent || 0) < pp.asked; return r; })).then((r) => {
     if (r.via === 'local' || !r.text) { list.push({ who: 'ja', t: 'No pude consultar al modelo' + (r.skipped && r.skipped[0] ? ' (' + r.skipped[0].error + ')' : '') + '. Esta es una respuesta de la vista previa: en la app real trabajaría sobre ' + P.n + ' (siguiente paso: ' + P.next + ').', at: hhmm(), via: 'simulado' }); }
-    else list.push({ who: 'ja', t: r.text, at: hhmm(), via: r.label + (r.noImg ? ' · fotos no enviadas' : '') });
+    else list.push({ who: 'ja', t: r.text, at: hhmm(), via: r.label + (r.noImg ? ' · fotos no enviadas' : ''), fromCore: r.via === 'core' });
     UI.js = 'listo'; saveState(); refreshSala();
   }).catch((e) => { list.push({ who: 'ja', t: 'No pude consultar al modelo: ' + String((e && e.message) || e).slice(0, 120), at: hhmm(), via: 'error' }); UI.js = 'listo'; saveState(); refreshSala(); });
 }
@@ -150,6 +150,17 @@ const SALA_ACTS = {
   newChat: (a) => { ST.chats = ST.chats || {}; ST.chats[a] = []; UI.js = 'listo'; clearSim(); saveState(); },
   suggest: (t) => { reply(UI.pSel, t); },
   send: () => { const t = (UI.draft || '').trim(); if (!t && !(typeof JanusAttach !== 'undefined' && JanusAttach.items().length)) return; UI.draft = ''; reply(UI.pSel, t, false, true); if (!ROUTE.v && !isPhone() && !document.querySelector('[data-layout="approved-option-2"]')) location.hash = '#trabajo/' + UI.pSel; setTimeout(scrollThread, 30); },
+  readLastResponse: () => {
+    const voice = window.JanusAssistantVoice;
+    const message = chatsOf(UI.pSel).at(-1);
+    if (!voice || !message?.fromCore || message.who !== 'ja' || !message.t || UI.readingResponse) return;
+    if (voice.playingCharacter?.()) { voice.stop(); return; }
+    UI.readingResponse = true;
+    UI.voicePlaybackError = false;
+    void voice.speak(message.t).catch(error => {
+      if (error?.name !== 'AbortError') UI.voicePlaybackError = true;
+    }).finally(() => { UI.readingResponse = false; if (!ROUTE.v || ROUTE.v === 'inicio') refreshSala(); });
+  },
   jsDemo: (k) => { clearSim(); UI.js = k; },
   cite: (n) => { UI.citeSel = UI.citeSel === +n ? 0 : +n; },
   apprOk: (id) => { const l = chatsOf(UI.pSel), m = l.find((x) => x.id === id); if (m) m.appr = false; l.push({ who: 'ja', t: 'Aprobado. En la app real lo ejecutaría ahora y registraría la acción en la auditoría.', at: hhmm() }); UI.js = 'ejecutando'; saveState(); later(2000, () => { UI.js = 'listo'; }); },

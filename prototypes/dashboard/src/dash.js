@@ -129,6 +129,7 @@ function renderApprovedTabletHome(M, X) {
     'Agenda externa pendiente de sincronización.':'Externe agenda nog niet gesynchroniseerd.',
     'Solicitudes':'Aanvragen', 'Tu visto bueno':'Jouw goedkeuring', 'Correos':'E-mail', 'Proyectos':'Projecten', 'Prioridades':'Prioriteiten',
     'Clientes':'Klanten', 'Ingresos':'Inkomsten', 'Más':'Meer', 'Controles':'Bediening', 'Obsidiana':'Obsidiaan', 'Platino':'Platina',
+    'Escuchar respuesta':'Antwoord beluisteren', 'No se pudo reproducir la respuesta.':'Het antwoord kon niet worden afgespeeld.',
     'Conversación principal':'Hoofdgesprek', 'Configurar Janus':'Janus instellen', 'Medallón de Janus':'Janus-medaillon',
     'Clima':'Weer', 'Solicitudes y prioridades':'Aanvragen en prioriteiten', 'Consulta tus prioridades.':'Bekijk je prioriteiten.',
     'Sin recuento real sincronizado.':'Geen geverifieerd aantal gesynchroniseerd.', 'Ingresos · 30 días':'Inkomsten · 30 dagen',
@@ -157,6 +158,10 @@ function renderApprovedTabletHome(M, X) {
     '<textarea data-f="msg" rows="2" maxlength="2000" aria-label="' + tr("Mensaje para Janus") + '" placeholder="' + tr("Escribe o habla a Janus…") + '">' + esc(UI.draft || '') + '</textarea></div>' +
     '<button type="button" class="jh-mic" data-act="mic" aria-label="' + tr(UI.listening ? 'Detener dictado' : 'Hablar con Janus') + '"><img src="' + IMG.mic + '" alt=""></button>' +
     '<button type="button" class="b3d jh-cta" data-act="send">' + tr("Enviar") + '</button></div>';
+  const lastReply = msgs.at(-1);
+  const readReply = signed && lastReply?.who === 'ja' && lastReply.fromCore
+    ? '<button type="button" class="b3d jh-cta" data-act="readLastResponse"' + (UI.readingResponse ? ' disabled' : '') + '>' + tr('Escuchar respuesta') + '</button>' : '';
+  const voiceStatus = UI.voicePlaybackError ? '<p role="status">' + tr('No se pudo reproducir la respuesta.') + '</p>' : '';
   const now = new Date();
   const date = new Intl.DateTimeFormat(nl ? 'nl-NL' : 'es-NL',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Amsterdam'}).format(now);
   const wx = M.src === 'vivo' ? '<div class="jh-weather"><div><strong>' + esc(M.nowE.t) + '°</strong><p>' + esc(M.place) + '</p></div><div class="jh-gauge">' + plGauge(M.nowE.w,M.retE.w,M.retE.g) + '</div></div><p>' + [ ['Mañana',9],['Tarde',15],['Noche',21] ].map(([label,h]) => tr(label) + ' ' + esc(M.at(M.nowDay,h).t) + '°').join(' · ') + '</p>' : '<p class="jh-empty">' + tr("Clima sin verificar todavía.") + '</p>';
@@ -169,7 +174,7 @@ function renderApprovedTabletHome(M, X) {
     '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
     '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +
-    '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot aria-label="' + tr("Configurar Janus") + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><h1>Janus</h1><p data-founder-welcome hidden></p><p>' + esc(tr(status)) + '</p>' + auth + '</div><div class="jh-chat">' + thread + composer + (UI.micMsg ? '<p role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
+    '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot aria-label="' + tr("Configurar Janus") + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><h1>Janus</h1><p data-founder-welcome hidden></p><p>' + esc(tr(status)) + '</p>' + auth + '</div><div class="jh-chat">' + thread + composer + (readReply || voiceStatus ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
     '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + cards('prioridades','Prioridades','📥','<p class="jh-empty">' + tr("Sin recuento real sincronizado.") + '</p>') + cards('ingresos','Ingresos · 30 días','💶','<p class="jh-empty">' + tr("Sin datos verificados") + '</p>') + cards('dia','Mi día','🗓',agenda) + '</main>' +
     '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(t[0],t[1],t[2])).join('') + more + '</nav></div>';
 }
