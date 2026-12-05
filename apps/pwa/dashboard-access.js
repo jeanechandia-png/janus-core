@@ -1,5 +1,5 @@
 import { mountAppInstall } from './app-install.js';
-import { mountAssistantVoiceControls } from './assistant-voice.js';
+import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
 import { authHeaders, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
@@ -75,8 +75,11 @@ install.type = 'button';
 install.textContent = uiLabel('founder', 'install');
 install.setAttribute('data-app-install', '');
 accessList.append(install);
-const NEXO_PREF = 'janus.founder.nexo';
-const nexoChoice = () => { try { return localStorage.getItem(NEXO_PREF) === 'nexo-femenino' ? 'nexo-femenino' : 'nexo-masculino'; } catch { return 'nexo-masculino'; } };
+// Una sola selección decide qué NEXO aparece y qué voz reproduce su respuesta.
+try {
+  if (!localStorage.getItem('janus.assistant.voice') && localStorage.getItem('janus.founder.nexo') === 'nexo-femenino') selectAssistantVoice('melanie');
+} catch { /* sin almacenamiento */ }
+const nexoChoice = () => selectedAssistantVoice() === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
 const robot = document.createElement('button');
 robot.type = 'button'; robot.textContent = 'JANUS 02 NEXO · 3D';
 robot.addEventListener('click', () => {
@@ -95,7 +98,7 @@ robot.addEventListener('click', () => {
   };
   for (const [id,label] of [['nexo-masculino','Janus NEXO'],['nexo-femenino','Melanie NEXO']]) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.nexo = id; button.textContent = label;
-    button.addEventListener('click', () => { selected=id; try { localStorage.setItem(NEXO_PREF,id); } catch {} paint(); mountFounderNexo(); });
+    button.addEventListener('click', () => { selectAssistantVoice(id === 'nexo-femenino' ? 'melanie' : 'janus'); selected = nexoChoice(); paint(); });
     choices.append(button);
   }
   dialog.append(title, choices, stage); paint();
@@ -124,6 +127,7 @@ function mountFounderNexo() {
   button.append(stage);
 }
 window.addEventListener('janus:characters-changed', mountFounderNexo);
+window.addEventListener('janus:voice-profile', mountFounderNexo);
 document.addEventListener('janus:founder-session-changed', () => { mountFounderNexo(); void initApprovedPresence().then(() => syncCharacters()); });
 if (sessionToken()) void initApprovedPresence();
 const status = document.createElement('span');

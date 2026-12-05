@@ -273,10 +273,10 @@ function mountModel(target, id, viewer) {
       rig.root.rotation.y += (yaw - rig.root.rotation.y) * .12;
       const speaking = clips.includes('habla') && (speakingCharacters.has(id) ||
         window.JanusAssistantVoice?.playingCharacter?.() === id);
-      const pose = speaking ? 'habla' : playing;
+      const pose = speaking && playing === 'idle' ? 'habla' : playing;
       let speed = 0;
       if (walk && !reducedMotion) {
-        walk = advanceApprovedWalk(walk, dt, pose !== 'idle');
+        walk = advanceApprovedWalk(walk, dt, speaking || pose !== 'idle');
         rig.root.position.x = walk.x;
         if (walk.active) {
           speed = 1;
@@ -284,7 +284,7 @@ function mountModel(target, id, viewer) {
         }
         if (walk.elapsed >= walk.duration) walk = null;
       }
-      if (!reducedMotion || down || pose !== 'idle') rig.update(now / 1000, dt, { pose, walk: speed, mood: pose !== 'idle' ? 'alegre' : 'contento' });
+      if (!reducedMotion || down || pose !== 'idle') rig.update(now / 1000, dt, { pose, walk: speed, talk: speaking, mood: pose !== 'idle' ? 'alegre' : 'contento' });
       renderer.render(scene, camera);
     }
     frame = requestAnimationFrame(tick);

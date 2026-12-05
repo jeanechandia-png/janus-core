@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import net from 'node:net';
 import { configureLocal } from '../scripts/tablet/configure-local.mjs';
 import { loadEnvFile } from '../scripts/lib/env-file.mjs';
+import { verifyApprovedGlbs } from './helpers/approved-glb-browser.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = resolve(import.meta.dirname, '..');
@@ -103,6 +104,10 @@ try {
   ok('vinculación desde la interfaz real; descarga exclusivamente pública');
   stage = 'local deployment check';
   await promisify(execFile)(process.execPath, ['scripts/tablet/check-install.mjs', '--runtime'], { cwd: root, env });
+  const slot = await fetch(origin + '/approved-3d/janus-creature-slot.js');
+  assert.equal(slot.status, 200);
+  assert.equal(await slot.text(), readFileSync(join(root, 'prototypes/dashboard/lego/janus-creature-slot/janus-creature-slot.js'), 'utf8'),
+    'Kendra/Controles y A/B conservan una única implementación GLB con huella verificable');
   ok('diagnóstico de entrega identifica las tres pantallas y los archivos servidos por este Core');
   stage = 'first owner sign-in';
   await stop(); configureLocal(env, publicPath); await start();
@@ -198,6 +203,16 @@ try {
   await page.reload();
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('Founder ofrece oír solo una respuesta de Core bajo petición, sin llamar al proveedor en la prueba');
+  stage = 'Founder NEXO identity and voice';
+  await page.locator('[data-founder-robot]').click();
+  const nexoDialog = page.locator('dialog.janus-3d-dialog').last();
+  await nexoDialog.getByRole('button', {name:'Melanie NEXO',exact:true}).click();
+  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie');
+  await nexoDialog.getByRole('button', {name:'Janus NEXO',exact:true}).click();
+  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'janus');
+  await page.keyboard.press('Escape');
+  await nexoDialog.waitFor({state:'detached'});
+  ok('seleccionar el NEXO conserva emparejada la voz que responderá');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});
@@ -226,10 +241,13 @@ try {
     await page.goto(origin + '/dashboard/' + skin + '#' + id);
     const header = page.locator('#view > .vh');
     await header.waitFor();
-    const bounds = await header.evaluate(el => {
+    const measured = await page.waitForFunction(() => {
+      const el = document.querySelector('#view > .vh');
+      if (!el?.parentElement) return null;
       const box = el.getBoundingClientRect();
-      return { top: box.top, bottom: box.bottom, height: innerHeight, viewTop: el.parentElement.getBoundingClientRect().top };
+      return box.height > 0 ? { top: box.top, bottom: box.bottom, height: innerHeight, viewTop: el.parentElement.getBoundingClientRect().top } : null;
     });
+    const bounds = await measured.jsonValue();
     assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height, id + ': cabecera visible dentro del viewport ' + JSON.stringify(bounds));
     assert.ok(await header.locator('.tb2 em').first().evaluate(el => {
       const style = getComputedStyle(el);
@@ -445,6 +463,8 @@ try {
   ok('objetivo parental, repaso tras error y confirmación bilingüe del acierto en ambas sesiones');
   await kid.getByRole('navigation').getByRole('button', { name: 'Baile', exact: true }).click();
   await kid.getByRole('heading', { name: 'Baile', exact: true }).waitFor();
+  stage = 'private four-GLB browser acceptance';
+  if (await verifyApprovedGlbs({ page, kid, origin })) ok('cuatro GLB privados en sus dashboards reales, sin proveedores de pago');
   await kidContext.close();
   await page.locator('#founderSignOutButton').click();
   await page.locator('#kendraPanel').waitFor({ state: 'hidden' });

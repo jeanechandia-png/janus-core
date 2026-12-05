@@ -3919,8 +3919,12 @@ function contentType(path: string): string {
 
 function serveStatic(pathname: string, response: ServerResponse): void {
   const requested = pathname === '/' ? 'index.html' : pathname === '/kendra' ? 'kendra.html' : pathname.replace(/^\/+/, '');
-  const path = join(root, requested);
-  if (!path.startsWith(root) || !existsSync(path)) {
+  // Ruta pública exacta para compartir el mismo motor y verificación SHA entre las PWA y A/B.
+  // Los demás paths siguen confinados al directorio estático; jamás se enruta un nombre proporcionado al catálogo LEGO.
+  const path = pathname === '/approved-3d/janus-creature-slot.js'
+    ? join(dashboardRoot, 'lego/janus-creature-slot/janus-creature-slot.js')
+    : join(root, requested);
+  if ((pathname !== '/approved-3d/janus-creature-slot.js' && !path.startsWith(root)) || !existsSync(path)) {
     response.writeHead(404);
     response.end('Not found');
     return;

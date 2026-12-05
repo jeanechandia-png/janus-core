@@ -1,3 +1,15 @@
+## 05-dic-2026 · Cuatro personajes reales probados en las dashboards · PR #98
+
+Sobre `159db182`, los cambios mantienen la misma PR y los perfiles. Kendra y Controles cargan el único motor GLB que ya usa Founder A/B, con verificación de huella; se retira la copia estática obsoleta. La CSP infantil permite decodificar únicamente los blobs locales de texturas, sin agregar destinos externos. El chat infantil monta una sola criatura y solo enseña un visor activo cuando el original aprobado está disponible. La boca sigue el comienzo/fin de la síntesis, sin impedir el saludo. La variante NEXO y la voz seleccionada tienen una única preferencia; «Aprobar» ya muestra el destino real de cada personaje. Caché v44.
+
+Prueba privada en Chromium con Core efímero y los GLB reales: textura, saludo y boca en ambos NEXO con audio PCM de prueba; textura, saludo, desplazamiento y gesto de boca para Nimbo y Musgo, con respuesta real del Core local y síntesis infantil simulada en el límite del navegador. Se recuperó el mapeado de texturas original de Melanie antes de simplificar y articular; la versión anterior sin UV no debe instalarse. Binarios y revisión visual se mantienen privados. Las mallas de Lumi y Bombo siguen en pausa por decisión del Founder.
+
+### Orden reversible para el piloto Samsung (no ejecutado)
+
+1. Verificar el SHA y el origen existentes, árbol limpio, ascendencia, pruebas del candidato exacto y aprobación del preview. No abrir otra instalación ni activar actualización periódica.
+2. Guardar revisión de partida y respaldo consistente de SQLite; conservar claves, adjuntos y catálogo privado. Verificar la integridad del respaldo y disponibilidad de la versión anterior antes de avanzar. Avanzar al candidato fijado en el único repositorio, comprobar salud y abrir los dos accesos. Incorporar las cuatro mallas por la biblioteca privada y mantener las aprobaciones visuales explícitas.
+3. Probar pantalla, tacto, estabilidad, micrófono y altavoz de cada perfil en la Samsung. Si falla salud, acceso o estabilidad, detener el candidato y volver al SHA guardado sin tocar datos activos ni claves; restaurar SQLite solo si se verifica daño o incompatibilidad y se autoriza recuperar el respaldo. No equivalen Chromium ni el audio de prueba a la conversación real.
+
 ## 04-dic-2026 · Cuatro mallas disponibles y separación Founder/Kendra · PR #98
 
 Continuidad sobre `09962ffe`; misma PR y mismos diseños. La biblioteca ahora limita la lista infantil y la entrega por huella a las cuatro criaturas autorizables: los NEXO quedan en el perfil Founder incluso después de una aprobación visual. No se modifica la posibilidad del Founder de subir, inspeccionar y aprobar los seis personajes. El test de la ruta real permite pasar mallas privadas por variables de QA; no sube archivos a Git ni concede aprobación en el equipo de uso.

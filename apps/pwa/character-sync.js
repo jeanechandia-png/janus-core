@@ -223,7 +223,7 @@ export function createCharacterLibraryPanel({ openStage } = {}) {
   const title = document.createElement('h3');
   title.textContent = 'Biblioteca de personajes 3D';
   const intro = document.createElement('p');
-  intro.textContent = 'Sube cada modelo una sola vez. Llega a tu dashboard y, cuando lo apruebes, a la de Kendra.';
+  intro.textContent = 'Sube cada modelo una sola vez. Al aprobarlo, los robots se quedan en tu perfil y las criaturas se comparten con Kendra.';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   const originLabel = document.createElement('label');
@@ -270,7 +270,7 @@ export function createCharacterLibraryPanel({ openStage } = {}) {
           button.addEventListener('click', async () => {
             try {
               await reviewCharacter(item.slot, item.active.sha256, decision);
-              status.textContent = (SLOT_LABELS[item.slot] || item.slot) + (decision === 'approved' ? ': aprobado. Llegará a Kendra.' : ': rechazado.');
+              status.textContent = (SLOT_LABELS[item.slot] || item.slot) + (decision === 'approved' ? (KID_IDS.includes(item.slot) ? ': aprobado. Llegará a Kendra.' : ': aprobado. Solo en tu perfil.') : ': rechazado.');
             } catch (error) { status.textContent = String(error?.message || error); }
             await refresh();
           });

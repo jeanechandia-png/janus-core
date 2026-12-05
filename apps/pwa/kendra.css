@@ -284,3 +284,9 @@ nav.tabs button[aria-current="page"]{background:var(--soft);font-weight:700;colo
 .kid-auto-scene input{width:24px;height:24px;flex:0 0 24px}
 /* Color provisional solamente; los escenarios artísticos aprobados aún no están instalados. */
 main[data-scene="a"]{background-color:#e8faf6}main[data-scene="b"]{background-color:#f6ecff}main[data-scene="c"]{background-color:#fff0f7}
+
+/* Una sola criatura activa en el chat, sin quitar espacio al campo de mensaje. */
+.kid-chat-character:not(:has(canvas)){display:none}
+.chat:has(.kid-chat-character canvas){grid-template-rows:auto minmax(0,1fr) auto}
+.kid-chat-character .janus-approved-stage{height:clamp(100px,24vh,175px);min-height:0;width:min(100%,360px);margin-inline:auto}
+.kid-chat-character .janus-approved-viewport{height:100%;min-height:0}

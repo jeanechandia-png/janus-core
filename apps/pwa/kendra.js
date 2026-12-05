@@ -116,13 +116,17 @@ const euros = (cents) => (cents / 100) .toLocaleString(kidLocale(), { style: 'cu
 
 let kidUtteranceGeneration = 0;
 let kidSpeakingCharacter = null;
+function stopKidSpeech() {
+  const generation = ++kidUtteranceGeneration;
+  if (kidSpeakingCharacter) setApprovedCharacterSpeaking(kidSpeakingCharacter, false);
+  kidSpeakingCharacter = null;
+  try { window.speechSynthesis?.cancel(); } catch { /* sin voz local */ }
+  return generation;
+}
 function speak(text, rate = 1, language = kidLocale()) {
   if (!prefs.speak || !('speechSynthesis' in window) || !text) return;
-  const generation = ++kidUtteranceGeneration;
-  if(kidSpeakingCharacter) setApprovedCharacterSpeaking(kidSpeakingCharacter, false);
-  kidSpeakingCharacter = null;
+  const generation = stopKidSpeech();
   try {
-    window.speechSynthesis.cancel();
     const voices = window.speechSynthesis.getVoices();
     const local = voices.find(v => v.localService && v.lang.toLowerCase() === language.toLowerCase()) || voices.find(v => v.localService && v.lang.split('-')[0].toLowerCase() === language.split('-')[0].toLowerCase());
     if (!local) { if (tab === 'school') flash(kt('No hay una voz local instalada para este idioma. Puedes leerlo en pantalla.')); return; }
@@ -256,7 +260,7 @@ function rebuildTop() {
       h('span', { style: 'min-inline-size:0' }, h('strong', {}, (currentLanguage('kendra')==='nl'?'Hallo, ':'¡Hola, ') + view.profile.displayName + '!'), h('small', {}, new Date(ymdToday()+'T12:00:00').toLocaleDateString(kidLocale(),{weekday:'long',day:'numeric',month:'long'})))),
     pill,
     languageHost,
-    h('button', { type: 'button', class: 'iconbtn', 'aria-pressed': String(prefs.speak), 'aria-label': uiLabel('kendra', 'voice'), onClick: () => { prefs.speak = !prefs.speak; savePrefs(); if (!prefs.speak) window.speechSynthesis?.cancel(); rebuildTop(); } }, prefs.speak ? '🔊' : '🔇'),
+    h('button', { type: 'button', class: 'iconbtn', 'aria-pressed': String(prefs.speak), 'aria-label': uiLabel('kendra', 'voice'), onClick: () => { prefs.speak = !prefs.speak; savePrefs(); if (!prefs.speak) stopKidSpeech(); rebuildTop(); } }, prefs.speak ? '🔊' : '🔇'),
     h('button', { type: 'button', class: 'iconbtn', 'aria-label': uiLabel('kendra', 'parent'), onClick: openParent }, '🔒')].filter(Boolean));
   mountLanguageButtons(languageHost, 'kendra', { onChange: () => { rebuildNav(); rebuildTop(); if(tab==='school'){schoolFeedback='';schoolAnswerPending=false;void loadSchool();} else if(tab==='chat'){chat?.localize?.();} else if(!(isMediaTab() && player)) renderMain(); else updateUsageDisplay(); } });
 }
@@ -451,7 +455,10 @@ function buildChat() {
       if (result.body.blocked === 'access') showLock(result.body.reply);
     } else add('pet', kidError(result.body.error) || kt('Uy, no pude responder. ¿Lo intentamos otra vez?'));
   });
-  const root = h('div', { class: 'chat' }, h('div', { class: 'card' }, msgs), form);
+  // Un único rostro 3D para toda la conversación; no montar un WebGL por burbuja.
+  const face = pet ? h('div', { class: 'kid-chat-character' },
+    createApprovedStage(pet.id, { requiredClips: ['idle', 'saluda', 'habla'] })) : null;
+  const root = h('div', { class: 'chat' }, face, h('div', { class: 'card' }, msgs), form);
   return { root, msgs, localize:()=>{input.placeholder=kt('Escribe o dicta…');input.setAttribute('aria-label',kt('Mensaje'));send.textContent=kt('Enviar');mic.setAttribute('aria-label',kt('Hablar en vez de escribir'));} };
 }
 
