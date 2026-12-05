@@ -54,7 +54,7 @@ function lamp(member) {
 
 export function mountTeamPanel({ back, labels }) {
   const href = teamHref(back);
-  const compact = el('a', 'janus-team-panel'); compact.href = href;
+  const compact = el('a', 'janus-team-panel b3d jh-cta'); compact.href = href;
   const card = el('a', 'janus-team-card'); card.href = href;
   let data = null;
 

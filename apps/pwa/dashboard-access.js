@@ -1,20 +1,21 @@
 import { mountAppInstall } from './app-install.js';
-import { mountAssistantVoiceControls } from './assistant-voice.js';
+import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { authHeaders, sessionToken } from './founder-session.js';
+import { authHeaders, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
-import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
-import { configureCharacterSync, createCharacterLibraryPanel } from './character-sync.js';
+import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
+import { configureCharacterSync, createCharacterLibraryPanel, syncCharacters } from './character-sync.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
+import { mountFounderHomeData } from './founder-home-data.js';
 
 // Core owns the session. This adds approved medallions to the ACTUAL A/B header,
 // not a second navigation bar floating over Janus or Kendra's 3D scene.
 const back = encodeURIComponent(location.pathname === '/dashboard/b' ? '/dashboard/b' : '/dashboard/a');
 const controls = document.createElement('div');
 controls.className = 'janus-header-tools';
-controls.setAttribute('aria-label', 'Idioma y acceso de JANUS');
+controls.setAttribute('aria-label', uiLabel('founder', 'headerTools'));
 const languageControl = document.createElement('div');
 languageControl.className = 'janus-language-switch';
 controls.append(languageControl);
@@ -39,16 +40,21 @@ controls.prepend(team.compact);
 // «Aprobar»: visible solo si hay acciones en pausa esperando la decisión del CEO (cola de aprobaciones existente).
 const approvals = mountApprovalChip();
 controls.prepend(approvals.element);
+// El CTA de la portada real abre esta misma cola, nunca las decisiones ficticias del preview.
+document.addEventListener('click', event => {
+  if(!event.target.closest?.('[data-live-approvals], .jh-shell [data-go="janus/aprob"]'))return;
+  event.preventDefault(); event.stopPropagation(); approvals.open();
+},true);
 const menu = document.createElement('details');
 menu.className = 'janus-access-menu';
 const summary = document.createElement('summary');
 summary.textContent = '☰';
-summary.setAttribute('aria-label', 'Accesos y controles de JANUS');
-summary.title = 'Accesos JANUS';
+summary.setAttribute('aria-label', uiLabel('founder', 'accessMenu'));
+summary.title = uiLabel('founder', 'accessTitle');
 menu.append(summary);
 const accessList = document.createElement('nav');
 accessList.className = 'janus-access-links';
-accessList.setAttribute('aria-label', 'Accesos JANUS');
+accessList.setAttribute('aria-label', uiLabel('founder', 'accessTitle'));
 const links = [
   ['signIn', `/?returnTo=${back}#approvals`],
   ['controls', '/'],
@@ -60,6 +66,7 @@ for (const [key, href] of links) {
   const a = document.createElement('a');
   a.textContent = uiLabel('founder', key);
   a.href = href;
+  if (key === 'signIn') a.setAttribute('data-founder-inline', '');
   accessList.append(a);
   linkNodes.set(key, a);
 }
@@ -68,15 +75,33 @@ install.type = 'button';
 install.textContent = uiLabel('founder', 'install');
 install.setAttribute('data-app-install', '');
 accessList.append(install);
+// Una sola selección decide qué NEXO aparece y qué voz reproduce su respuesta.
+try {
+  if (!localStorage.getItem('janus.assistant.voice') && localStorage.getItem('janus.founder.nexo') === 'nexo-femenino') selectAssistantVoice('melanie');
+} catch { /* sin almacenamiento */ }
+const nexoChoice = () => selectedAssistantVoice() === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
 const robot = document.createElement('button');
 robot.type = 'button'; robot.textContent = 'JANUS 02 NEXO · 3D';
 robot.addEventListener('click', () => {
   menu.open = false;
   const dialog = document.createElement('dialog'); dialog.className = 'janus-3d-dialog';
   const title = document.createElement('h2'); title.textContent = 'JANUS · 02 NEXO';
-  const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Cerrar';
+  const close = document.createElement('button'); close.type = 'button'; close.textContent = uiLabel('founder', 'closeRobot');
   close.addEventListener('click', () => dialog.close());
-  dialog.append(title, createApprovedStage('nexo-masculino'));
+  const choices = document.createElement('div'); choices.className = 'janus-nexo-choice';
+  const stage = document.createElement('div');
+  let selected = nexoChoice();
+  const paint = () => {
+    title.textContent = selected === 'nexo-femenino' ? 'MELANIE · NEXO' : 'JANUS · 02 NEXO';
+    choices.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.nexo === selected)));
+    stage.replaceChildren(createApprovedStage(selected));
+  };
+  for (const [id,label] of [['nexo-masculino','Janus NEXO'],['nexo-femenino','Melanie NEXO']]) {
+    const button = document.createElement('button'); button.type = 'button'; button.dataset.nexo = id; button.textContent = label;
+    button.addEventListener('click', () => { selectAssistantVoice(id === 'nexo-femenino' ? 'melanie' : 'janus'); selected = nexoChoice(); paint(); });
+    choices.append(button);
+  }
+  dialog.append(title, choices, stage); paint();
   if (sessionToken()) dialog.append(createApprovedAssetControls({ family: 'janus' }), createCharacterLibraryPanel({ openStage: openApprovedStageDialog }));
   dialog.append(close);
   dialog.addEventListener('close', () => dialog.remove());
@@ -84,7 +109,27 @@ robot.addEventListener('click', () => {
   void initApprovedPresence();
 });
 accessList.append(robot);
+// El rostro de la portada aprobada abre la configuración original, sin duplicar el panel.
+document.addEventListener('click', (event) => { if (event.target.closest?.('[data-founder-robot]')) robot.click(); });
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
+const FOUNDER_NEXO_MOTION = ['idle', 'saluda', 'habla'];
+function mountFounderNexo() {
+  const button = document.querySelector('[data-founder-robot]');
+  if (!button) return;
+  const id = nexoChoice();
+  const current = button.querySelector('.janus-founder-nexo-stage');
+  if (!hasApprovedCharacterMotion(id, FOUNDER_NEXO_MOTION)) { current?.remove(); return; }
+  if (current?.dataset.character === id) return;
+  current?.remove();
+  const stage = createApprovedStage(id, { requiredClips: FOUNDER_NEXO_MOTION, embed: true });
+  stage.classList.add('janus-founder-nexo-stage');
+  stage.setAttribute('aria-hidden', 'true');
+  button.append(stage);
+}
+window.addEventListener('janus:characters-changed', mountFounderNexo);
+window.addEventListener('janus:voice-profile', mountFounderNexo);
+document.addEventListener('janus:founder-session-changed', () => { mountFounderNexo(); void initApprovedPresence().then(() => syncCharacters()); });
+if (sessionToken()) void initApprovedPresence();
 const status = document.createElement('span');
 status.setAttribute('role', 'status');
 status.className = 'janus-access-status';
@@ -95,11 +140,92 @@ controls.append(menu);
 
 function refreshLabels() {
   team.repaint();
+  controls.setAttribute('aria-label', uiLabel('founder', 'headerTools'));
+  summary.setAttribute('aria-label', uiLabel('founder', 'accessMenu'));
+  summary.title = uiLabel('founder', 'accessTitle');
+  accessList.setAttribute('aria-label', uiLabel('founder', 'accessTitle'));
   for (const [key, element] of linkNodes) element.textContent = uiLabel('founder', key);
   install.textContent = uiLabel('founder', 'install');
 }
 mountLanguageButtons(languageControl, 'founder', { onChange: refreshLabels });
 refreshLabels();
+
+// El acceso habitual conserva el A/B y su URL. Solo el alta inicial usa Controles.
+let founderVerifiedToken = null, founderAuthBusy = false, founderCheckedToken = null;
+let founderNotice = '', showFounderSetup = false;
+const founderCopy = (es, nl) => currentLanguage('founder') === 'nl' ? nl : es;
+function paintFounderEntry() {
+  const valid = founderVerifiedToken && founderVerifiedToken === sessionToken();
+  const greeting = document.querySelector('[data-founder-welcome]');
+  if (greeting) {
+    greeting.hidden = !valid;
+    const line = valid ? founderCopy('Hola, Jan. ¿Cómo estás?', 'Hallo, Jan. Hoe gaat het?') : '';
+    if (greeting.textContent !== line) greeting.textContent = line;
+  }
+  const link = linkNodes.get('signIn');
+  if (link) link.hidden = Boolean(valid);
+  document.querySelectorAll('button[data-founder-inline]').forEach(button => { button.disabled = founderAuthBusy; });
+  const result = document.querySelector('[data-founder-entry-status]');
+  if (result && result.textContent !== founderNotice) result.textContent = founderNotice;
+  const setup = document.querySelector('[data-founder-setup]');
+  if (setup) setup.hidden = !showFounderSetup;
+}
+function founderSessionChanged() {
+  document.dispatchEvent(new CustomEvent('janus:founder-session-changed'));
+  paintFounderEntry();
+}
+async function checkFounderEntry() {
+  const token = sessionToken();
+  if (!token || token === founderCheckedToken) { paintFounderEntry(); return; }
+  founderCheckedToken = token;
+  try {
+    const response = await fetch('/api/auth/session', { headers: authHeaders(), cache: 'no-store' });
+    const data = await response.json().catch(() => null);
+    if (sessionToken() !== token) return;
+    if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
+      founderVerifiedToken = token; paintFounderEntry();
+    } else if (response.status === 401 || response.status === 403 || response.ok) {
+      forgetSession(token); founderVerifiedToken = null; founderSessionChanged();
+    } else { founderCheckedToken = null; paintFounderEntry(); }
+  } catch { if (sessionToken() === token) founderCheckedToken = null; paintFounderEntry(); }
+}
+document.addEventListener('click', async event => {
+  const trigger = event.target.closest?.('[data-founder-inline]');
+  if (!trigger) return;
+  event.preventDefault();
+  if (founderAuthBusy) return;
+  founderAuthBusy = true; showFounderSetup = false;
+  founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
+  paintFounderEntry();
+  try {
+    const key = await loadDeviceKey();
+    if (!key) {
+      showFounderSetup = true;
+      founderNotice = founderCopy('Vincula este dispositivo una sola vez.', 'Koppel dit apparaat eenmalig.');
+      return;
+    }
+    const session = await signIn(key);
+    founderVerifiedToken = session.token;
+    founderCheckedToken = session.token;
+    founderNotice = ''; menu.open = false;
+    founderSessionChanged();
+  } catch (error) {
+    const missing = /no está registrada/i.test(String(error?.message || ''));
+    showFounderSetup = missing;
+    founderNotice = missing
+      ? founderCopy('Esta llave aún no está registrada en JANUS.', 'Deze sleutel is nog niet geregistreerd in JANUS.')
+      : founderCopy('No he podido verificar este dispositivo.', 'Dit apparaat kon niet worden geverifieerd.');
+  } finally {
+    founderAuthBusy = false;
+    if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
+    paintFounderEntry();
+  }
+});
+document.addEventListener('janus:language-changed', paintFounderEntry);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  founderCheckedToken = null; void checkFounderEntry();
+});
 
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
@@ -119,14 +245,16 @@ function mountTeamCard() {
 }
 const app = document.getElementById('app');
 if (app) {
-  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); }).observe(app, { childList: true, subtree: true });
+  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); mountFounderNexo(); }).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
+  void checkFounderEntry();
 }
 
 addEventListener('janus:knowledge-applied', (event) => {
-  status.textContent = `Cambio guardado · revisión ${event.detail.revision}`;
+  status.textContent = `${uiLabel('founder', 'changeSaved')} ${event.detail.revision}`;
 });
 addEventListener('janus:review-error', (event) => { status.textContent = event.detail.message; });
 mountAppInstall({ appName: 'JANUS', iconSrc: '/icons/janus-icon-180.png' });
+mountFounderHomeData();
 registerWithAutoUpdate('/sw.js');

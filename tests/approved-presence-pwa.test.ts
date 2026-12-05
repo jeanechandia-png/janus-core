@@ -14,7 +14,7 @@ test('PWA Jean y Kendra usan módulo canónico, sin pantallas paralelas', () => 
   assert.match(kid, /createApprovedAssetControls\(\{ family: 'kendra' \}\)/);
   assert.doesNotMatch(kid, /creatureSvg\(/, 'las primitivas SVG no suplantan el diseño original');
   assert.match(kid, /document\.title = activeCreature \? `Kendra · \$\{activeCreature\.name\}` : 'Kendra'/);
-  assert.match(kid, /pet \? `¡Hola, \$\{view\.profile\.displayName\}! Soy \$\{pet\.name\}/);
+  assert.match(kid, /pet \? kt\('¡Hola, '\)\+view\.profile\.displayName\+kt\('! Soy '\)\+pet\.name/);
   assert.doesNotMatch(kid, /'Mi compañero'|tu compañero/);
   assert.match(source('apps/pwa/index.html'), /<h2 id="kendraTitle">Kendra<\/h2>/);
   assert.equal(JSON.parse(source('apps/pwa/kendra.webmanifest')).name, 'Kendra');
@@ -45,13 +45,14 @@ test('Three glTF preinstalado offline antes de JavaScript de cada app', () => {
     assert.ok(s.indexOf('/approved-3d/janus-creature-slot.js') < s.indexOf('type="module"'));
     assert.match(s, /approved-presence\.css/);
   }
+  assert.match(source('apps/pwa/kendra.html'), /connect-src 'self' blob:;/, 'permite texturas GLB encapsuladas, no conexiones a hosts externos');
   const sw = source('apps/pwa/sw.js');
   for (const path of ['/approved-presence.js', '/approved-presence.css',
     '/approved-3d/vendor/three-r160.min.js', '/approved-3d/vendor/gltf-kit.js',
     '/approved-3d/janus-creature-slot.js']) {
     assert.ok(sw.includes(path), 'no cachea ' + path);
   }
-  assert.match(sw, /janus-shell-v29/);
+  assert.match(sw, /janus-shell-v44/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/, 'API privada no cacheada');
 });
 

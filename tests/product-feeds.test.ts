@@ -35,10 +35,12 @@ test('new requests notify the founder once; old requests are not re-announced wh
   const notices:ProductFeedNotice[][]=[];
   const sync=new ProductFeedSync({sources:[iba,{productId:'infinityseed-group',name:'Web InfinitySeed'}],intervalMs:60_000,now:()=>now,
     read:async()=>current,onNew:(n)=>notices.push(n)});
+  current={...(current as object),generatedAt:now.toISOString()};
   await sync.refreshIfDue(true);
   assert.deepEqual(notices.flat().map(n=>n.request.id),['recent'],'only new, recent requests at startup');
   current=feed([req('fresh','2026-11-23T20:01:00.000Z'),req('old','2026-11-20T10:00:00.000Z'),req('recent','2026-11-23T19:55:00.000Z')]);
   now=new Date('2026-11-23T20:02:00.000Z');
+  current={...(current as object),generatedAt:now.toISOString()};
   await sync.refreshIfDue(true);
   assert.deepEqual(notices.flat().map(n=>n.request.id),['recent','fresh'],'each request is announced once');
   const snap=sync.snapshot();
@@ -69,6 +71,41 @@ test('the reader sends the bearer token from the environment, only over https, a
   assert.equal(calls.length,1);
   const status=(code:number)=>productFeedReader({env:{JANUS_FEED_TOKEN_IBA:TOKEN},fetchImpl:(async()=>new Response('{}',{status:code})) as unknown as typeof fetch})(iba);
   await assert.rejects(status(401),/needs_auth/);
+  await assert.rejects(status(403),/denied/);
   await assert.rejects(status(503),/not_configured/);
   await assert.rejects(status(500),/source_unavailable/);
+});
+
+test('stale, invalid and future feed timestamps cannot trigger or consume a notice',async()=>{
+  let now=new Date('2026-11-23T20:00:00.000Z');
+  const request=req('m1','2026-11-23T19:58:00.000Z');
+  let current={...feed([request]),generatedAt:'2026-11-23T19:54:59.000Z'};
+  const notices:ProductFeedNotice[]=[];
+  const sync=new ProductFeedSync({sources:[iba],now:()=>now,read:async()=>current,onNew:n=>notices.push(...n)});
+  for(const generatedAt of ['2026-11-23T19:54:59.000Z','invalid','2026-11-23T20:01:01.000Z']){
+    current={...current,generatedAt};
+    await sync.refreshIfDue(true);
+    assert.equal(sync.snapshot().products[0]?.state,'stale');
+    assert.equal(notices.length,0);
+  }
+  current={...current,generatedAt:now.toISOString()};
+  await sync.refreshIfDue(true);
+  assert.equal(sync.snapshot().products[0]?.state,'live');
+  assert.deepEqual(notices.map(n=>n.request.id),['m1']);
+  await sync.refreshIfDue(true);
+  assert.equal(notices.length,1);
+  now=new Date('2026-11-23T20:05:01.000Z');
+  assert.equal(sync.snapshot().products[0]?.state,'stale','a cached feed ages even without another refresh');
+});
+
+test('a future request is not announced or permanently marked seen',async()=>{
+  const now=new Date('2026-11-23T20:00:00.000Z');
+  let current={...feed([req('m2','2026-11-23T20:01:01.000Z')]),generatedAt:now.toISOString()};
+  const notices:ProductFeedNotice[]=[];
+  const sync=new ProductFeedSync({sources:[iba],now:()=>now,read:async()=>current,onNew:n=>notices.push(...n)});
+  await sync.refreshIfDue(true);
+  assert.equal(notices.length,0);
+  current={...current,requests:[req('m2','2026-11-23T19:59:00.000Z')]};
+  await sync.refreshIfDue(true);
+  assert.deepEqual(notices.map(n=>n.request.id),['m2']);
 });

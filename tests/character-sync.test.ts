@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 
 const source = (p: string) => readFileSync(p, 'utf8');
 const hex = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -9,7 +11,7 @@ const hex = (data: Uint8Array) => createHash('sha256').update(data).digest('hex'
 type Entry = { slot: string; sha256: string; tier: string; review: string };
 function setup(opts: { headers?: Record<string, string>; kidList?: Entry[]; founderList?: Array<{ slot: string; active?: Entry; servable?: Entry }>; files?: Map<string, Uint8Array>; offline?: boolean }) {
   const store = new Map<string, string>();
-  const loaded = new Map<string, { size: number; name: string }>();
+  const loaded = new Map<string, { size: number; name: string; sha256: string }>();
   const removed: string[] = [];
   const events: string[] = [];
   const calls: string[] = [];
@@ -18,7 +20,8 @@ function setup(opts: { headers?: Record<string, string>; kidList?: Entry[]; foun
     JanusCreatureSlot: {
       supported: () => true,
       has: (id: string) => loaded.has(id),
-      load: async (id: string, buf: ArrayBuffer, o: { name: string }) => { loaded.set(id, { size: buf.byteLength, name: o.name }); return { level: 'avisos', summary: 'ok' }; },
+      info: (id: string) => loaded.get(id),
+      load: async (id: string, buf: ArrayBuffer, o: { name: string }) => { loaded.set(id, { size: buf.byteLength, name: o.name, sha256: hex(new Uint8Array(buf)) }); return { level: 'avisos', summary: 'ok' }; },
       remove: (id: string) => { removed.push(id); return loaded.delete(id); },
     },
   });
@@ -118,6 +121,55 @@ test('cableado PWA: Founder y Kendra sincronizan; el aviso solo se quita con mod
   assert.match(presence, /3D · revisión visual pendiente/);
   const sw = source('apps/pwa/sw.js');
   assert.match(sw, /'\/character-sync\.js'/);
-  assert.match(sw, /janus-shell-v29/);
+  assert.match(sw, /janus-shell-v44/);
   assert.doesNotMatch(source('apps/pwa/character-sync.js'), /innerHTML|eval\(|new Function/);
+});
+
+
+test('Kendra: una importación local no hereda la aprobación del slot', async () => {
+  const bytes = model('original'); const sha = hex(bytes);
+  const env = setup({ files: new Map([[sha, bytes]]), kidList: [{ slot: 'lumi', sha256: sha, tier: 'partial', review: 'approved' }] });
+  const { configureCharacterSync, syncCharacters, canDisplayApproved } = await loadModule();
+  configureCharacterSync({ audience: 'kid', headers: () => ({ authorization: 'Bearer kdv_x' }) });
+  await syncCharacters();
+  assert.equal(canDisplayApproved('lumi'), true);
+  env.loaded.set('lumi', { size: 10, name: 'otro.glb', sha256: hex(model('otro')) });
+  assert.equal(canDisplayApproved('lumi'), false);
+  await syncCharacters();
+  assert.equal(canDisplayApproved('lumi'), true);
+  (globalThis as any).fetch = async () => Response.json({ok:false}, {status:403});
+  await syncCharacters();
+  assert.equal(canDisplayApproved('lumi'), false);
+});
+
+test('un modelo fijo o sin huella aprobada no se presenta como personaje operativo', () => {
+  const presence = source('apps/pwa/approved-presence.js');
+  const results = presence.match(/export function hasApprovedCharacterMotion\(id, requiredClips\) \{[\s\S]*?\n\}/);
+  assert.ok(results);
+  assert.match(presence, /const ready = need \? hasApprovedCharacterMotion\(id, need\)/);
+  assert.match(results[0], /canDisplay/);
+  assert.match(results[0], /requiredClips\.every/);
+  assert.doesNotMatch(source('apps/pwa/kendra.js'), /setApprovedCharacterSpeaking\(id, text\)/);
+  assert.match(source('apps/pwa/kendra.js'), /requiredClips: \['idle', 'saluda', 'camina', 'habla'\]/);
+  assert.match(source('apps/pwa/dashboard-access.js'), /hasApprovedCharacterMotion\(id, FOUNDER_NEXO_MOTION\)/);
+});
+
+test('marcha del personaje: desplaza el modelo, pausa al hablar, reanuda y termina sin saltar', async () => {
+  const { advanceApprovedWalk } = await import(pathToFileURL(resolve('apps/pwa/approved-presence.js')).href);
+  const start = { from: 0, to: .42, elapsed: 0, duration: 1.65 };
+  const moved = advanceApprovedWalk(start, .05);
+  assert.ok(moved.x > 0 && moved.x < .42 && moved.active);
+  const paused = advanceApprovedWalk(moved, .05, true);
+  assert.equal(paused.x, moved.x);
+  assert.equal(paused.elapsed, moved.elapsed);
+  assert.equal(paused.active, false);
+  let frame = paused;
+  for (let i = 0; i < 40; i++) frame = advanceApprovedWalk(frame, .05);
+  assert.equal(frame.x, .42);
+  assert.equal(frame.active, false);
+  const back = advanceApprovedWalk({ ...start, from: .42, to: 0 }, .05);
+  assert.ok(back.x < .42 && back.x > 0);
+  assert.match(source('apps/pwa/approved-presence.js'), /rig\.update\(now \/ 1000, dt, \{ pose, walk: speed/);
+  assert.match(source('apps/pwa/kendra.js'), /runApprovedCharacterGesture\(model, 'camina'\)/);
+  assert.match(source('apps/pwa/approved-presence.js'), /playingCharacter\?\.\(\) === id/);
 });
