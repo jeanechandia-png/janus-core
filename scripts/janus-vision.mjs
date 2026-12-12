@@ -30,6 +30,7 @@ for(const flag of ['desktop','click','face-id'])if(opts[flag])args.push('--'+fla
 const child=spawn(opts.python,args,{env:childEnv,stdio:['pipe','pipe','inherit']});
 const controller=createVisionController();
 let closing=false,ready=false,lastFrame=performance.now(),arrival=0,capture=null,desktopAllowed=Boolean(opts.desktop),speech=null,faceRequest=null;
+const faceSessionId=randomUUID();
 function send(value){
   if(closing||!child.stdin.writable)return false;
   try {return child.stdin.write(JSON.stringify(value)+'\n');}catch{return false;}
@@ -39,12 +40,10 @@ function dispatch(intent){
   if(intent.type==='presence.arrive'){
     arrival++;
     safeLog('Presencia detectada; no autentica.');
-    if(opts.wake)execFile('/usr/bin/caffeinate',['-u','-t','2'],err=>{if(err)safeLog('No se confirmó activación del monitor.');});
+    if(opts.wake)execFile('/usr/bin/caffeinate',['-u','-t','2'],{env:childEnv},err=>{if(err)safeLog('No se confirmó activación del monitor.');});
     if(opts.greet){
       if(endpoint){
-        const id=randomUUID();
-        capture={id,arrival,until:performance.now()+4000};
-        if(!send({type:'capture-face',id})){capture=null;greet(null,arrival);}
+        void requestOwnerGreeting(arrival);
       }else greet(null,arrival);
     }
   }else if(intent.type==='presence.leave'){
@@ -56,10 +55,24 @@ function dispatch(intent){
   const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click)});
   if(cmd&&!send(cmd))shutdown('Canal de control ocupado');
 }
+async function requestOwnerGreeting(ticket){
+  const abort=new AbortController();faceRequest=abort;
+  const timeout=setTimeout(()=>abort.abort(),3500);
+  let authorized=false;
+  try{
+    const response=await fetch(new URL('/api/auth/session',endpoint),{headers:{authorization:'Bearer '+token},redirect:'error',signal:abort.signal,cache:'no-store'});
+    if(response.ok){const body=await response.json();authorized=body.ok===true&&body.principal?.role==='founder_director';}
+  }catch{safeLog('Sesión local no verificada; saludo genérico.');}
+  finally{clearTimeout(timeout);if(faceRequest===abort)faceRequest=null;}
+  if(closing||ticket!==arrival||!controller.state().present)return;
+  if(!authorized){greet(null,ticket);return;}
+  const id=randomUUID();capture={id,arrival:ticket,until:performance.now()+4000};
+  if(!send({type:'capture-face',id})){capture=null;greet(null,ticket);}
+}
 function greet(result,ticket){
   if(closing||ticket!==arrival||!controller.state().present)return;
   speech?.kill();
-  const current=execFile('/usr/bin/say',[greetingFor(result,name)],err=>{if(err&&!closing&&ticket===arrival)safeLog('Saludo de voz local no confirmado.');});
+  const current=execFile('/usr/bin/say',[greetingFor(result,name)],{env:childEnv},err=>{if(err&&!closing&&ticket===arrival)safeLog('Saludo de voz local no confirmado.');});
   speech=current;
   current.once('exit',()=>{if(speech===current)speech=null;});
 }
@@ -69,7 +82,7 @@ async function identify(frame,ticket){
     const abort=new AbortController();faceRequest=abort;
     const timeout=setTimeout(()=>abort.abort(),3500);
     try{
-      const url=new URL(endpoint);url.searchParams.set('sessionId',randomUUID());
+      const url=new URL(endpoint);url.searchParams.set('sessionId',faceSessionId);
       const response=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'image/jpeg'},body:Buffer.from(frame,'base64'),redirect:'error',signal:abort.signal,cache:'no-store'});
       if(response.ok)result=await response.json();
     }catch{safeLog('Identidad facial no verificada; saludo genérico.');}
