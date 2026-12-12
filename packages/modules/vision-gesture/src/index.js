@@ -1,0 +1,67 @@
+// JANUS LEGO: pure vision observations -> bounded, non-authorizing intents.
+// No camera, biometric storage, IO, permissions or OS dependencies in this module.
+export const DEFAULTS = Object.freeze({holdMs:450, absenceMs:1200, staleMs:600, scrollMs:180, deadzone:0.035, pinchStart:0.22, pinchEnd:0.38});
+const clamp = n => Math.max(0, Math.min(1,n));
+const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
+const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+export function handObservation(landmarks, gesture) {
+  if (!Array.isArray(landmarks) || landmarks.length!==21 || !landmarks.every(point)) return null;
+  const scale=distance(landmarks[0],landmarks[9]);
+  if(scale<0.015) return null;
+  return {gesture:typeof gesture==='string'?gesture:'None',x:1-landmarks[8].x,y:landmarks[8].y,pinch:distance(landmarks[4],landmarks[8])/scale};
+}
+export function createVisionController(options={}) {
+  const cfg={...DEFAULTS,...options};
+  for(const key of Object.keys(DEFAULTS)) if(!Number.isFinite(cfg[key])||cfg[key]<=0) throw new Error('Invalid vision option: '+key);
+  if(cfg.pinchStart>=cfg.pinchEnd || cfg.deadzone>=0.5) throw new Error('Invalid gesture thresholds');
+  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null;
+  const intent=(type,details={})=>({type,...details,authorizes:false});
+  function stop(out,reason) {
+    if(drag) out.push(intent('pointer.up'));
+    if(armed) out.push(intent('control.off',{reason}));
+    drag=false;armed=false;gesture='';anchor=null;
+  }
+  function reset(reason='manual') {
+    const out=[];stop(out,reason);last=-Infinity;lastHand=-Infinity;lastSeen=-Infinity;seenSince=null;present=false;lastScroll=-Infinity;return out;
+  }
+  function step(frame,now) {
+    const out=[];
+    if(!Number.isFinite(now)||now<last) {stop(out,'invalid-time');return out;}
+    if(now-last>cfg.staleMs) stop(out,'stale-frame');
+    last=now;
+    if(frame?.present===true){
+      lastSeen=now;
+      if(seenSince===null)seenSince=now;
+      if(!present && now-seenSince>=cfg.holdMs){present=true;out.push(intent('presence.arrive'));}
+    } else {
+      seenSince=null;
+      if(present && now-lastSeen>=cfg.absenceMs){present=false;out.push(intent('presence.leave'));stop(out,'absence');}
+    }
+    const h=frame?.hand;
+    if(!h || !point(h) || !Number.isFinite(h.pinch) || h.pinch<0 || frame?.present!==true){
+      if(drag){out.push(intent('pointer.up'));drag=false;}
+      if(now-lastHand>=cfg.staleMs || frame?.present!==true)stop(out,'tracking-lost');
+      gesture='';anchor=null;return out;
+    }
+    lastHand=now;
+    if(h.gesture==='Closed_Fist'){stop(out,'fist');return out;}
+    if(h.gesture!==gesture){gesture=h.gesture;since=now;anchor={x:h.x,y:h.y};}
+    if(!armed){
+      if(gesture==='Open_Palm' && now-since>=cfg.holdMs){armed=true;out.push(intent('control.on'));}
+      return out;
+    }
+    if(drag){
+      if(h.pinch>=cfg.pinchEnd){out.push(intent('pointer.up'));drag=false;}
+      else {out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));return out;}
+    }
+    if(gesture==='Pointing_Up'){
+      out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));
+      if(h.pinch<=cfg.pinchStart && now-since>=cfg.holdMs){drag=true;out.push(intent('pointer.down'));}
+    } else if(gesture==='Open_Palm' && anchor && now-lastScroll>=cfg.scrollMs){
+      const dy=h.y-anchor.y;
+      if(Math.abs(dy)>=cfg.deadzone){out.push(intent('scroll',{direction:dy>0?'down':'up'}));lastScroll=now;anchor={x:h.x,y:h.y};}
+    }
+    return out;
+  }
+  return {step,reset,state:()=>({armed,drag,present})};
+}
