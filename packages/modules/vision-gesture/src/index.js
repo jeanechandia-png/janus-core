@@ -14,12 +14,12 @@ export function createVisionController(options={}) {
   const cfg={...DEFAULTS,...options};
   for(const key of Object.keys(DEFAULTS)) if(!Number.isFinite(cfg[key])||cfg[key]<=0) throw new Error('Invalid vision option: '+key);
   if(cfg.pinchStart>=cfg.pinchEnd || cfg.deadzone>=0.5) throw new Error('Invalid gesture thresholds');
-  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null;
+  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null,pointing=false,pinchSince=null;
   const intent=(type,details={})=>({type,...details,authorizes:false});
   function stop(out,reason) {
     if(drag) out.push(intent('pointer.up'));
     if(armed) out.push(intent('control.off',{reason}));
-    drag=false;armed=false;gesture='';anchor=null;
+    drag=false;armed=false;gesture='';anchor=null;pointing=false;pinchSince=null;
   }
   function reset(reason='manual') {
     const out=[];stop(out,reason);last=-Infinity;lastHand=-Infinity;lastSeen=-Infinity;seenSince=null;present=false;lastScroll=-Infinity;return out;
@@ -41,7 +41,7 @@ export function createVisionController(options={}) {
     if(!h || !point(h) || !Number.isFinite(h.pinch) || h.pinch<0 || frame?.present!==true){
       if(drag){out.push(intent('pointer.up'));drag=false;}
       if(now-lastHand>=cfg.staleMs || frame?.present!==true)stop(out,'tracking-lost');
-      gesture='';anchor=null;return out;
+      gesture='';anchor=null;pointing=false;pinchSince=null;return out;
     }
     lastHand=now;
     if(h.gesture==='Closed_Fist'){stop(out,'fist');return out;}
@@ -51,16 +51,21 @@ export function createVisionController(options={}) {
       return out;
     }
     if(drag){
-      if(h.pinch>=cfg.pinchEnd){out.push(intent('pointer.up'));drag=false;}
+      if(h.pinch>=cfg.pinchEnd){out.push(intent('pointer.up'));drag=false;pinchSince=null;}
       else {out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));return out;}
     }
-    if(gesture==='Pointing_Up'){
+    if(gesture==='Pointing_Up')pointing=true;
+    if(gesture==='Open_Palm'){pointing=false;pinchSince=null;}
+    if(pointing && (gesture==='Pointing_Up' || h.pinch<=cfg.pinchStart)){
       out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));
-      if(h.pinch<=cfg.pinchStart && now-since>=cfg.holdMs){drag=true;out.push(intent('pointer.down'));}
+      if(h.pinch<=cfg.pinchStart){
+        if(pinchSince===null)pinchSince=now;
+        if(now-pinchSince>=cfg.holdMs){drag=true;out.push(intent('pointer.down'));}
+      } else pinchSince=null;
     } else if(gesture==='Open_Palm' && anchor && now-lastScroll>=cfg.scrollMs){
       const dy=h.y-anchor.y;
       if(Math.abs(dy)>=cfg.deadzone){out.push(intent('scroll',{direction:dy>0?'down':'up'}));lastScroll=now;anchor={x:h.x,y:h.y};}
-    }
+    } else if(gesture!=='Pointing_Up'){pointing=false;pinchSince=null;}
     return out;
   }
   return {step,reset,state:()=>({armed,drag,present})};
