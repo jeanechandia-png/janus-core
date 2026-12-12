@@ -1,0 +1,22 @@
+{
+  "id": "vision-gesture",
+  "version": "0.1.0",
+  "kind": "capability-module",
+  "summary": "Presencia local y gestos con intención no autorizante",
+  "entry": "src/index.js",
+  "dependencies": [],
+  "externalIo": "none; injected host",
+  "network": false,
+  "secrets": false,
+  "dataClassification": "ephemeral normalized landmarks; no biometric templates",
+  "locales": [
+    "es"
+  ],
+  "invariants": [
+    "No authorization from vision",
+    "Explicit host opt-in and held gesture",
+    "Release drag on tracking loss or stop",
+    "No images, credentials or IO in LEGO core"
+  ],
+  "reuseNotes": "Use createVisionController from a host adapter; face-id remains sole convenience identity module. No dependency on desktop, PWA or provider."
+}
