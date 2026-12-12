@@ -5,7 +5,7 @@ const clamp = n => Math.max(0, Math.min(1,n));
 const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 export function handObservation(landmarks, gesture) {
-  if (!Array.isArray(landmarks) || landmarks.length!==21 || !landmarks.every(point)) return null;
+  if (!Array.isArray(landmarks) || landmarks.length!==21 || !Array.from(landmarks).every(point)) return null;
   const scale=distance(landmarks[0],landmarks[9]);
   if(scale<0.015) return null;
   return {gesture:typeof gesture==='string'?gesture:'None',x:1-landmarks[8].x,y:landmarks[8].y,pinch:distance(landmarks[4],landmarks[8])/scale};
