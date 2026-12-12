@@ -54,18 +54,28 @@ def main():
     threading.Thread(target=read_commands, daemon=True).start()
     signal.signal(signal.SIGTERM, lambda *_: closed.set())
     dragging = False
+    pointer_lock = threading.RLock()
     last_input = time.monotonic()
     def release():
         nonlocal dragging
-        if dragging and mouse:
-            # Release even if cursor reached a fail-safe corner.
-            old = mouse.FAILSAFE
-            try:
-                mouse.FAILSAFE = False
-                mouse.mouseUp()
-            finally:
-                mouse.FAILSAFE = old
-                dragging = False
+        with pointer_lock:
+            if dragging and mouse:
+                # Release even if cursor reached a fail-safe corner.
+                old = mouse.FAILSAFE
+                try:
+                    mouse.FAILSAFE = False
+                    mouse.mouseUp()
+                finally:
+                    mouse.FAILSAFE = old
+                    dragging = False
+    def input_watchdog():
+        while not closed.wait(0.1):
+            with pointer_lock:
+                if dragging and time.monotonic() - last_input > 0.8:
+                    release()
+        release()
+    if mouse:
+        threading.Thread(target=input_watchdog, daemon=True).start()
     recognizer = None
     camera = None
     try:
@@ -136,22 +146,28 @@ def main():
                 if face_count != 1 or hand is None:
                     release()
                     continue
-                if kind == "move":
-                    x, y = cmd.get("x"), cmd.get("y")
-                    if all(type(v) in (float, int) and math.isfinite(v) and 0 <= v <= 1 for v in (x, y)):
-                        w, h = mouse.size()
-                        # Leave a margin so gestures cannot hit PyAutoGUI's emergency corner.
-                        mouse.moveTo(round(12 + x * max(0, w - 25)), round(12 + y * max(0, h - 25)))
-                        last_input = now
-                elif kind == "down" and args.click and not dragging:
-                    mouse.mouseDown()
-                    dragging = True
-                    last_input = now
-                elif kind == "scroll" and cmd.get("direction") in ("up", "down"):
-                    mouse.scroll(2 if cmd["direction"] == "up" else -2)
-                    last_input = now
+                with pointer_lock:
+                    if closed.is_set():
+                        release()
+                        break
+                    if kind == "move":
+                        x, y = cmd.get("x"), cmd.get("y")
+                        if all(type(v) in (float, int) and math.isfinite(v) and 0 <= v <= 1 for v in (x, y)):
+                            w, h = mouse.size()
+                            # Leave a margin so gestures cannot hit PyAutoGUI's emergency corner.
+                            mouse.moveTo(round(12 + x * max(0, w - 25)), round(12 + y * max(0, h - 25)))
+                            last_input = time.monotonic()
+                    elif kind == "down" and args.click and not dragging:
+                        # Mark first: even an exception during the OS call enters cleanup.
+                        dragging = True
+                        last_input = time.monotonic()
+                        mouse.mouseDown()
+                    elif kind == "scroll" and cmd.get("direction") in ("up", "down"):
+                        mouse.scroll(2 if cmd["direction"] == "up" else -2)
+                        last_input = time.monotonic()
             time.sleep(0.06)
     finally:
+        closed.set()
         try:
             release()
         finally:
