@@ -90,8 +90,9 @@ async function identify(frame,ticket){
   }
   greet(result,ticket);
 }
-function shutdown(reason){
+function shutdown(reason,manual=false){
   if(closing)return;
+  if(!manual)process.exitCode=1;
   for(const intent of controller.reset(reason)){const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click)});if(cmd)send(cmd);}
   send({type:'up'});send({type:'quit'});
   closing=true;clearInterval(watchdog);faceRequest?.abort();speech?.kill();
@@ -122,5 +123,5 @@ createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
   for(const intent of controller.step({present:msg.faceCount>0,hand},now))dispatch(intent);
 });
 child.on('close',(code,signal)=>{clearInterval(watchdog);faceRequest?.abort();speech?.kill();if(!closing||code!==0||signal)process.exitCode=1;safeLog('Driver local cerrado.');});
-process.once('SIGINT',()=>shutdown('Detención manual'));
-process.once('SIGTERM',()=>shutdown('Detención manual'));
+process.once('SIGINT',()=>shutdown('Detención manual',true));
+process.once('SIGTERM',()=>shutdown('Detención manual',true));
