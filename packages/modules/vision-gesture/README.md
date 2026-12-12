@@ -1,0 +1,34 @@
+# vision-gesture — JANUS LEGO
+
+## Alcance del 13-12-2026
+Pieza reutilizable, sin dependencias propias ni acceso a cámara, red, sistema operativo o identidad. Recibe observaciones normalizadas; produce intenciones no autorizantes. El controlador no almacena imágenes ni plantillas.
+
+- `src/index.js`: `handObservation`, `createVisionController`; tiempo monotónico, palma mantenida 450 ms, índice, pinza sostenida con histéresis y desplazamiento vertical; puño, pérdida de seguimiento y ausencia detienen el control y liberan el arrastre.
+- Adaptador JANUS: `packages/adapters/src/vision-desktop-adapter.js`, lista cerrada de acciones y comprobación de destino local para la identidad.
+- Host de prueba: `scripts/janus-vision.mjs`, `sidecars/janus_vision_camera.py`; comunica por stdin/stdout privados, sin servicio expuesto. El motor facial `face-id` existente se reutiliza por la ruta autenticada de Core, nunca se crea otra bóveda.
+
+## Preparación privada del equipo (no ejecutada por este cambio)
+1. Revisar versiones, licencias y compatibilidad de MediaPipe, OpenCV y, solo para escritorio, PyAutoGUI. Preparar un entorno Python aislado; aprovisionar localmente el modelo oficial Gesture Recognizer `.task` y verificar su procedencia y SHA-256. No introducir modelos ni fotos privadas en Git. No hay instalación, descarga, contratación ni consumo de API automático. Fuente de API: https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer/python .
+2. Con el monitor de 49 pulgadas como pantalla primaria y cámara accesible, comprobar desde la raíz del producto:
+   ```sh
+   npm run vision:start -- --help
+   npm run vision:start -- --python /ruta/venv/bin/python --model /ruta/gesture_recognizer.task
+   ```
+   Este modo observa en memoria, no mueve el cursor. Dar permiso de cámara local; Ctrl+C detiene el proceso.
+3. Activar el movimiento y scroll solo después de calibrar:
+   ```sh
+   npm run vision:start -- --python /ruta/venv/bin/python --model /ruta/gesture_recognizer.task --desktop
+   ```
+   `--click` habilita también la pinza para clic/arrastre; requiere `--desktop`. macOS puede exigir permiso de Accesibilidad. No activar si el equipo está compartido o si hay operaciones sensibles en pantalla. El controlador no identifica al autor de un gesto. Una vez detectada ausencia, el control nativo se inhabilita hasta un reinicio explícito. En caso de error usar Ctrl+C y el mecanismo de emergencia de PyAutoGUI.
+4. En macOS, añadir `--wake --greet` para solicitar el despertar de pantalla mediante caffeinate y el saludo por voz del sistema. Esto requiere que el host siga ejecutándose: no arranca desde apagado ni garantiza despertar un ordenador suspendido. No desbloquea el sistema.
+5. Para saludo personalizado opcional, activar previamente el `face-id` de JANUS, disponer de consentimiento y enrolamiento local vigentes, bóveda existente y sesión Founder válida. Configurar de forma privada `JANUS_VISION_SESSION_TOKEN`, `JANUS_VISION_RUNTIME_ORIGIN` (por defecto http://127.0.0.1:8787, ajustar al Core real) y `JANUS_VISION_GREETING_NAME`. Añadir `--face-id --greet`. El host comprueba primero `/api/auth/session`; solicita una imagen JPEG local por llegada, si solo hay una cara; envía únicamente a `/api/identity/face` en el mismo equipo, sin redirecciones. No registra fotos, credenciales ni datos biométricos. Identidad desconocida, ambigua, sesión caducada o error → saludo genérico. El reconocimiento es de comodidad, nunca de autorización. No usar la identificación en entornos compartidos sin consentimiento.
+6. Detener y comprobar que la cámara se libera. Ejecutar `node --test tests/vision-gesture.test.mjs tests/vision-desktop-adapter.test.mjs tests/vision-host-smoke.test.mjs` y las puertas habituales de JANUS. La prueba sintética no prueba el hardware.
+
+## Pendiente antes de aceptar
+- Ensayar físicamente precisión, falsos positivos, deriva, latencia, recuperación y permisos. Detector de presencia frontal (Haar de OpenCV): no demuestra ocupación real, identidad o prueba de vida; las distancias son provisionales. El monitor primario es el único objetivo del driver actual; retina/multimonitor no certificados.
+- Gestos bimanuales, cambio de espacios y ajuste de parámetros desde las dashboards A/B; fusión de gesto con voz del motor existente y acciones de Core; autoarranque, reposo y privacidad por ausencia con sensor/criterios fiables; indicador visual del modo en la UI aprobada. No se modifica la UI ni se activa ningún servicio persistente en esta fase.
+- Validar el proveedor facial existente con hardware, consentimiento y sesión, y comprobar el saludo acústico. La voz nativa macOS es un fallback, no la voz JANUS certificada.
+- No fusionar, instalar ni declarar versión operativa hasta superar CI, filtros y aceptación física. No pagar ni redistribuir pesos sin revisar licencias.
+
+## Reutilización
+Importar el controlador como ES module desde `src/index.js`; proporcionar observaciones locales y un adaptador de intenciones con permisos propios. Reutilizable en otras superficies y productos sin duplicar la lógica de gestos. Mantener separación entre comodidad, control y autenticación.
