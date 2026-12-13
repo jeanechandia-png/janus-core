@@ -451,6 +451,10 @@ async function submitVoice(text) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? 'No se pudo procesar la voz');
 
+    if (data.result?.kind === 'local-control') {
+      setPresence('Control local', data.result.localControl?.message || 'Orden local sin verificación.');
+      return;
+    }
     if (data.result?.kind === 'task' && data.result.runId) {
       activity.classList.remove('empty');
       activity.innerHTML = '';
@@ -591,6 +595,10 @@ function handleVoiceStreamMessage(event) {
   }
   if (message.type === 'transcript.final' && typeof message.text === 'string') {
     transcript.textContent = message.text;
+    return;
+  }
+  if (message.type === 'session.action' && message.result?.kind === 'local-control') {
+    setPresence('Control local', message.result.localControl?.message || 'Orden local sin verificación.');
     return;
   }
   if (message.type === 'session.action' && message.result?.kind === 'task' && message.result.runId) {
