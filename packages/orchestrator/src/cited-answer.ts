@@ -1,8 +1,9 @@
 // Compatibility entry point: pure verification and rendering live in truth-protocol.
 // The orchestrator owns provider access and prompt construction.
 import type { ModelGateway, ToolGateway } from '../../gateways/src/contracts.js';
-import { canonicalUrl, numberSources, verifyCitedAnswer, type SearchHit, type SearchProvider, type NumberedSource, type ModelClaim, type CitedAnswer } from '../../modules/truth-protocol/src/cited-answer.js';
-export * from '../../modules/truth-protocol/src/cited-answer.js';
+import { canonicalUrl, numberSources, verifyCitedAnswer, type SearchHit, type SearchProvider, type NumberedSource, type ModelClaim, type CitedAnswer } from '../../adapters/src/truth-protocol-adapter.js';
+export { canonicalUrl, numberSources, parseMarkers, factualSentences, verifyCitedAnswer, renderCitedMarkdown } from '../../adapters/src/truth-protocol-adapter.js';
+export type { SearchHit, SearchProvider, NumberedSource, CitedClaim, CitedVerdict, CitedAnswer, ModelClaim } from '../../adapters/src/truth-protocol-adapter.js';
 
 const esc = (s: string): string => s.replace(/<\/?fuente[^>]*>/gi, ' ').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ');
 
