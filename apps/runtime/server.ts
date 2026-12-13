@@ -303,6 +303,7 @@ import {
 import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gateway.js';
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
+import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
 import { BusinessKnowledgeToolAdapter } from '../../packages/adapters/src/business-knowledge-tool-adapter.js';
@@ -1145,7 +1146,23 @@ const configuredTtsGateway = createConfiguredTtsGateway();
 const voiceGateway = createConfiguredVoiceGateway();
 
 const voiceAuthority = new VoiceAuthority((token) => authorityAuth.authenticateSession(token) ?? undefined);
+// Local vision bridge: disabled by default; no new listener and no persistent data.
+const visionVoiceEnabled = process.env.JANUS_VISION_VOICE_ENABLED === 'true';
+const visionVoice = new VisionVoiceBridge();
 const voiceSessions = new VoiceSessionRegistry((sessionId) => ({
+  localControl: (text) => {
+    const command = parseVisionVoiceCommand(text);
+    if (!command) return undefined;
+    const binding = voiceAuthority.bindingFingerprint(sessionId);
+    const status = visionVoiceEnabled ? visionVoice.submit(binding, command, Date.now()) : 'unavailable';
+    const messages = {
+      queued: 'Orden local en cola; ejecución todavía no verificada.',
+      unavailable: 'El puente local de gestos no está conectado.',
+      'not-pointing': 'Activa los gestos y señala la aplicación antes de solicitar el zoom.',
+      busy: 'Ya hay una orden local pendiente; vuelve a intentarlo.',
+    };
+    return { status, message: messages[status] };
+  },
   start: async (text, context) => {
     const principal = voiceAuthority.principal(sessionId);
     return startRun(text, 'voice', sessionId, {
@@ -8557,6 +8574,32 @@ const server = createServer(async (request, response) => {
       if (response.headersSent) response.destroy();
       else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
       else json(response, 503, { ok: false, error: 'No se pudo reproducir la voz configurada; revise la credencial y el presupuesto de voz.' });
+    }
+    return;
+  }
+
+  // A local, opt-in driver exchanges only bounded observations and one-use commands.
+  if (request.method === 'POST' && url.pathname === '/api/vision/voice/poll') {
+    try {
+      if (!visionVoiceEnabled) throw new HttpRequestError(503, 'Local vision voice bridge disabled');
+      const address = request.socket.remoteAddress;
+      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address ?? '')
+          || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+          || request.headers.forwarded || request.headers['x-forwarded-for'] || request.headers['x-forwarded-proto']) {
+        throw new HttpRequestError(403, 'Direct loopback transport required');
+      }
+      const { token } = requireFounderAuthority(request);
+      const body = JSON.parse((await readBodyBytes(request, 2048)).toString('utf8')) as Record<string, unknown>;
+      if (typeof body.sessionId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(body.sessionId)
+          || typeof body.armed !== 'boolean' || typeof body.pointing !== 'boolean' || typeof body.zoom !== 'boolean') {
+        throw new HttpRequestError(400, 'Invalid local observation');
+      }
+      voiceAuthority.bind(body.sessionId, token);
+      const binding = voiceAuthority.bindingFingerprint(body.sessionId);
+      const command = visionVoice.poll(binding, { armed: body.armed, pointing: body.pointing, zoom: body.zoom }, Date.now());
+      json(response, 200, { ok: true, command: command ?? null });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
     }
     return;
   }
