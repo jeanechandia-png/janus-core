@@ -22,10 +22,13 @@ def main():
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--desktop", action="store_true")
     parser.add_argument("--click", action="store_true")
+    parser.add_argument("--zoom", action="store_true")
     parser.add_argument("--face-id", action="store_true")
     args = parser.parse_args()
     if args.click and not args.desktop:
         parser.error("--click requires --desktop")
+    if args.zoom and not args.desktop:
+        parser.error("--zoom requires --desktop")
     if not os.path.isfile(args.model):
         parser.error("Provide an approved local .task model; no download is performed")
     import cv2
@@ -112,15 +115,16 @@ def main():
             stamp = max(last_timestamp + 1, int(now * 1000))
             last_timestamp = stamp
             detected = recognizer.recognize_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), stamp)
-            hand = None
-            if face_count == 1 and len(detected.hand_landmarks) == 1:
-                landmarks = detected.hand_landmarks[0]
-                categories = detected.gestures[0] if detected.gestures else []
-                label = categories[0].category_name if categories and categories[0].score >= 0.65 else "None"
-                hand = {"gesture": label, "landmarks": [{"x": float(p.x), "y": float(p.y)} for p in landmarks]}
+            hands = []
+            if face_count == 1:
+                for index, landmarks in enumerate(detected.hand_landmarks[:2]):
+                    categories = detected.gestures[index] if index < len(detected.gestures) else []
+                    label = categories[0].category_name if categories and categories[0].score >= 0.65 else "None"
+                    hands.append({"gesture": label, "landmarks": [{"x": float(p.x), "y": float(p.y)} for p in landmarks]})
+            hand = hands[0] if len(hands) == 1 else None
             if not hand:
                 release()
-            emit({"type": "frame", "faceCount": face_count, "hand": hand})
+            emit({"type": "frame", "faceCount": face_count, "hand": hand, "hands": hands})
             for _ in range(32):
                 try:
                     cmd = inbox.get_nowait()
@@ -143,7 +147,18 @@ def main():
                 if kind == "up":
                     release()
                     continue
-                if face_count != 1 or hand is None:
+                if face_count != 1:
+                    release()
+                    continue
+                if kind == "zoom":
+                    release()
+                    if args.zoom and len(hands) == 2 and all(h["gesture"] == "Open_Palm" for h in hands) and cmd.get("direction") in ("in", "out"):
+                        # App zoom only; never resize windows or authorize system actions.
+                        with pointer_lock:
+                            if not closed.is_set():
+                                mouse.hotkey("command" if sys.platform == "darwin" else "ctrl", "=" if cmd["direction"] == "in" else "-")
+                    continue
+                if hand is None:
                     release()
                     continue
                 with pointer_lock:
