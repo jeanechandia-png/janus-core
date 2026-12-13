@@ -31,3 +31,5 @@ test('operator and child tokens never become Founder voice authority', () => {
   assert.throws(() => authority.bind('phone', 'kdv_child'));
   assert.throws(() => authority.bind('../phone', 'operator'));
 });
+
+test('bridge fingerprint changes on session or token replacement',()=>{const sessions=new Map([['one',founder],['two',founder]]);const a=new VoiceAuthority(token=>sessions.get(token));a.bind('phone','one');const old=a.bindingFingerprint('phone');a.bind('other','one');assert.notEqual(a.bindingFingerprint('other'),old);sessions.delete('one');assert.throws(()=>a.bindingFingerprint('phone'));a.bind('phone','two');assert.notEqual(a.bindingFingerprint('phone'),old);});
