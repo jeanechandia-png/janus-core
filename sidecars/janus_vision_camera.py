@@ -23,10 +23,13 @@ def main():
     parser.add_argument("--desktop", action="store_true")
     parser.add_argument("--click", action="store_true")
     parser.add_argument("--zoom", action="store_true")
+    parser.add_argument("--voice", action="store_true")
     parser.add_argument("--face-id", action="store_true")
     args = parser.parse_args()
     if args.click and not args.desktop:
         parser.error("--click requires --desktop")
+    if args.voice and not args.desktop:
+        parser.error("--voice requires --desktop")
     if args.zoom and not args.desktop:
         parser.error("--zoom requires --desktop")
     if not os.path.isfile(args.model):
@@ -150,9 +153,11 @@ def main():
                 if face_count != 1:
                     release()
                     continue
-                if kind == "zoom":
+                if kind in ("zoom", "voice-zoom"):
                     release()
-                    if args.zoom and len(hands) == 2 and all(h["gesture"] == "Open_Palm" for h in hands) and cmd.get("direction") in ("in", "out"):
+                    two_hand = kind == "zoom" and len(hands) == 2 and all(h["gesture"] == "Open_Palm" for h in hands)
+                    pointed = kind == "voice-zoom" and args.voice and hand is not None and hand["gesture"] == "Pointing_Up"
+                    if args.zoom and (two_hand or pointed) and cmd.get("direction") in ("in", "out"):
                         # App zoom only; never resize windows or authorize system actions.
                         with pointer_lock:
                             if not closed.is_set():
