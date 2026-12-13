@@ -75,3 +75,5 @@ test('control intent parser keeps normal requests separate', () => {
   assert.equal(parseControlIntent('detente'), 'cancel');
   assert.equal(parseControlIntent('para buscar información sobre Paddle'), null);
 });
+
+test('local control handles final transcript without starting or cancelling a general run',async()=>{const calls:string[]=[];const session=new VoiceSessionController({sessionId:'desktop',runs:{start:async(text)=>{calls.push(text);return 'run_1';},pause:async()=>{},resume:async()=>{},cancel:async()=>{},localControl:(text)=>text==='Janus amplía esto'?{status:'queued',message:'Pendiente de ejecución'}:undefined}});await session.transcript({text:'investiga',final:true});const partial=await session.transcript({text:'Janus amplía esto',final:false});assert.equal(partial.kind,'interim');const result=await session.transcript({text:'Janus amplía esto',final:true});assert.equal(result.kind,'local-control');assert.equal(result.localControl?.status,'queued');assert.equal(session.snapshot().activeRunId,'run_1');assert.deepEqual(calls,['investiga']);});
