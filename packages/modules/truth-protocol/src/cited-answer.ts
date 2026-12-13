@@ -1,4 +1,4 @@
-import { validateCitationLedger, type CitationLedger } from './citation-ledger.js';
+import type { CitationLedger, CitationLedgerValidator } from './citation-ledger.js';
 import { auditClaim, classifySource, hostOf, rankSources, type Claim, type Source, type SourceTier, type Verdict } from './research-verification.js';
 
 export interface SearchHit { url: string; title?: string; snippet?: string; publishedAt?: string; /** Página completa si el host la descargó. */ text?: string }
@@ -123,10 +123,12 @@ function claimMatchesSentence(claim: CitedClaim, sentence: string): boolean {
 }
 
 /** Verificación automática: no depende de que el modelo «diga» que citó bien. */
-export function verifyCitedAnswer(input: { question: string; text: string; sources: NumberedSource[]; claims?: ModelClaim[]; hits?: readonly SearchHit[]; now?: Date; model?: CitedAnswer['model'] }): CitedAnswer {
+export function verifyCitedAnswer(input: { question: string; text: string; sources: NumberedSource[]; claims?: ModelClaim[]; hits?: readonly SearchHit[]; now?: Date; model?: CitedAnswer['model'] }, validateLedger?: CitationLedgerValidator): CitedAnswer {
   const { question, text, sources } = input;
   const max = sources.length;
   const warnings: string[] = [];
+  const sourceStructureOk = sources.every((s, i) => s.n === i + 1 && canonicalUrl(s.url) !== '');
+  if (!sourceStructureOk) warnings.push('Numeración o URL de fuentes inválida');
   const sentences = factualSentences(text);
   const invalid = new Set<number>();
   const usedSet = new Set<number>();
@@ -146,7 +148,7 @@ export function verifyCitedAnswer(input: { question: string; text: string; sourc
     const flags: string[] = [];
     const quotes = c.quotes ?? (c.quote ? [c.quote] : []);
     const pairs = c.sources.map((n, i) => ({ n, quote: (quotes[i] ?? '').trim() }));
-    const nums = pairs.filter((p) => p.n >= 1 && p.n <= max);
+    const nums = pairs.filter((p) => Number.isInteger(p.n) && p.n >= 1 && p.n <= max);
     if (nums.length !== pairs.length) flags.push('cita a una fuente inexistente');
     const withQuote = nums.filter((p) => p.quote);
     if (withQuote.length < nums.length) flags.push('fuente sin cita literal declarada');
@@ -181,12 +183,13 @@ export function verifyCitedAnswer(input: { question: string; text: string; sourc
     sources: sources.map((s) => ({ id: String(s.n), title: s.title, uri: s.url, sourceType: 'web' as const })),
     claims: claims.filter((c) => c.sources.length > 0).map((c) => ({ claim: c.text, citations: c.sources.map((n) => ({ sourceId: String(n) })) })),
   };
-  const ledgerCheck = validateCitationLedger(ledger);
-  if (!ledgerCheck.ok) warnings.push(...ledgerCheck.errors.slice(0, 3));
+  const ledgerCheck = validateLedger?.(ledger);
+  if (ledgerCheck && !ledgerCheck.ok) warnings.push(...ledgerCheck.errors.slice(0, 3));
 
   let verdict: CitedVerdict;
   const verdicts = claims.map((c) => c.verdict);
-  if (max === 0 || invalid.size > 0 || coverage < 0.5) verdict = max === 0 ? 'POR CONFIRMAR' : 'RECHAZADO';
+  if (!sourceStructureOk || ledgerCheck?.ok === false) verdict = 'RECHAZADO';
+  else if (max === 0 || invalid.size > 0 || coverage < 0.5) verdict = max === 0 ? 'POR CONFIRMAR' : 'RECHAZADO';
   else if (coverage < 1 || verdicts.length === 0 || unboundSentences.length > 0 || unboundClaims.length > 0
     || verdicts.some((v) => v === 'POR CONFIRMAR' || v === 'DESCARTADO')) verdict = 'POR CONFIRMAR';
   else if (verdicts.every((v) => v === 'VERIFICADO')) verdict = 'VERIFICADO';
