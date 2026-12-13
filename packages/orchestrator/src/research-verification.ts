@@ -1,6 +1,7 @@
 // Compatibility entry point: evidence policy lives in the reusable LEGO module.
 import type { AgentRole } from './agent-swarm.js';
-export * from '../../modules/truth-protocol/src/research-verification.js';
+export { hostOf, classifySource, rankSources, auditClaim } from '../../adapters/src/truth-protocol-adapter.js';
+export type { SourceTier, Source, Claim, Verdict, ClaimAudit } from '../../adapters/src/truth-protocol-adapter.js';
 
 export interface ResearchLayer { layer: 0 | 1 | 2 | 3 | 4; role: AgentRole; task: string; parallel: boolean; isolatedFrom?: number[] }
 
