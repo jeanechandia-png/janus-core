@@ -10,12 +10,13 @@ import {desktopCommand,localFaceEndpoint,greetingFor} from '../packages/adapters
 
 const {values:opts}=parseArgs({options:{
   model:{type:'string'},camera:{type:'string',default:'0'},python:{type:'string',default:'python3'},
-  desktop:{type:'boolean'},click:{type:'boolean'},wake:{type:'boolean'},greet:{type:'boolean'},
+  desktop:{type:'boolean'},click:{type:'boolean'},zoom:{type:'boolean'},wake:{type:'boolean'},greet:{type:'boolean'},
   'face-id':{type:'boolean'},help:{type:'boolean'}
 },strict:true});
-if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--wake] [--greet] [--face-id] [--python /venv/bin/python]');process.exit(0);}
+if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--zoom] [--wake] [--greet] [--face-id] [--python /venv/bin/python]');process.exit(0);}
 if(!opts.model||!/^\d{1,2}$/.test(opts.camera))throw Error('Local model and valid camera index required');
 if(opts.click&&!opts.desktop)throw Error('--click requires --desktop');
+if(opts.zoom&&!opts.desktop)throw Error('--zoom requires --desktop');
 if((opts.wake||opts.greet)&&process.platform!=='darwin')throw Error('Wake and local spoken greeting currently require macOS');
 if(opts['face-id']&&!opts.greet)throw Error('--face-id requires --greet');
 const token=process.env.JANUS_VISION_SESSION_TOKEN;
@@ -26,7 +27,7 @@ const childEnv={...process.env};
 delete childEnv.JANUS_VISION_SESSION_TOKEN;
 delete childEnv.JANUS_VISION_GREETING_NAME;
 const args=[fileURLToPath(new URL('../sidecars/janus_vision_camera.py',import.meta.url)),'--model',opts.model,'--camera',opts.camera];
-for(const flag of ['desktop','click','face-id'])if(opts[flag])args.push('--'+flag);
+for(const flag of ['desktop','click','zoom','face-id'])if(opts[flag])args.push('--'+flag);
 const child=spawn(opts.python,args,{env:childEnv,stdio:['pipe','pipe','inherit']});
 const controller=createVisionController();
 let closing=false,ready=false,lastFrame=performance.now(),arrival=0,capture=null,desktopAllowed=Boolean(opts.desktop),speech=null,faceRequest=null;
@@ -52,7 +53,7 @@ function dispatch(intent){
     if(opts.desktop){send({type:'up'});desktopAllowed=false;}
     safeLog('Ausencia detectada; control de escritorio desactivado hasta reinicio manual.');
   }else if(intent.type==='control.on'||intent.type==='control.off')safeLog(intent.type==='control.on'?'Gestos armados (no autorizan acciones).':'Gestos detenidos.');
-  const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click)});
+  const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click),zoom:Boolean(opts.zoom)});
   if(cmd&&!send(cmd))shutdown('Canal de control ocupado');
 }
 async function requestOwnerGreeting(ticket){
@@ -93,7 +94,7 @@ async function identify(frame,ticket){
 function shutdown(reason,manual=false){
   if(closing)return;
   if(!manual)process.exitCode=1;
-  for(const intent of controller.reset(reason)){const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click)});if(cmd)send(cmd);}
+  for(const intent of controller.reset(reason)){const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click),zoom:Boolean(opts.zoom)});if(cmd)send(cmd);}
   send({type:'up'});send({type:'quit'});
   closing=true;clearInterval(watchdog);faceRequest?.abort();speech?.kill();
   child.stdin.end();setTimeout(()=>{if(child.exitCode===null)child.kill('SIGTERM');},1000).unref();
@@ -120,7 +121,8 @@ createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
   if(msg.type!=='frame'||!Number.isInteger(msg.faceCount)||msg.faceCount<0){shutdown('Observación inválida');return;}
   const now=performance.now();lastFrame=now;
   const hand=msg.faceCount===1?handObservation(msg.hand?.landmarks,msg.hand?.gesture):null;
-  for(const intent of controller.step({present:msg.faceCount>0,hand},now))dispatch(intent);
+  const hands=msg.faceCount===1&&Array.isArray(msg.hands)&&msg.hands.length===2?msg.hands.map(h=>handObservation(h?.landmarks,h?.gesture)):null;
+  for(const intent of controller.step({present:msg.faceCount>0,hand,hands},now))dispatch(intent);
 });
 child.on('close',(code,signal)=>{clearInterval(watchdog);faceRequest?.abort();speech?.kill();if(!closing||code!==0||signal)process.exitCode=1;safeLog('Driver local cerrado.');});
 process.once('SIGINT',()=>shutdown('Detención manual',true));
