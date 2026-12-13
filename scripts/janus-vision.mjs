@@ -11,27 +11,32 @@ import {desktopCommand,localFaceEndpoint,greetingFor} from '../packages/adapters
 const {values:opts}=parseArgs({options:{
   model:{type:'string'},camera:{type:'string',default:'0'},python:{type:'string',default:'python3'},
   desktop:{type:'boolean'},click:{type:'boolean'},zoom:{type:'boolean'},wake:{type:'boolean'},greet:{type:'boolean'},
-  'face-id':{type:'boolean'},help:{type:'boolean'}
+  'face-id':{type:'boolean'},'voice-session':{type:'string'},help:{type:'boolean'}
 },strict:true});
-if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--zoom] [--wake] [--greet] [--face-id] [--python /venv/bin/python]');process.exit(0);}
+if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--zoom] [--wake] [--greet] [--face-id] [--voice-session id] [--python /venv/bin/python]');process.exit(0);}
 if(!opts.model||!/^\d{1,2}$/.test(opts.camera))throw Error('Local model and valid camera index required');
 if(opts.click&&!opts.desktop)throw Error('--click requires --desktop');
 if(opts.zoom&&!opts.desktop)throw Error('--zoom requires --desktop');
+if(opts['voice-session']&&(!opts.desktop||!(/^[A-Za-z0-9_-]{1,120}$/).test(opts['voice-session'])))throw Error('--voice-session requires --desktop and a valid existing voice session identifier');
 if((opts.wake||opts.greet)&&process.platform!=='darwin')throw Error('Wake and local spoken greeting currently require macOS');
 if(opts['face-id']&&!opts.greet)throw Error('--face-id requires --greet');
 const token=process.env.JANUS_VISION_SESSION_TOKEN;
-const endpoint=opts['face-id']?localFaceEndpoint(process.env.JANUS_VISION_RUNTIME_ORIGIN||'http://127.0.0.1:8787'):null;
-if(endpoint&&!token)throw Error('Existing authenticated local Founder session required for face recognition');
+const runtimeOrigin=process.env.JANUS_VISION_RUNTIME_ORIGIN||'http://127.0.0.1:8787';
+const endpoint=opts['face-id']?localFaceEndpoint(runtimeOrigin):null;
+const voiceEndpoint=opts['voice-session']?new URL('/api/vision/voice/poll',localFaceEndpoint(runtimeOrigin)):null;
+if((endpoint||voiceEndpoint)&&!token)throw Error('Existing authenticated local Founder session required for face or voice controls');
 const name=process.env.JANUS_VISION_GREETING_NAME||'';
 const childEnv={...process.env};
 delete childEnv.JANUS_VISION_SESSION_TOKEN;
 delete childEnv.JANUS_VISION_GREETING_NAME;
 const args=[fileURLToPath(new URL('../sidecars/janus_vision_camera.py',import.meta.url)),'--model',opts.model,'--camera',opts.camera];
 for(const flag of ['desktop','click','zoom','face-id'])if(opts[flag])args.push('--'+flag);
+if(voiceEndpoint)args.push('--voice');
 const child=spawn(opts.python,args,{env:childEnv,stdio:['pipe','pipe','inherit']});
 const controller=createVisionController();
 let closing=false,ready=false,lastFrame=performance.now(),arrival=0,capture=null,desktopAllowed=Boolean(opts.desktop),speech=null,faceRequest=null;
 const faceSessionId=randomUUID();
+let voiceAbort=null,lastPointing=false,lastPoll=-Infinity,voiceConnected=false;
 function send(value){
   if(closing||!child.stdin.writable)return false;
   try {return child.stdin.write(JSON.stringify(value)+'\n');}catch{return false;}
@@ -91,12 +96,38 @@ async function identify(frame,ticket){
   }
   greet(result,ticket);
 }
+async function pollVoice(now){
+  if(!voiceEndpoint||closing||!ready||voiceAbort||now-lastPoll<250)return;
+  lastPoll=now;
+  const abort=new AbortController();voiceAbort=abort;
+  const timeout=setTimeout(()=>abort.abort(),700);
+  try{
+    const livePoint=()=>desktopAllowed&&controller.state().armed&&!controller.state().drag&&lastPointing&&performance.now()-lastFrame<=350;
+    const response=await fetch(voiceEndpoint,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:opts['voice-session'],armed:desktopAllowed&&controller.state().armed,pointing:livePoint(),zoom:Boolean(opts.zoom)}),redirect:'error',signal:abort.signal,cache:'no-store'});
+    if(!response.ok)throw Error('Voice bridge unavailable');
+    const data=await response.json();
+    if(data?.ok!==true)throw Error('Invalid bridge response');
+    if(closing)return;
+    if(!voiceConnected){voiceConnected=true;safeLog('Puente de voz local conectado; ejecución no certificada.');}
+    const command=data.command;
+    if(!command||!Number.isSafeInteger(command.id)||!Number.isFinite(command.expiresAt)||command.expiresAt<Date.now()||command.expiresAt>Date.now()+1000)return;
+    if(command.command==='stop'){
+      for(const intent of controller.disarm('voice-stop'))dispatch(intent);
+      send({type:'up'});desktopAllowed=false;lastPointing=false;
+      safeLog('Orden local de detener recibida; control nativo desactivado hasta reinicio manual.');
+    }else if(opts.zoom&&livePoint()&&['zoom-in','zoom-out'].includes(command.command)){
+      if(!send({type:'voice-zoom',direction:command.command==='zoom-in'?'in':'out'}))shutdown('Canal de control ocupado');
+    }
+  }catch{
+    if(voiceConnected){voiceConnected=false;safeLog('Puente de voz local desconectado.');}
+  }finally{clearTimeout(timeout);if(voiceAbort===abort)voiceAbort=null;}
+}
 function shutdown(reason,manual=false){
   if(closing)return;
   if(!manual)process.exitCode=1;
   for(const intent of controller.reset(reason)){const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click),zoom:Boolean(opts.zoom)});if(cmd)send(cmd);}
   send({type:'up'});send({type:'quit'});
-  closing=true;clearInterval(watchdog);faceRequest?.abort();speech?.kill();
+  closing=true;clearInterval(watchdog);faceRequest?.abort();voiceAbort?.abort();speech?.kill();
   child.stdin.end();setTimeout(()=>{if(child.exitCode===null)child.kill('SIGTERM');},1000).unref();
   safeLog(reason);
 }
@@ -107,6 +138,7 @@ const watchdog=setInterval(()=>{
   if(ready&&now-lastFrame>800){shutdown('Señal de cámara interrumpida');return;}
   if(!ready&&now-lastFrame>30000){shutdown('Tiempo de inicio agotado');return;}
   if(capture&&now>=capture.until){const c=capture;capture=null;greet(null,c.arrival);}
+  void pollVoice(now);
 },200);
 createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
   if(closing)return;
@@ -122,8 +154,9 @@ createInterface({input:child.stdout,crlfDelay:Infinity}).on('line',line=>{
   const now=performance.now();lastFrame=now;
   const hand=msg.faceCount===1?handObservation(msg.hand?.landmarks,msg.hand?.gesture):null;
   const hands=msg.faceCount===1&&Array.isArray(msg.hands)&&msg.hands.length===2?msg.hands.map(h=>handObservation(h?.landmarks,h?.gesture)):null;
+  lastPointing=Boolean(hand&&hand.gesture==='Pointing_Up'&&hand.pinch>=0.38&&!hands);
   for(const intent of controller.step({present:msg.faceCount>0,hand,hands},now))dispatch(intent);
 });
-child.on('close',(code,signal)=>{clearInterval(watchdog);faceRequest?.abort();speech?.kill();if(!closing||code!==0||signal)process.exitCode=1;safeLog('Driver local cerrado.');});
+child.on('close',(code,signal)=>{clearInterval(watchdog);faceRequest?.abort();voiceAbort?.abort();speech?.kill();if(!closing||code!==0||signal)process.exitCode=1;safeLog('Driver local cerrado.');});
 process.once('SIGINT',()=>shutdown('Detención manual',true));
 process.once('SIGTERM',()=>shutdown('Detención manual',true));
