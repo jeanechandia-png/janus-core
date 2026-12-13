@@ -1,0 +1,33 @@
+{
+  "id": "truth-protocol",
+  "version": "1.0.0",
+  "kind": "safety-module",
+  "summary": "Protocolo de la Verdad: evidencia, citas, incertidumbre y recibos verificables",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none; evidence supplied by trusted host",
+  "network": false,
+  "secrets": false,
+  "dataClassification": "host-scoped evidence; no persistence",
+  "locales": [
+    "es"
+  ],
+  "invariants": [
+    "No imports outside module",
+    "Evidence never authorizes actions",
+    "No source text means no verified claim",
+    "No completed action without matching receipt and readback",
+    "Existing JANUS contracts remain available through compatibility reexports"
+  ],
+  "mounts": [
+    {
+      "product": "JANUS orchestrator: research-verification and cited-answer",
+      "version": "1.0.0"
+    },
+    {
+      "product": "JANUS Core: citation-ledger",
+      "version": "1.0.0"
+    }
+  ],
+  "reuseNotes": "Import src/index.ts from authorized hosts; providers, memory, approval and authentication remain outside the LEGO."
+}
