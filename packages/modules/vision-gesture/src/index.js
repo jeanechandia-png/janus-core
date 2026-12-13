@@ -1,6 +1,6 @@
 // JANUS LEGO: pure vision observations -> bounded, non-authorizing intents.
 // No camera, biometric storage, IO, permissions or OS dependencies in this module.
-export const DEFAULTS = Object.freeze({holdMs:450, absenceMs:1200, staleMs:600, scrollMs:180, deadzone:0.035, pinchStart:0.22, pinchEnd:0.38});
+export const DEFAULTS = Object.freeze({holdMs:450, absenceMs:1200, staleMs:600, scrollMs:180, deadzone:0.035, pinchStart:0.22, pinchEnd:0.38, zoomDelta:0.09, zoomMs:350});
 const clamp = n => Math.max(0, Math.min(1,n));
 const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -13,16 +13,16 @@ export function handObservation(landmarks, gesture) {
 export function createVisionController(options={}) {
   const cfg={...DEFAULTS,...options};
   for(const key of Object.keys(DEFAULTS)) if(!Number.isFinite(cfg[key])||cfg[key]<=0) throw new Error('Invalid vision option: '+key);
-  if(cfg.pinchStart>=cfg.pinchEnd || cfg.deadzone>=0.5) throw new Error('Invalid gesture thresholds');
-  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null,pointing=false,pinchSince=null;
+  if(cfg.pinchStart>=cfg.pinchEnd || cfg.deadzone>=0.5 || cfg.zoomDelta>=1) throw new Error('Invalid gesture thresholds');
+  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null,pointing=false,pinchSince=null,twoAnchor=null,twoSince=null,lastZoom=-Infinity;
   const intent=(type,details={})=>({type,...details,authorizes:false});
   function stop(out,reason) {
     if(drag) out.push(intent('pointer.up'));
     if(armed) out.push(intent('control.off',{reason}));
-    drag=false;armed=false;gesture='';anchor=null;pointing=false;pinchSince=null;
+    drag=false;armed=false;gesture='';anchor=null;pointing=false;pinchSince=null;twoAnchor=null;twoSince=null;
   }
   function reset(reason='manual') {
-    const out=[];stop(out,reason);last=-Infinity;lastHand=-Infinity;lastSeen=-Infinity;seenSince=null;present=false;lastScroll=-Infinity;return out;
+    const out=[];stop(out,reason);last=-Infinity;lastHand=-Infinity;lastSeen=-Infinity;seenSince=null;present=false;lastScroll=-Infinity;lastZoom=-Infinity;return out;
   }
   function step(frame,now) {
     const out=[];
@@ -37,6 +37,28 @@ export function createVisionController(options={}) {
       seenSince=null;
       if(present && now-lastSeen>=cfg.absenceMs){present=false;out.push(intent('presence.leave'));stop(out,'absence');}
     }
+    const hands=frame?.hands;
+    const validHand=h=>point(h)&&Number.isFinite(h.pinch)&&h.pinch>=0;
+    if(frame?.present===true && Array.isArray(hands) && hands.length===2){
+      if(drag){out.push(intent('pointer.up'));drag=false;}
+      gesture='';anchor=null;pointing=false;pinchSince=null;
+      if(!hands.every(validHand)||hands.some(h=>h.gesture==='Closed_Fist')){
+        stop(out,'two-hand-stop');return out;
+      }
+      lastHand=now;
+      // Both palms must be deliberate. Two-hand gestures never arm the controller.
+      if(!armed||!hands.every(h=>h.gesture==='Open_Palm')){
+        twoAnchor=null;twoSince=null;return out;
+      }
+      const span=distance(hands[0],hands[1]);
+      if(span<0.08){twoAnchor=null;twoSince=null;return out;}
+      if(twoSince===null){twoSince=now;twoAnchor=span;return out;}
+      if(now-twoSince>=cfg.holdMs && now-lastZoom>=cfg.zoomMs && Math.abs(span-twoAnchor)>=cfg.zoomDelta){
+        out.push(intent('zoom',{direction:span>twoAnchor?'in':'out'}));lastZoom=now;twoAnchor=span;
+      }
+      return out;
+    }
+    twoAnchor=null;twoSince=null;
     const h=frame?.hand;
     if(!h || !point(h) || !Number.isFinite(h.pinch) || h.pinch<0 || frame?.present!==true){
       if(drag){out.push(intent('pointer.up'));drag=false;}
