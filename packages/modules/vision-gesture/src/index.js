@@ -90,5 +90,5 @@ export function createVisionController(options={}) {
     } else if(gesture!=='Pointing_Up'){pointing=false;pinchSince=null;}
     return out;
   }
-  return {step,reset,state:()=>({armed,drag,present})};
+  return {step,reset,disarm:(reason='manual')=>{const out=[];stop(out,reason);return out;},state:()=>({armed,drag,present})};
 }
