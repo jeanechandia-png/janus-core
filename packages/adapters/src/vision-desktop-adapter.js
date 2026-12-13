@@ -1,5 +1,5 @@
 // Thin host boundary: vision intents cannot authorize JANUS actions or arbitrary commands.
-export function desktopCommand(intent,{desktop=false,click=false}={}){
+export function desktopCommand(intent,{desktop=false,click=false,zoom=false}={}){
   if(!desktop || intent?.authorizes!==false)return null;
   switch(intent.type){
     case 'pointer.move':
@@ -8,6 +8,7 @@ export function desktopCommand(intent,{desktop=false,click=false}={}){
     case 'pointer.down':return click?{type:'down'}:null;
     case 'pointer.up':return click?{type:'up'}:null;
     case 'scroll':return ['up','down'].includes(intent.direction)?{type:'scroll',direction:intent.direction}:null;
+    case 'zoom':return zoom&&['in','out'].includes(intent.direction)?{type:'zoom',direction:intent.direction}:null;
     default:return null;
   }
 }
