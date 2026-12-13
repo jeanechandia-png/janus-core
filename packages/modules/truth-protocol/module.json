@@ -21,13 +21,9 @@
   ],
   "mounts": [
     {
-      "product": "JANUS orchestrator: research-verification and cited-answer",
-      "version": "1.0.0"
-    },
-    {
-      "product": "JANUS Core: citation-ledger",
+      "product": "JANUS orchestrator via truth-protocol-adapter",
       "version": "1.0.0"
     }
   ],
-  "reuseNotes": "Import src/index.ts from authorized hosts; providers, memory, approval and authentication remain outside the LEGO."
+  "reuseNotes": "Use src/index.ts independently or inject the host's generic citation ledger validator through the adapter. Core stays independent; authentication, persistence and providers remain outside LEGO."
 }
