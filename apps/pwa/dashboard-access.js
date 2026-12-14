@@ -109,6 +109,55 @@ robot.addEventListener('click', () => {
   void initApprovedPresence();
 });
 accessList.append(robot);
+// Gestos con la mano (tablet): se carga y abre la cámara SOLO al tocar; vuelve a tocar para apagar.
+// Mismo motor LEGO vision-gesture que el escritorio; las acciones quedan dentro de esta página.
+const gestures = document.createElement('button');
+gestures.type = 'button';
+gestures.textContent = uiLabel('founder', 'gestures', 'Gestos con la mano');
+gestures.setAttribute('aria-pressed', 'false');
+gestures.setAttribute('data-vision-toggle', '');
+let gestureSession = null;
+let gestureCursor = null;
+let gestureStatus = null;
+let gestureHide = 0;
+gestures.addEventListener('click', async () => {
+  if (gestureSession) { gestureSession.stop(); return; }
+  gestures.disabled = true;
+  try {
+    const { startTabletVision } = await import('./vision-tablet.js');
+    if (!gestureCursor) {
+      gestureCursor = document.createElement('div');
+      gestureCursor.className = 'janus-vision-cursor';
+      gestureCursor.hidden = true;
+      gestureCursor.setAttribute('aria-hidden', 'true');
+      document.body.append(gestureCursor);
+      gestureStatus = document.createElement('div');
+      gestureStatus.className = 'janus-vision-status';
+      gestureStatus.setAttribute('role', 'status');
+      gestureStatus.hidden = true;
+      document.body.append(gestureStatus);
+    }
+    clearTimeout(gestureHide);
+    gestureStatus.hidden = false;
+    // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
+    const mirror = { set textContent(text) { gestureStatus.textContent = text; status.textContent = text; } };
+    gestureSession = await startTabletVision({
+      status: mirror, cursor: gestureCursor, lang: () => currentLanguage('founder'),
+      onStop: () => {
+        gestureSession = null; gestures.setAttribute('aria-pressed', 'false');
+        gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 4000);
+      },
+    });
+    if (!gestureSession) gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 6000);
+    gestures.setAttribute('aria-pressed', String(Boolean(gestureSession)));
+    if (gestureSession) menu.open = false;
+  } catch {
+    status.textContent = uiLabel('founder', 'gesturesFailed', 'No se pudieron cargar los gestos');
+  } finally {
+    gestures.disabled = false;
+  }
+});
+accessList.append(gestures);
 // El rostro de la portada aprobada abre la configuración original, sin duplicar el panel.
 document.addEventListener('click', (event) => { if (event.target.closest?.('[data-founder-robot]')) robot.click(); });
 configureCharacterSync({ audience: 'founder', headers: authHeaders });

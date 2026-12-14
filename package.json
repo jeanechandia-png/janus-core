@@ -33,7 +33,8 @@
     "tablet:test": "node --import tsx --test tests/tablet-kit.test.ts tests/tablet-install.test.mjs",
     "tablet:browser": "node tests/tablet-browser-smoke.mjs",
     "forge:compact": "node scripts/janus-3d-compact.mjs",
-    "vision:start": "node scripts/janus-vision.mjs"
+    "vision:start": "node scripts/janus-vision.mjs",
+    "vision:tablet:provision": "node --import tsx scripts/tablet/provision-vision.ts"
   },
   "dependencies": {
     "ws": "^8.21.3"

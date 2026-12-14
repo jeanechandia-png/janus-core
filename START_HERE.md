@@ -1,5 +1,9 @@
 # START HERE — Janus
 
+## CONTINUIDAD DE DESARROLLO — 14 diciembre 2026
+
+Frente activo: PR #98 (`chatgpt/approved-tablet-layout-20261124`), única rama vigente; descendiente directa de main `480a0b9`. Última fase: gestos con la mano en la tablet (host de navegador del módulo LEGO `vision-gesture`) sobre la fase Vision 0.2.0 del 13-12. Leer primero el bloque superior de `docs/STATE.md`. La tablet solo recibe cambios de `main`: no darlos por instalados mientras la PR #98 siga sin integrar. Orden local reproducible: `npm ci`, `npm run dashboard:build`, `npm test`.
+
 ## CONTINUIDAD DE DESARROLLO — 01 diciembre 2026
 
 **Producto único:** `jeanechandia-png/janus-core`. La actualización #97 está fusionada en main `480a0b9` (24-nov). La PR #98 existente contiene la evolución posterior de Founder/Kendra, 3D, localización y pruebas; su HEAD entrante `5363f41` pasó Core CI 45663431794 y Dashboard CI 45663431421. Esta es una referencia histórica, no un HEAD fijo. Antes de trabajar, recuperar el HEAD actual de la PR #98 y comprobar que contiene el main actual; leer el primer bloque de `docs/STATE.md`. No crear otra rama ni otra dashboard para este frente. No confundir CI con aprobación visual, instalación física, conexión real o autorización de merge. La PR sigue en borrador hasta superar sus filtros.

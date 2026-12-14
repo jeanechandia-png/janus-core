@@ -304,6 +304,7 @@ import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gatewa
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
 import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
+import { VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
 import { BusinessKnowledgeToolAdapter } from '../../packages/adapters/src/business-knowledge-tool-adapter.js';
@@ -356,6 +357,8 @@ const dbPath = process.env.JANUS_DB ?? join(process.cwd(), 'data', 'janus.db');
 // Voz guardada (orden del Founder, 24-nov-2026: «no pagar cada vez»): textos fijos —oraciones— se generan UNA vez con
 // la voz configurada y se guardan junto a la memoria; después suenan desde el disco sin coste. Fuera del repositorio.
 const voiceCacheDir = process.env.JANUS_VOICE_CACHE_DIR ?? join(dirname(dbPath), 'voice-cache');
+// Gestos en la tablet: activos verificados por scripts/tablet/provision-vision.ts, fuera de Git (~/janus-data/vision-assets).
+const visionTabletAssets = visionTabletAssetsDir(process.env, dbPath);
 const VOICE_CACHE_MAX_FILES = 400;
 // Adjuntos del chat («+»): junto a la base de datos (en la tablet: ~/janus-data/attachments). Tope total de espacio configurable.
 const attachmentsDir = process.env.JANUS_ATTACHMENTS_DIR?.trim()
@@ -3938,10 +3941,14 @@ function serveStatic(pathname: string, response: ServerResponse): void {
   const requested = pathname === '/' ? 'index.html' : pathname === '/kendra' ? 'kendra.html' : pathname.replace(/^\/+/, '');
   // Ruta pública exacta para compartir el mismo motor y verificación SHA entre las PWA y A/B.
   // Los demás paths siguen confinados al directorio estático; jamás se enruta un nombre proporcionado al catálogo LEGO.
-  const path = pathname === '/approved-3d/janus-creature-slot.js'
+  // Igual para el motor de gestos: la PWA de la tablet usa el MISMO módulo LEGO vision-gesture, sin copia.
+  const exact = pathname === '/approved-3d/janus-creature-slot.js'
     ? join(dashboardRoot, 'lego/janus-creature-slot/janus-creature-slot.js')
-    : join(root, requested);
-  if ((pathname !== '/approved-3d/janus-creature-slot.js' && !path.startsWith(root)) || !existsSync(path)) {
+    : pathname === '/vision-gesture.js'
+      ? fileURLToPath(new URL('../../packages/modules/vision-gesture/src/index.js', import.meta.url))
+      : '';
+  const path = exact || join(root, requested);
+  if ((!exact && !path.startsWith(root)) || !existsSync(path)) {
     response.writeHead(404);
     response.end('Not found');
     return;
@@ -4000,6 +4007,29 @@ const server = createServer(async (request, response) => {
   // ÚNICO ORIGEN: PWA oficial y dashboards A/B comparten autenticación
   // de Founder, /api/command, SSE, aprobaciones y memoria SQLite.
   // No se envían tokens a una landing ni a un Artifact ajenos al Núcleo.
+  // Gestos de la tablet: el worker lleva su propia CSP (solo mismo origen; bloquea la telemetría externa de la librería)
+  // y los activos se sirven SOLO desde la lista cerrada y verificada. Sin activos → 404 y la PWA lo explica.
+  if (url.pathname === '/vision-tablet-worker.js' || url.pathname.startsWith(VISION_TABLET_PREFIX)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
+    }
+    const asset = url.pathname === '/vision-tablet-worker.js'
+      ? { path: join(root, 'vision-tablet-worker.js'), contentType: 'text/javascript; charset=utf-8' }
+      : resolveVisionTabletAsset(visionTabletAssets, url.pathname);
+    if (!asset || !existsSync(asset.path)) { response.writeHead(404, { 'cache-control': 'no-store' }); response.end(); return; }
+    response.writeHead(200, {
+      'content-type': asset.contentType,
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      // no-store: el modelo (8 MB) ya está en la tablet; no se duplica en la caché del service worker.
+      'cache-control': url.pathname === '/vision-tablet-worker.js' ? 'no-cache' : 'no-store',
+      ...(url.pathname === '/vision-tablet-worker.js' ? { 'content-security-policy': VISION_TABLET_WORKER_CSP } : {}),
+    });
+    if (request.method === 'HEAD') response.end();
+    else createReadStream(asset.path).pipe(response);
+    return;
+  }
+
   if (url.pathname === '/dashboard' || url.pathname === '/dashboard/a' || url.pathname === '/dashboard/b') {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;

@@ -1,4 +1,4 @@
-const CACHE = 'janus-shell-v45';
+const CACHE = 'janus-shell-v46';
 const SHELL = [
   '/',
   '/index.html',
@@ -17,6 +17,9 @@ const SHELL = [
   '/pwa-update.js',
   '/team-panel.js',
   '/approval-chip.js',
+  '/vision-tablet.js',
+  '/vision-tablet-worker.js',
+  '/vision-gesture.js',
   '/dashboard-access.css',
   '/language-buttons.js',
   '/language-buttons.css',

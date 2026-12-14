@@ -103,3 +103,11 @@
 }
 
 @media(prefers-reduced-motion:reduce){.janus-access-menu>summary{transition:none}}
+
+/* Gestos con la mano (tablet): cursor e indicador transitorios; solo existen mientras el Founder los enciende. */
+.janus-vision-cursor{position:fixed;left:0;top:0;z-index:2147483646;inline-size:36px;block-size:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #4aa3ff;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 18px rgba(74,163,255,.7);pointer-events:none;transition:transform 70ms linear,background-color 120ms}
+.janus-vision-cursor[hidden]{display:none}
+.janus-vision-cursor[data-state="press"]{background:rgba(74,163,255,.45)}
+.janus-vision-status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483645;max-inline-size:min(92vw,760px);padding:10px 18px;border-radius:14px;background:rgba(12,18,32,.88);color:#fff;font:600 18px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
+.janus-vision-status[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.janus-vision-cursor{transition:none}}
