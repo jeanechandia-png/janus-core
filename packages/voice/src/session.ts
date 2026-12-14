@@ -10,7 +10,13 @@ export interface VoiceTranscript {
   speaker?: VoiceSpeakerHint;
 }
 
+export interface VoiceLocalControlResult {
+  status: 'queued' | 'unavailable' | 'not-pointing' | 'busy';
+  message: string;
+}
+
 export interface VoiceRunController {
+  localControl?(text: string): Promise<VoiceLocalControlResult | undefined> | VoiceLocalControlResult | undefined;
   start(text: string, context?: VoiceRunContext): Promise<string>;
   pause(runId: string): Promise<void>;
   resume(runId: string): Promise<void>;
@@ -35,7 +41,8 @@ export interface VoiceSessionOptions {
 
 export interface VoiceUtteranceResult {
   handled: boolean;
-  kind: 'interim' | 'command' | 'task';
+  kind: 'interim' | 'command' | 'task' | 'local-control';
+  localControl?: VoiceLocalControlResult;
   action?: 'pause' | 'resume' | 'cancel';
   runId?: string;
 }
@@ -91,6 +98,9 @@ export class VoiceSessionController {
     this.lastTranscript = text;
     this.touch();
     if (!input.final) return { handled: true, kind: 'interim', runId: this.activeRunId };
+
+    const localControl = await this.runs.localControl?.(text);
+    if (localControl) return { handled: true, kind: 'local-control', localControl };
 
     const control = parseControlIntent(text);
     if (control && this.activeRunId) {

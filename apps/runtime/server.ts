@@ -68,6 +68,7 @@ import {
 import { ErrorLedger, reconstructContinuity } from '../../packages/core/src/continuity.js';
 import { ProductIncidentSync, type IncidentSource } from '../../packages/core/src/product-incidents.js';
 import { productIncidentReader } from '../../packages/adapters/src/product-incident-reader.js';
+import { verifyReadiness, type ReadinessResult } from '../../packages/adapters/src/integration-readiness.js';
 import { ProductFeedSync, type ProductFeedSource } from '../../packages/core/src/product-feeds.js';
 import { productFeedReader } from '../../packages/adapters/src/product-feed-reader.js';
 import { EVOLUTION_CHECKS, premortem, postmortem, type EvolutionObservation, type EvolutionCheckId } from '../../packages/modules/janus-evolution-guard/src/index.js';
@@ -302,6 +303,8 @@ import {
 import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gateway.js';
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
+import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
+import { VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
 import { BusinessKnowledgeToolAdapter } from '../../packages/adapters/src/business-knowledge-tool-adapter.js';
@@ -354,6 +357,8 @@ const dbPath = process.env.JANUS_DB ?? join(process.cwd(), 'data', 'janus.db');
 // Voz guardada (orden del Founder, 24-nov-2026: «no pagar cada vez»): textos fijos —oraciones— se generan UNA vez con
 // la voz configurada y se guardan junto a la memoria; después suenan desde el disco sin coste. Fuera del repositorio.
 const voiceCacheDir = process.env.JANUS_VOICE_CACHE_DIR ?? join(dirname(dbPath), 'voice-cache');
+// Gestos en la tablet: activos verificados por scripts/tablet/provision-vision.ts, fuera de Git (~/janus-data/vision-assets).
+const visionTabletAssets = visionTabletAssetsDir(process.env, dbPath);
 const VOICE_CACHE_MAX_FILES = 400;
 // Adjuntos del chat («+»): junto a la base de datos (en la tablet: ~/janus-data/attachments). Tope total de espacio configurable.
 const attachmentsDir = process.env.JANUS_ATTACHMENTS_DIR?.trim()
@@ -1113,6 +1118,8 @@ productIncidentSync.seed(incidentBootstrap.feed.productId,incidentBootstrap.feed
 const productFeedConfig = JSON.parse(readFileSync(
   fileURLToPath(new URL('../../config/product-feeds.json',import.meta.url)),'utf8'
 )) as {products:ProductFeedSource[];intervalMs:number};
+let readinessLast:{at:number;results:ReadinessResult[]}|undefined;
+let readinessInFlight:Promise<{at:number;results:ReadinessResult[]}>|undefined;
 const productFeedSync = new ProductFeedSync({
   sources:productFeedConfig.products,intervalMs:productFeedConfig.intervalMs,read:productFeedReader(),
   onNew:(notices)=>{
@@ -1142,7 +1149,23 @@ const configuredTtsGateway = createConfiguredTtsGateway();
 const voiceGateway = createConfiguredVoiceGateway();
 
 const voiceAuthority = new VoiceAuthority((token) => authorityAuth.authenticateSession(token) ?? undefined);
+// Local vision bridge: disabled by default; no new listener and no persistent data.
+const visionVoiceEnabled = process.env.JANUS_VISION_VOICE_ENABLED === 'true';
+const visionVoice = new VisionVoiceBridge();
 const voiceSessions = new VoiceSessionRegistry((sessionId) => ({
+  localControl: (text) => {
+    const command = parseVisionVoiceCommand(text);
+    if (!command) return undefined;
+    const binding = voiceAuthority.bindingFingerprint(sessionId);
+    const status = visionVoiceEnabled ? visionVoice.submit(binding, command, Date.now()) : 'unavailable';
+    const messages = {
+      queued: 'Orden local en cola; ejecución todavía no verificada.',
+      unavailable: 'El puente local de gestos no está conectado.',
+      'not-pointing': 'Activa los gestos y señala la aplicación antes de solicitar el zoom.',
+      busy: 'Ya hay una orden local pendiente; vuelve a intentarlo.',
+    };
+    return { status, message: messages[status] };
+  },
   start: async (text, context) => {
     const principal = voiceAuthority.principal(sessionId);
     return startRun(text, 'voice', sessionId, {
@@ -3916,8 +3939,16 @@ function contentType(path: string): string {
 
 function serveStatic(pathname: string, response: ServerResponse): void {
   const requested = pathname === '/' ? 'index.html' : pathname === '/kendra' ? 'kendra.html' : pathname.replace(/^\/+/, '');
-  const path = join(root, requested);
-  if (!path.startsWith(root) || !existsSync(path)) {
+  // Ruta pública exacta para compartir el mismo motor y verificación SHA entre las PWA y A/B.
+  // Los demás paths siguen confinados al directorio estático; jamás se enruta un nombre proporcionado al catálogo LEGO.
+  // Igual para el motor de gestos: la PWA de la tablet usa el MISMO módulo LEGO vision-gesture, sin copia.
+  const exact = pathname === '/approved-3d/janus-creature-slot.js'
+    ? join(dashboardRoot, 'lego/janus-creature-slot/janus-creature-slot.js')
+    : pathname === '/vision-gesture.js'
+      ? fileURLToPath(new URL('../../packages/modules/vision-gesture/src/index.js', import.meta.url))
+      : '';
+  const path = exact || join(root, requested);
+  if ((!exact && !path.startsWith(root)) || !existsSync(path)) {
     response.writeHead(404);
     response.end('Not found');
     return;
@@ -3976,6 +4007,29 @@ const server = createServer(async (request, response) => {
   // ÚNICO ORIGEN: PWA oficial y dashboards A/B comparten autenticación
   // de Founder, /api/command, SSE, aprobaciones y memoria SQLite.
   // No se envían tokens a una landing ni a un Artifact ajenos al Núcleo.
+  // Gestos de la tablet: el worker lleva su propia CSP (solo mismo origen; bloquea la telemetría externa de la librería)
+  // y los activos se sirven SOLO desde la lista cerrada y verificada. Sin activos → 404 y la PWA lo explica.
+  if (url.pathname === '/vision-tablet-worker.js' || url.pathname.startsWith(VISION_TABLET_PREFIX)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
+    }
+    const asset = url.pathname === '/vision-tablet-worker.js'
+      ? { path: join(root, 'vision-tablet-worker.js'), contentType: 'text/javascript; charset=utf-8' }
+      : resolveVisionTabletAsset(visionTabletAssets, url.pathname);
+    if (!asset || !existsSync(asset.path)) { response.writeHead(404, { 'cache-control': 'no-store' }); response.end(); return; }
+    response.writeHead(200, {
+      'content-type': asset.contentType,
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      // no-store: el modelo (8 MB) ya está en la tablet; no se duplica en la caché del service worker.
+      'cache-control': url.pathname === '/vision-tablet-worker.js' ? 'no-cache' : 'no-store',
+      ...(url.pathname === '/vision-tablet-worker.js' ? { 'content-security-policy': VISION_TABLET_WORKER_CSP } : {}),
+    });
+    if (request.method === 'HEAD') response.end();
+    else createReadStream(asset.path).pipe(response);
+    return;
+  }
+
   if (url.pathname === '/dashboard' || url.pathname === '/dashboard/a' || url.pathname === '/dashboard/b') {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
@@ -4005,7 +4059,7 @@ const server = createServer(async (request, response) => {
       if (request.method === 'HEAD') response.end();
       else {
         const html = readFileSync(dashboardFile, 'utf8')
-          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/dashboard-access.css"></head>')
+          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/approved-presence.css"><link rel="stylesheet" href="/dashboard-access.css"></head>')
           .replace('</body>', '<script type="module" src="/dashboard-access.js"></script></body>');
         response.end(html);
       }
@@ -4347,6 +4401,17 @@ const server = createServer(async (request, response) => {
       } else {
         json(response, authErrorStatus(error), authErrorBody(error));
       }
+    }
+    return;
+  }
+
+  // Check the bearer against this running Core, not merely browser storage.
+  if (request.method === 'GET' && url.pathname === '/api/auth/session') {
+    try {
+      const { principal } = requireAuthoritySession(request);
+      json(response, 200, { ok: true, principal: { id: principal.id, role: principal.role } });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
     }
     return;
   }
@@ -6195,6 +6260,48 @@ const server = createServer(async (request, response) => {
         : 400;
       json(response, status, authErrorBody(error));
     }
+    return;
+  }
+
+  // Portada Founder: lectura de fuentes existentes, sin consultas de pago ni mutaciones.
+  // Nunca enviar mensajes, contactos, documentos privados ni agenda ajena a esta vista.
+  // Explicit Founder-only check; no business data leaves the runtime.
+  if (request.method === 'POST' && url.pathname === '/api/founder/integration-readiness') {
+    try {
+      requireFounderAuthority(request);
+      if (!readinessInFlight && (!readinessLast || Date.now()-readinessLast.at>=60_000)) {
+        readinessInFlight=verifyReadiness({token:(service,scopes)=>credentialBroker.accessToken(service,scopes),
+          products:productFeedConfig.products,accounts:mailAccounts,readProduct:productFeedReader()})
+          .then(results=>{readinessLast={at:Date.now(),results};return readinessLast;})
+          .finally(()=>{readinessInFlight=undefined;});
+      }
+      const result=readinessInFlight?await readinessInFlight:readinessLast!;
+      json(response,200,{ok:true,checkedAt:new Date(result.at).toISOString(),results:result.results});
+    } catch(error) { json(response,authErrorStatus(error),authErrorBody(error)); }
+    return;
+  }
+  if (request.method === 'GET' && url.pathname === '/api/founder/home-summary') {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      const today = amsterdamToday();
+      const from = new Date(Date.parse(today + 'T00:00:00Z') - 29 * 86400000).toISOString().slice(0,10);
+      const agenda = agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
+        .filter(item => item.date === today && !item.done).slice(0,3)
+        .map(item => ({ time: item.time ?? null, text: item.text }));
+      const entries = loadBooksEntries().filter(entry => entry.currency === 'EUR' && entry.date >= from && entry.date <= today);
+      // A partial or unverified ledger must not appear as total business revenue.
+      const verified = entries.length > 0 && entries.every(entry => entry.verified);
+      const revenueMinor = verified ? incomeStatement(entries, booksChart(), {from,to:today,currency:'EUR'}).revenue.totalMinor : null;
+      const products = productFeedSync.snapshot().products;
+      const live = products.filter(item => item.state === 'live' && item.lastSuccess &&
+        Date.now() - Date.parse(item.lastSuccess) >= 0 && Date.now() - Date.parse(item.lastSuccess) <= 5 * 60_000 && item.generatedAt &&
+        Date.now() - Date.parse(item.generatedAt) >= -60_000 && Date.now() - Date.parse(item.generatedAt) <= 5 * 60_000);
+      json(response,200,{ok:true,generatedAt:new Date().toISOString(),today,
+        agenda:{source:'janus-work-agenda',items:agenda},
+        approvals:{pending:approvalQueue.pending().length},
+        feeds:{connected:live.length,total:products.length,newRequests:live.length ? live.reduce((sum,item)=>sum+item.newRequests,0) : null},
+        revenue:{source:'company-books',currency:'EUR',from,to:today,minor:revenueMinor,entries:entries.length,verified}});
+    } catch(error) { json(response,authErrorStatus(error),authErrorBody(error)); }
     return;
   }
 
@@ -8497,6 +8604,32 @@ const server = createServer(async (request, response) => {
       if (response.headersSent) response.destroy();
       else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
       else json(response, 503, { ok: false, error: 'No se pudo reproducir la voz configurada; revise la credencial y el presupuesto de voz.' });
+    }
+    return;
+  }
+
+  // A local, opt-in driver exchanges only bounded observations and one-use commands.
+  if (request.method === 'POST' && url.pathname === '/api/vision/voice/poll') {
+    try {
+      if (!visionVoiceEnabled) throw new HttpRequestError(503, 'Local vision voice bridge disabled');
+      const address = request.socket.remoteAddress;
+      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address ?? '')
+          || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+          || request.headers.forwarded || request.headers['x-forwarded-for'] || request.headers['x-forwarded-proto']) {
+        throw new HttpRequestError(403, 'Direct loopback transport required');
+      }
+      const { token } = requireFounderAuthority(request);
+      const body = JSON.parse((await readBodyBytes(request, 2048)).toString('utf8')) as Record<string, unknown>;
+      if (typeof body.sessionId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(body.sessionId)
+          || typeof body.armed !== 'boolean' || typeof body.pointing !== 'boolean' || typeof body.zoom !== 'boolean') {
+        throw new HttpRequestError(400, 'Invalid local observation');
+      }
+      voiceAuthority.bind(body.sessionId, token);
+      const binding = voiceAuthority.bindingFingerprint(body.sessionId);
+      const command = visionVoice.poll(binding, { armed: body.armed, pointing: body.pointing, zoom: body.zoom }, Date.now());
+      json(response, 200, { ok: true, command: command ?? null });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
     }
     return;
   }

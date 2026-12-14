@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const script=fileURLToPath(new URL('../scripts/janus-vision.mjs',import.meta.url));
+const python=fileURLToPath(new URL('../sidecars/janus_vision_camera.py',import.meta.url));
+test('vision help exits without opening camera',()=>{const r=spawnSync(process.execPath,[script,'--help'],{encoding:'utf8',timeout:5000});assert.equal(r.status,0,r.stderr);assert.ok(r.stdout.includes('--model'));});
+test('click must be explicitly opted in along with desktop',()=>{const r=spawnSync(process.execPath,[script,'--model','missing.task','--click'],{encoding:'utf8',timeout:5000});assert.equal(r.status,1);assert.ok(r.stderr.includes('--click requires --desktop'));});
+test('face-id cannot be activated without greeting',()=>{const r=spawnSync(process.execPath,[script,'--model','missing.task','--face-id'],{encoding:'utf8',timeout:5000});assert.equal(r.status,1);assert.ok(r.stderr.includes('--face-id requires --greet'));});
+test('Python driver parses without importing camera or input dependencies',t=>{const r=spawnSync('python3',['-c','import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))',python],{encoding:'utf8',timeout:5000});if(r.error?.code==='ENOENT'){t.skip('python3 unavailable');return;}assert.equal(r.status,0,r.stderr);});

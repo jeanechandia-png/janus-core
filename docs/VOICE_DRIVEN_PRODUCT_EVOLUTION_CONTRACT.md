@@ -33,7 +33,7 @@ La misma interfaz de órdenes/adjuntos y el mismo coordinador gobiernan distinto
 
 ## Inventario técnico contrastado en `main` (17-11-2026)
 
-**Partes existentes:** `packages/voice/src/websocket-transport.ts` y `apps/pwa/app.js` (voz); módulo `chat-attachments` y `POST /api/attachments` (adjuntos); `apps/pwa/approved-3d/janus-creature-slot.js` (GLB); `packages/core/src/change-drafter.ts`, `sandbox-runner.ts`, `operation-risk.ts`, `apps/pwa/approval-chip.js` (borradores, pruebas y aprobación); `packages/gateways/src/spec-connector.ts` (servicios externos).
+**Partes existentes:** `packages/voice/src/websocket-transport.ts` y `apps/pwa/app.js` (voz); módulo `chat-attachments` y `POST /api/attachments` (adjuntos); `prototypes/dashboard/lego/janus-creature-slot/janus-creature-slot.js` (motor GLB canónico, servido también en la PWA); `packages/core/src/change-drafter.ts`, `sandbox-runner.ts`, `operation-risk.ts`, `apps/pwa/approval-chip.js` (borradores, pruebas y aprobación); `packages/gateways/src/spec-connector.ts` (servicios externos).
 **Faltan verificar/conectar:** voz auténtica → orden sobre archivos adjuntos → resolución automática del destino → integración GLB y actualización de código → preview aprobado → merge/despliegue con trazabilidad; ejecución de este flujo en un host real y Safari/iPhone, prueba de su aplicación a otro producto distinto de Janus, acceso a secretos y activos privados, GLB finales verificados de los seis personajes.
 
 **No declarar este contrato como función productiva terminada.** Un módulo existente, un test simulado o un documento no demuestran el flujo completo. Este documento fija el alcance y los criterios de aceptación para las siguientes sesiones, sin crear un producto nuevo.

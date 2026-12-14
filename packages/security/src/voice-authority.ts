@@ -39,6 +39,13 @@ export class VoiceAuthority {
     return principal;
   }
 
+  /** Internal rendezvous key; a replacement session/token cannot consume an old command. */
+  bindingFingerprint(sessionId: string): string {
+    this.principal(sessionId);
+    const binding = this.bindings.get(sessionId)!;
+    return this.hash(sessionId + ':' + binding.hash);
+  }
+
   ticket(sessionId: string, token: string): string {
     this.bind(sessionId, token);
     if (this.tickets.size >= 100) throw new VoiceAuthorityError('Voice ticket limit reached', 429);
