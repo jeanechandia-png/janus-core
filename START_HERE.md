@@ -2,7 +2,7 @@
 
 ## CONTINUIDAD DE DESARROLLO — 14 diciembre 2026
 
-Frente activo: PR #98 (`chatgpt/approved-tablet-layout-20261124`), única rama vigente; descendiente directa de main `480a0b9`. Última fase: gestos con la mano en la tablet (host de navegador del módulo LEGO `vision-gesture`) sobre la fase Vision 0.2.0 del 13-12. Leer primero el bloque superior de `docs/STATE.md`. La tablet solo recibe cambios de `main`: no darlos por instalados mientras la PR #98 siga sin integrar. Orden local reproducible: `npm ci`, `npm run dashboard:build`, `npm test`.
+Última fase (22-12-2026): recordatorios del Founder por voz/texto y panel, actividades conjuntas con Kendra y gestos que se preparan desde la app; detalle y pendientes en el primer bloque de `docs/STATE.md`. Frente activo: PR #98 (`chatgpt/approved-tablet-layout-20261124`), única rama vigente; descendiente directa de main `480a0b9`. Fase anterior: gestos con la mano en la tablet (host de navegador del módulo LEGO `vision-gesture`) sobre la fase Vision 0.2.0 del 13-12. Leer primero el bloque superior de `docs/STATE.md`. La tablet solo recibe cambios de `main`: no darlos por instalados mientras la PR #98 siga sin integrar. Orden local reproducible: `npm ci`, `npm run dashboard:build`, `npm test`.
 
 ## CONTINUIDAD DE DESARROLLO — 01 diciembre 2026
 

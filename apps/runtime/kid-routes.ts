@@ -378,7 +378,7 @@ export function createKidRoutes(deps: KidRoutesDeps) {
 
   // ── Router ───────────────────────────────────────────────────────────────────────────────────────────────
 
-  return async function handle(request: IncomingMessage, response: ServerResponse, url: URL): Promise<boolean> {
+  const handler = async function handle(request: IncomingMessage, response: ServerResponse, url: URL): Promise<boolean> {
     const path = url.pathname;
     if (!path.startsWith('/api/kid/') && !path.startsWith('/api/parent/kid/')) return false;
     const method = request.method ?? 'GET';
@@ -904,5 +904,14 @@ export function createKidRoutes(deps: KidRoutesDeps) {
       return true;
     }
   };
-}
 
+  /** Actividad que el tutor dicta a Janus: entra en la agenda de la niña con las mismas reglas que desde el área de padres. */
+  function addTutorAgendaItem(input: { title: string; date: string; time?: string; kind?: string }, kidIdHint?: string) {
+    const checked = normalizeAgendaInput(input, 'parent');
+    if (!checked.ok) throw new KidHttpError(400, checked.message);
+    const item = { id: newId('ag'), ...checked.item };
+    mutate(validKidId(kidIdHint), (current) => ({ agenda: [...current.agenda, item].slice(-CAPS.agenda) }));
+    return item;
+  }
+  return Object.assign(handler, { addTutorAgendaItem });
+}

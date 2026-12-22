@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -174,6 +174,7 @@ import {
   isInviteCodeShape,
   publicOperatorInvite,
 } from '../../packages/core/src/operator-invite.js';
+import { nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
 import { buildPushRequest, loadVapidKeys, localDateTime, validatePushSubscription } from '../../packages/core/src/web-push.js';
 import {
   operatorDailyUsage,
@@ -261,7 +262,7 @@ import type { ModelGateway, VoiceGateway, TextToSpeechGateway } from '../../pack
 import { resolveAssistantVoiceProfiles, selectAssistantVoice } from '../../packages/voice/src/assistant-profiles.js';
 import { DefaultToolGateway } from '../../packages/gateways/src/tool-gateway.js';
 import { compilePlan } from '../../packages/orchestrator/src/compile-plan.js';
-import { deterministicPlan } from '../../packages/orchestrator/src/deterministic-planner.js';
+import { deterministicPlan, isKnowledgeChangeRequest } from '../../packages/orchestrator/src/deterministic-planner.js';
 import { planWithModel } from '../../packages/orchestrator/src/model-planner.js';
 import { validatePlan, type JanusPlan } from '../../packages/orchestrator/src/plan.js';
 import {
@@ -359,6 +360,16 @@ const dbPath = process.env.JANUS_DB ?? join(process.cwd(), 'data', 'janus.db');
 const voiceCacheDir = process.env.JANUS_VOICE_CACHE_DIR ?? join(dirname(dbPath), 'voice-cache');
 // Gestos en la tablet: activos verificados por scripts/tablet/provision-vision.ts, fuera de Git (~/janus-data/vision-assets).
 const visionTabletAssets = visionTabletAssetsDir(process.env, dbPath);
+/** Prepara los gestos desde la propia dashboard (mismo aprovisionador verificado; sin escribir nada en Termux). Uno a la vez. */
+let visionPreparing: Promise<{ ok: boolean; error?: string }> | undefined;
+function prepareVisionTablet(): Promise<{ ok: boolean; error?: string }> {
+  visionPreparing ??= new Promise<{ ok: boolean; error?: string }>((resolvePrepare) => {
+    execFile(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../../scripts/tablet/provision-vision.ts', import.meta.url)), '--dir', visionTabletAssets],
+      { cwd: fileURLToPath(new URL('../../', import.meta.url)), timeout: 10 * 60_000 },
+      (error, _stdout, stderr) => resolvePrepare(error ? { ok: false, error: stderr.trim().split('\n').pop()?.slice(0, 200) || 'No se pudo preparar' } : { ok: true }));
+  }).finally(() => { visionPreparing = undefined; });
+  return visionPreparing;
+}
 const VOICE_CACHE_MAX_FILES = 400;
 // Adjuntos del chat («+»): junto a la base de datos (en la tablet: ~/janus-data/attachments). Tope total de espacio configurable.
 const attachmentsDir = process.env.JANUS_ATTACHMENTS_DIR?.trim()
@@ -1474,6 +1485,34 @@ const configuredModelProviderIds = resolveModelProviders(process.env).map((provi
 // Avisos al teléfono (Web Push). Sin clave VAPID quedan «pendientes de activación»: el panel sigue avisando en pantalla.
 const pushKeys = loadVapidKeys(process.env.JANUS_PUSH_VAPID_PRIVATE_KEY, process.env.JANUS_PUSH_SUBJECT);
 let pushSweepRunning = false;
+/** Entrega un aviso a todos los dispositivos de una persona; devuelve cuántos lo aceptaron. */
+async function sendPush(principalId: string, message: { title: string; body: string; tag: string }): Promise<number> {
+  if (!pushKeys) return 0;
+  let sent = 0;
+  for (const subscription of store.listPushSubscriptions(principalId)) {
+    try {
+      const request = buildPushRequest(subscription, message, pushKeys);
+      const result = await fetch(request.url, { method: 'POST', headers: request.headers, body: new Uint8Array(request.body), signal: AbortSignal.timeout(10_000) });
+      if (result.status === 404 || result.status === 410) store.deletePushSubscription(subscription.endpoint); // dispositivo dado de baja
+      else if (result.ok) sent += 1;
+    } catch { /* sin red: el aviso en pantalla del panel sigue funcionando */ }
+  }
+  return sent;
+}
+/** Lo que se repite avanza solo: al pasar su día, el mismo elemento salta a la fecha siguiente y vuelve a estar pendiente. */
+function rollRepeatingReminders(): void {
+  const nowIso = new Date().toISOString();
+  for (const item of store.listWorkAgendaItems()) {
+    if (!item.repeat) continue;
+    const today = localDateTime(nowIso, item.timeZone ?? timeZone).date;
+    if (item.date >= today) continue;
+    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1)), done: false, updatedAt: nowIso });
+  }
+}
+const addLocalDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+rollRepeatingReminders();
+setInterval(rollRepeatingReminders, 60_000).unref();
+
 async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
   if (!pushKeys || pushSweepRunning) return { due: 0, sent: 0 };
   pushSweepRunning = true;
@@ -1485,18 +1524,11 @@ async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
       const local = localDateTime(nowIso, stored.timeZone ?? timeZone);
       // Solo el día del recordatorio y a partir de su hora; lo atrasado de días anteriores no se dispara.
       if (stored.date !== local.date || stored.time > local.time) continue;
-      const subscriptions = store.listPushSubscriptions(stored.principalId);
-      if (!subscriptions.length || !store.markReminderPushed(stored.id, nowIso)) continue;
+      if (!store.listPushSubscriptions(stored.principalId).length
+        || !store.markReminderPushed(stored.repeat ? `${stored.id}@${stored.date}` : stored.id, nowIso)) continue;
       due += 1;
       const item = agendaOpen(stored);
-      for (const subscription of subscriptions) {
-        try {
-          const request = buildPushRequest(subscription, { title: 'JANUS Work', body: `${item.time} · ${item.text}`, tag: item.id }, pushKeys);
-          const result = await fetch(request.url, { method: 'POST', headers: request.headers, body: new Uint8Array(request.body), signal: AbortSignal.timeout(10_000) });
-          if (result.status === 404 || result.status === 410) store.deletePushSubscription(subscription.endpoint); // dispositivo dado de baja
-          else if (result.ok) sent += 1;
-        } catch { /* sin red: el aviso en pantalla del panel sigue funcionando */ }
-      }
+      sent += await sendPush(item.principalId, { title: item.principalId === 'founder' ? 'JANUS · recordatorio' : 'JANUS Work', body: `${item.time} · ${item.text}`, tag: item.id });
     }
   } finally { pushSweepRunning = false; }
   return { due, sent };
@@ -1988,6 +2020,11 @@ function requireActiveOperatorProfile(principal: AuthorityPrincipal) {
   // Cualquier petición válida de un colaborador activo cuenta como señal de que está conectado.
   workPresence.touch(principal.id);
   return profile;
+}
+
+/** Agenda y avisos PROPIOS: el Founder tiene los suyos y cada colaborador activo los suyos. Nadie entra en los de otro. */
+function requireAgendaOwner(principal: AuthorityPrincipal): void {
+  if (principal.role !== 'founder_director') requireActiveOperatorProfile(principal);
 }
 
 /** Proyectos activos en los que una persona puede trabajar (para que el CEO elija dónde le deja tarea o archivo). */
@@ -2858,6 +2895,77 @@ function demoSteps(command: string): JanusStep[] {
   ];
 }
 
+const REMINDER_WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function reminderWhen(date: string, time: string | undefined, today: string): string {
+  const day = date === today ? 'hoy' : date === addLocalDays(today, 1) ? 'mañana'
+    : `el ${REMINDER_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${Number(date.slice(8))}/${Number(date.slice(5, 7))}${date.slice(0, 4) === today.slice(0, 4) ? '' : `/${date.slice(0, 4)}`}`;
+  return time ? `${day} a las ${time}` : day;
+}
+
+/**
+ * Recordatorios por voz o texto. Es la agenda PROPIA de quien habla (la misma de /api/work/agenda): local, sin modelo,
+ * sin herramienta externa y sin ampliar el catálogo del Blueprint. Exige sesión; una voz reconocida como de otra
+ * persona de la casa no entra en la agenda del Founder.
+ */
+function reminderSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const now = localDateTime(new Date().toISOString(), timeZone);
+  const intent = parseReminderIntent(command, { today: now.date, time: now.time });
+  if (!intent || (intent.type === 'create' && isKnowledgeChangeRequest(command) && !/recu[eé]rd/i.test(command))) return null;
+  return [{
+    id: 'reminder', label: intent.type === 'list' ? 'Consultar tus recordatorios' : 'Tu agenda',
+    run: async ({ emit, checkpoint }) => {
+      await checkpoint();
+      const reply = !principal ? 'Para usar tu agenda necesito que te identifiques primero en este dispositivo.'
+        : runLearners.has(runId) ? 'Esa agenda es personal: solo la abro cuando me habla su dueño.'
+          : applyReminderIntent(intent, principal, now);
+      await emit('artifact.updated', reply, { preview: reply });
+    },
+  }];
+}
+
+function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }): string {
+  requireAgendaOwner(principal);
+  const pending = () => agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
+    .filter((item) => item.kind === 'reminder' && !item.done);
+  if (intent.type === 'incomplete') {
+    if (intent.reason === 'past') return 'Esa hora ya pasó. Dime otra fecha u hora y lo apunto.';
+    return intent.reason === 'when' ? '¿Para cuándo? Dímelo con día u hora, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».'
+      : '¿Qué quieres que te recuerde? Dímelo completo, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».';
+  }
+  if (intent.type === 'list') {
+    const last = intent.range === 'today' ? now.date : intent.range === 'tomorrow' ? addLocalDays(now.date, 1) : intent.range === 'week' ? addLocalDays(now.date, 7) : '9999-12-31';
+    const items = pending().filter((item) => item.date <= last && (intent.range !== 'tomorrow' || item.date === last));
+    if (!items.length) return 'No tienes recordatorios pendientes' + ({ today: ' para hoy', tomorrow: ' para mañana', week: ' esta semana', all: '' })[intent.range] + ' en tu agenda de JANUS.';
+    return items.slice(0, 12).map((item) => `• ${item.date < now.date ? 'Atrasado, ' : ''}${reminderWhen(item.date, item.time, now.date)}: ${item.text}`).join('\n')
+      + (items.length > 12 ? `\n…y ${items.length - 12} más.` : '');
+  }
+  if (intent.type === 'complete') {
+    const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const found = pending().filter((item) => plain(item.text).includes(plain(intent.query)));
+    if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
+    if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más detalle.`;
+    store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() }));
+    return `Hecho: «${found[0]!.text}».`;
+  }
+  const forKid = intent.audience !== 'self';
+  if (forKid && principal.role !== 'founder_director') return 'Solo su tutor puede añadir algo a la agenda de Kendra.';
+  if (forKid && intent.repeat) return 'En la agenda de Kendra todavía no puedo repetir avisos. Dime una fecha concreta y lo apunto.';
+  if (intent.audience !== 'kid') {
+    if (store.listWorkAgendaItems(principal.id).length >= WORK_AGENDA_MAX_ITEMS) return 'Tu agenda está llena. Quita algo antiguo y lo apunto.';
+    const at = new Date().toISOString();
+    store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({
+      id: `ag_${randomUUID()}`, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
+      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), done: false, createdAt: at, updatedAt: at,
+    })));
+  }
+  if (forKid) handleKidRoute.addTutorAgendaItem({ title: intent.text.slice(0, 80), date: intent.date, time: intent.time, kind: 'recordatorio' });
+  const where = { self: '', kid: ' en la agenda de Kendra', both: ' en tu agenda y en la de Kendra' }[intent.audience];
+  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : '';
+  return `Apuntado${where}: «${intent.text}», ${repeat}${reminderWhen(intent.date, intent.time, now.date)}.`
+    + (intent.assumedTime ? ' La hora la he supuesto; si no es esa, dímelo.' : '')
+    + (intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
+}
+
 async function prepareSteps(command: string, runId: string): Promise<JanusStep[] | null> {
   await productIncidentSync.refreshIfDue();
   const projectLink = runProjects.get(runId);
@@ -3572,7 +3680,8 @@ function startRun(
       try {
         // Only high-confidence, non-sensitive corrections are applied; the rest wait for the human.
         const planningText = interpretation.interpretedText;
-        steps = (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
+        steps = reminderSteps(planningText, runId, authorityContext?.principal)
+          ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
       } catch (error) {
         const resolution = runBlockerResolutions.get(runId);
         await activeRunner.block('Janus Core no puede completar esta ruta todavía', {
@@ -7822,8 +7931,21 @@ const server = createServer(async (request, response) => {
   if (request.method === 'GET' && url.pathname === '/api/work/push') {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       json(response, 200, { ok: true, enabled: Boolean(pushKeys), publicKey: pushKeys?.publicKey ?? null, devices: store.listPushSubscriptions(principal.id).length });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
+    }
+    return;
+  }
+  // Aviso de prueba al propio dispositivo: comprueba de verdad que el teléfono o la tablet lo recibe.
+  if (url.pathname === '/api/work/push/test' && request.method === 'POST') {
+    try {
+      const { principal } = requireAuthoritySession(request);
+      requireAgendaOwner(principal);
+      if (!pushKeys) throw new HttpRequestError(409, 'push is not activated');
+      const sent = await sendPush(principal.id, { title: 'JANUS', body: 'Los avisos funcionan en este dispositivo.', tag: 'push-test' });
+      json(response, 200, { ok: true, sent });
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));
     }
@@ -7832,7 +7954,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname === '/api/work/push/subscription' && (request.method === 'POST' || request.method === 'DELETE')) {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       const body = await readJson(request);
       if (request.method === 'DELETE') {
         if (typeof body.endpoint === 'string') store.deletePushSubscription(body.endpoint, principal.id);
@@ -7853,15 +7975,27 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // Gestos: descarga única y verificada de los activos fijados. Solo el Founder y solo a petición suya.
+  if (request.method === 'POST' && url.pathname === '/api/vision/prepare') {
+    try {
+      requireFounderAuthority(request);
+      const result = await prepareVisionTablet();
+      json(response, result.ok ? 200 : 502, result);
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
+    }
+    return;
+  }
+
   // Agenda del colaborador. Lo 'private' solo lo ve su dueño; el CEO recibe únicamente lo 'work'.
   if (request.method === 'GET' && url.pathname === '/api/work/agenda') {
     try {
       const { principal } = requireAuthoritySession(request);
-      if (principal.role === 'founder_director') {
+      if (principal.role === 'founder_director' && url.searchParams.get('scope') !== 'own') {
         const filter = url.searchParams.get('principalId')?.trim() || undefined;
         json(response, 200, { ok: true, scope: 'work-only', items: agendaForFounder(store.listWorkAgendaItems(filter), filter) });
       } else {
-        requireActiveOperatorProfile(principal);
+        requireAgendaOwner(principal);
         json(response, 200, { ok: true, scope: 'own', items: agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id) });
       }
     } catch (error) {
@@ -7875,7 +8009,7 @@ const server = createServer(async (request, response) => {
     || ((request.method === 'PUT' || request.method === 'DELETE') && agendaItemMatch)) {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       const storedItem = agendaItemMatch ? store.getWorkAgendaItem(decodeURIComponent(agendaItemMatch[1]!)) : null;
       const existing = storedItem && storedItem.principalId === principal.id ? agendaOpen(storedItem) : storedItem;
       // Un elemento ajeno se trata como inexistente: ni se lee, ni se cambia, ni se confirma que existe.
@@ -7912,6 +8046,7 @@ const server = createServer(async (request, response) => {
           text: text('text') ?? existing?.text ?? '',
           ...(projectId ? { projectId } : {}),
           ...((text('timeZone') ?? existing?.timeZone) ? { timeZone: text('timeZone') ?? existing?.timeZone } : {}),
+          ...((body.repeat === null ? undefined : text('repeat') ?? existing?.repeat) ? { repeat: (text('repeat') ?? existing?.repeat) as WorkAgendaItem['repeat'] } : {}),
           done: typeof body.done === 'boolean' ? body.done : existing?.done ?? false,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,

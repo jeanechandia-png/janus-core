@@ -206,3 +206,16 @@ test('capa de acceso: el control vive en el menú existente, se activa solo al t
   assert.doesNotMatch(host, /fetch\([^)]*https?:/, 'el host no contacta servicios externos');
   assert.doesNotMatch(host, /localStorage|indexedDB|toDataURL|toBlob/, 'no guarda imágenes ni datos');
 });
+
+test('primera vez sin Termux: la app pide al Core que prepare los gestos y exige la sesión del Founder', async () => {
+  const host = await loadHost();
+  const calls: Array<{ url: string; method?: string }> = [];
+  const reply = (status: number) => async (url: string, init: { method?: string }) => { calls.push({ url, method: init.method }); return { status, ok: status === 200 }; };
+  assert.equal(await host.prepareVisionAssets({}, reply(200)), 'signin');
+  assert.equal(calls.length, 0, 'sin sesión no se pide nada');
+  const headers = { authorization: 'Bearer prueba' };
+  assert.equal(await host.prepareVisionAssets(headers, reply(200)), 'ready');
+  assert.deepEqual(calls, [{ url: '/api/vision/prepare', method: 'POST' }]);
+  assert.equal(await host.prepareVisionAssets(headers, reply(401)), 'signin');
+  assert.equal(await host.prepareVisionAssets(headers, reply(502)), 'missing');
+});

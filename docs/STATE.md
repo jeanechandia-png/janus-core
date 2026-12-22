@@ -1,3 +1,17 @@
+## 22-dic-2026 · Recordatorios del Founder, gestos sin Termux y respuesta visible en A/B · PR #98
+
+Orden Founder (22-12): terminar los gestos, actualizar JANUS en la Samsung, dejar funcionales su dashboard y la de Kendra, que JANUS le recuerde lo suyo y las actividades conjuntas, y ejecutar sin detenerse. Se interpreta como autorización para integrar la PR #98 en `main`, única vía por la que la tablet se actualiza.
+
+**Recordatorios:** antes de este cambio el Core no permitía al Founder crear ni recibir recordatorios (solo a colaboradores). Ahora «recuérdame mañana a las 9 llamar al gestor», «recuérdanos a Kendra y a mí el sábado a las 11 ir a la piscina», «recuérdale a Kendra…», «¿qué recordatorios tengo?» y «marca como hecho el recordatorio de…» funcionan por voz y texto, sin modelo ni coste. Intérprete puro en `packages/core/src/reminder-intent.ts`; ejecución en `reminderSteps`/`applyReminderIntent` (`apps/runtime/server.ts`) sobre la MISMA agenda `/api/work/agenda` (cifrada en reposo) y sobre la agenda de Kendra ya existente (`addTutorAgendaItem`). No es una herramienta del Blueprint: es la agenda propia de quien habla, exige sesión y no se abre a una voz reconocida como de otra persona. Repetición diaria/semanal (`repeat`). `GET /api/work/agenda?scope=own` da la agenda propia; sin `scope`, el Founder sigue viendo solo lo laboral del equipo.
+**Panel:** `apps/pwa/founder-agenda.js`, en ☰ → «Recordatorios» (A y B), sin tocar la rejilla aprobada. Aviso en pantalla con la voz del dispositivo si la app está abierta; Web Push si está cerrada (`sw.js`, `POST /api/work/push/test` envía un aviso de prueba).
+**Gestos:** ya no hace falta Termux. La primera vez que el Founder identificado toca «Gestos con la mano», el Core descarga y verifica los activos (`POST /api/vision/prepare`, mismo aprovisionador). El comando sigue disponible como alternativa.
+**Corregido:** la dashboard sustituía la respuesta de JANUS por «JANUS CORE terminó el proceso…»; ahora muestra la respuesta (`janus-model-gateway.js`, con prueba).
+
+**QA:** 990 pruebas, 989 PASS, 1 SKIP, 0 FAIL; typecheck, dashboard:test (39), tablet:test e instructions:audit OK. Chromium con Core real y cámara simulada: A y B crean/listan recordatorios, salta el aviso, los gestos se descargan desde la app y el reconocedor queda listo; `/kendra` emparejada muestra la actividad conjunta; sin errores de página. Caché PWA v47.
+**No comprobado (requiere la Samsung):** entrega real de Web Push con la app cerrada, detección de una mano real, micrófono y voz.
+**Límite conocido:** el texto de una orden queda en claro en el historial de conversación y eventos locales, como cualquier otra orden; el cifrado cubre la agenda.
+**Siguiente:** publicación del ecosistema desde JANUS (landings APG y RA Legal, web principal) por voz o texto, aún sin empezar en este ciclo.
+
 ## 14-dic-2026 · Gestos con la mano en la tablet (host de navegador) · PR #98
 
 Orden Founder: continuar donde quedó la fase gestual, verificar que se trabaja sobre la última versión y dejar JANUS listo para usarlo en la Samsung (Termux). Agente: Claude Code.

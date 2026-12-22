@@ -9,6 +9,7 @@ import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterM
 import { configureCharacterSync, createCharacterLibraryPanel, syncCharacters } from './character-sync.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 import { mountFounderHomeData } from './founder-home-data.js';
+import { mountFounderAgenda } from './founder-agenda.js';
 
 // Core owns the session. This adds approved medallions to the ACTUAL A/B header,
 // not a second navigation bar floating over Janus or Kendra's 3D scene.
@@ -109,6 +110,13 @@ robot.addEventListener('click', () => {
   void initApprovedPresence();
 });
 accessList.append(robot);
+// Recordatorios: la agenda propia del Core; los mismos que se crean hablando con Janus.
+const agenda = mountFounderAgenda();
+const reminders = document.createElement('button');
+reminders.type = 'button';
+reminders.textContent = uiLabel('founder', 'reminders', 'Recordatorios');
+reminders.addEventListener('click', () => { menu.open = false; void agenda.open(); });
+accessList.prepend(reminders);
 // Gestos con la mano (tablet): se carga y abre la cámara SOLO al tocar; vuelve a tocar para apagar.
 // Mismo motor LEGO vision-gesture que el escritorio; las acciones quedan dentro de esta página.
 const gestures = document.createElement('button');
@@ -142,7 +150,7 @@ gestures.addEventListener('click', async () => {
     // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
     const mirror = { set textContent(text) { gestureStatus.textContent = text; status.textContent = text; } };
     gestureSession = await startTabletVision({
-      status: mirror, cursor: gestureCursor, lang: () => currentLanguage('founder'),
+      status: mirror, cursor: gestureCursor, headers: authHeaders(), lang: () => currentLanguage('founder'),
       onStop: () => {
         gestureSession = null; gestures.setAttribute('aria-pressed', 'false');
         gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 4000);

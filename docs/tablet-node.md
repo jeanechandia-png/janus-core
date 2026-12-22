@@ -131,7 +131,7 @@ La clave de ElevenLabs se conecta en la configuración privada del mismo Janus (
 
 ## Gestos con la mano en la tablet (14 diciembre)
 
-Mismo motor LEGO `vision-gesture` que el escritorio, ahora con host de navegador. Una sola vez, en Termux:
+Mismo motor LEGO `vision-gesture` que el escritorio, ahora con host de navegador. La primera vez se preparan solos (unos 17 MB) al tocar ☰ → «Gestos con la mano» con la sesión iniciada. Alternativa manual, en Termux:
 
 ```sh
 cd "$HOME/janus-core"
@@ -140,3 +140,9 @@ npm run vision:tablet:provision -- --check
 ```
 
 Después: dashboard A/B → ☰ → «Gestos con la mano» y conceder la cámara a Chrome. Palma abierta para activar, índice para mover el cursor, pinza sostenida para tocar, palma arriba/abajo para desplazar, puño para pausar; tocar de nuevo el botón apaga y libera la cámara. Sin coste, sin claves, sin datos fuera del dispositivo (ver `packages/modules/vision-gesture/README.md`). El actualizador automático no descarga estos activos: se preparan con el comando anterior y se conservan entre actualizaciones porque viven fuera del repositorio. Requiere que la versión instalada contenga este cambio (PR #98 integrada en `main`).
+
+## Recordatorios
+
+Dilo o escríbelo en la dashboard: «recuérdame mañana a las 9 llamar al gestor», «recuérdame cada lunes a las 10 enviar el informe», «recuérdanos a Kendra y a mí el sábado a las 11 ir a la piscina», «¿qué recordatorios tengo?». También en ☰ → «Recordatorios».
+
+Para recibirlos con la app cerrada: ☰ → «Recordatorios» → «Activar avisos con la app cerrada», acepta las notificaciones y comprueba que llega el aviso de prueba. JANUS tiene que seguir en marcha en Termux y la tablet necesita internet para la notificación; con la app abierta el aviso sale en pantalla.

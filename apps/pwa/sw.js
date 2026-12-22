@@ -1,4 +1,4 @@
-const CACHE = 'janus-shell-v46';
+const CACHE = 'janus-shell-v47';
 const SHELL = [
   '/',
   '/index.html',
@@ -14,6 +14,7 @@ const SHELL = [
   '/knowledge-review.js',
   '/dashboard-access.js',
   '/founder-home-data.js',
+  '/founder-agenda.js',
   '/pwa-update.js',
   '/team-panel.js',
   '/approval-chip.js',
@@ -62,6 +63,26 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))),
   );
   self.clients.claim();
+});
+
+// Recordatorios con la app cerrada. El aviso no elige destino: siempre abre la dashboard.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
+  event.waitUntil(self.registration.showNotification(typeof data.title === 'string' && data.title ? data.title : 'JANUS', {
+    body: typeof data.body === 'string' ? data.body : '',
+    ...(typeof data.tag === 'string' ? { tag: data.tag } : {}),
+    icon: '/icons/janus-icon-192.png',
+    badge: '/icons/janus-icon-192.png',
+    vibrate: [200, 100, 200],
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const open = list.find((client) => new URL(client.url).pathname.startsWith('/dashboard'));
+    return open ? open.focus() : self.clients.openWindow('/dashboard/a');
+  }));
 });
 
 self.addEventListener('fetch', (event) => {

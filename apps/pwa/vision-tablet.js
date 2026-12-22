@@ -11,7 +11,9 @@ import { createVisionController, handObservation } from './vision-gesture.js';
 
 const TEXT = {
   es: {
-    missing: 'Gestos sin preparar en esta tablet. En Termux: npm run vision:tablet:provision',
+    preparing: 'Preparando los gestos por primera vez (unos 17 MB). Puede tardar unos minutos…',
+    signin: 'Para preparar los gestos, toca primero «Identificarme»',
+    missing: 'No se pudieron preparar los gestos. Comprueba la conexión y vuelve a tocar el botón',
     starting: 'Gestos: abriendo la cámara…',
     ready: 'Gestos listos: muestra la palma abierta para activar',
     on: 'Gestos activos · índice = cursor · pinza = tocar · palma arriba/abajo = desplazar · puño = pausa',
@@ -23,7 +25,9 @@ const TEXT = {
     unsupported: 'Este navegador no permite gestos con cámara',
   },
   nl: {
-    missing: 'Gebaren nog niet voorbereid op deze tablet. In Termux: npm run vision:tablet:provision',
+    preparing: 'Gebaren worden eenmalig voorbereid (ongeveer 17 MB). Dit kan enkele minuten duren…',
+    signin: 'Tik eerst op “Inloggen” om de gebaren voor te bereiden',
+    missing: 'Gebaren konden niet worden voorbereid. Controleer de verbinding en tik opnieuw',
     starting: 'Gebaren: camera wordt geopend…',
     ready: 'Gebaren klaar: toon een open hand om te activeren',
     on: 'Gebaren actief · wijsvinger = cursor · knijpen = tikken · hand op/neer = scrollen · vuist = pauze',
@@ -109,15 +113,29 @@ export async function visionAssetsReady(fetchImpl = fetch) {
   } catch { return false; }
 }
 
+/** Primera vez: pide al Core de la propia tablet que descargue y verifique los activos. Requiere la sesión del Founder. */
+export async function prepareVisionAssets(headers = {}, fetchImpl = fetch) {
+  if (!headers.authorization) return 'signin';
+  try {
+    const response = await fetchImpl('/api/vision/prepare', { method: 'POST', headers, cache: 'no-store' });
+    if (response.status === 401 || response.status === 403) return 'signin';
+    return response.ok ? 'ready' : 'missing';
+  } catch { return 'missing'; }
+}
+
 const FRAME_MS = 80; // ~12 fps: suficiente para el motor (umbrales de 180–600 ms) y prudente con la batería.
 
 /** Arranca cámara + worker + motor. Devuelve { stop }. Nunca arranca sin una llamada explícita. */
-export async function startTabletVision({ doc = document, win = window, status, cursor, lang = () => 'es', onStop = () => {} } = {}) {
+export async function startTabletVision({ doc = document, win = window, status, cursor, lang = () => 'es', headers = {}, onStop = () => {} } = {}) {
   const say = (key) => { if (status) status.textContent = visionText(lang(), key); };
   if (!win.navigator?.mediaDevices?.getUserMedia || typeof win.Worker !== 'function' || typeof win.createImageBitmap !== 'function') {
     say('unsupported'); return null;
   }
-  if (!(await visionAssetsReady())) { say('missing'); return null; }
+  if (!(await visionAssetsReady())) {
+    say('preparing');
+    const prepared = await prepareVisionAssets(headers);
+    if (prepared !== 'ready') { say(prepared); return null; }
+  }
   say('starting');
   let stream;
   try {

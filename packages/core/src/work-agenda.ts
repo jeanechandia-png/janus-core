@@ -25,6 +25,8 @@ export interface WorkAgendaItem {
   projectId?: string;
   /** Zona horaria IANA del dispositivo que lo creó: los avisos saltan a la hora local de la persona. */
   timeZone?: string;
+  /** Se repite: al pasar el día, el mismo elemento avanza a la fecha siguiente. */
+  repeat?: 'daily' | 'weekly';
   done: boolean;
   createdAt: string;
   updatedAt: string;
@@ -56,6 +58,7 @@ export function validateWorkAgendaItem(item: WorkAgendaItem): WorkAgendaItem {
   if (item.time !== undefined && !TIME.test(item.time)) throw new Error('agenda time is invalid');
   if (item.endTime !== undefined && !TIME.test(item.endTime)) throw new Error('agenda end time is invalid');
   if (item.time && item.endTime && item.endTime <= item.time) throw new Error('agenda end time must be after start');
+  if (item.repeat !== undefined && item.repeat !== 'daily' && item.repeat !== 'weekly') throw new Error('agenda repeat is invalid');
   const text = item.text.trim();
   if (item.kind === 'reminder' && !text) throw new Error('agenda text is required');
   if (text.length > WORK_AGENDA_TEXT_MAX) throw new Error('agenda text is too long');
@@ -78,6 +81,7 @@ export function validateWorkAgendaItem(item: WorkAgendaItem): WorkAgendaItem {
     text,
     ...(item.projectId ? { projectId: item.projectId } : {}),
     ...(validTimeZone(item.timeZone) ? { timeZone: item.timeZone } : {}),
+    ...(item.repeat ? { repeat: item.repeat } : {}),
     done: item.done === true,
     createdAt: new Date(item.createdAt).toISOString(),
     updatedAt: new Date(item.updatedAt).toISOString(),
