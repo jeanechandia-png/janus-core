@@ -26,22 +26,24 @@ const JanusGateway = (() => {
     } catch (_) { return {}; }
   };
   async function probeCore() {
-    coreReady = false;
     try {
-      if (!/^https?:$/.test(window.location.protocol)) return false;
+      if (!/^https?:$/.test(window.location.protocol)) { coreReady = false; return false; }
       const base = new URL(window.location.origin);
-      if (coreUrl && coreUrl !== base.origin) return false;
-      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit' });
+      if (coreUrl && coreUrl !== base.origin) { coreReady = false; return false; }
+      const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(3500) : undefined;
+      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit', signal });
       const health = await response.json();
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
-        coreIssue = 'El servicio del origen no es JANUS CORE';
+        coreReady = false; coreIssue = 'El servicio del origen no es JANUS CORE';
         return false;
       }
       coreUrl = base.origin; coreReady = true; coreIssue = '';
       return true;
     } catch (error) {
-      coreIssue = String((error && error.message) || error).slice(0, 160);
+      coreReady = false; coreIssue = String((error && error.message) || error).slice(0, 160);
       return false;
+    } finally {
+      if (typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('janus:core-health'));
     }
   }
   function setCoreUrl(url) {
@@ -83,12 +85,12 @@ const JanusGateway = (() => {
     }
     const runId = String(result.runId);
     const events = [];
-    let lastPreview = '';
+    let lastPreview = '', answer = ''; // answer: la respuesta real; los avisos de progreso no la sustituyen
     let terminal = null;
     // EventSource no acepta headers; el endpoint de eventos solo lee estados,
     // todas las mutaciones siguen protegidas por el Core.
     return await new Promise((resolve, reject) => {
-      let completed = false, stream = null, poll = null, timeout = null;
+      let completed = false, waited = false, stream = null, poll = null, timeout = null;
       const stop = () => {
         if (stream) stream.close();
         if (poll) clearInterval(poll);
@@ -109,7 +111,7 @@ const JanusGateway = (() => {
       if (signal && signal.aborted) { abort(); return; }
       if (signal) signal.addEventListener('abort', abort, { once: true });
       const finish = (event, state) => {
-        const reason = String(lastPreview || (event && (event.summary || event.payload?.preview || event.payload?.error)) || '').trim();
+        const reason = String(answer || lastPreview || (event && (event.summary || event.payload?.preview || event.payload?.error)) || '').trim();
         if (state === 'completed') done(reason && !/^objetivo completado|^tarea completada/i.test(reason)
           ? reason : 'JANUS CORE terminó el proceso ' + runId + '. Consulta su resultado y registro de decisiones.', state);
         else done('JANUS CORE ' + (state === 'blocked' ? 'bloqueó o pidió aprobación para' : 'falló en') + ' la tarea ' + runId + '. ' + reason, state);
@@ -119,12 +121,13 @@ const JanusGateway = (() => {
         const payload = event.payload || {};
         const proposalId = payload.tool === 'knowledge' && (payload.proposalId || payload.result?.output?.proposalId);
         if (proposalId) window.dispatchEvent(new CustomEvent('janus:knowledge-proposal', { detail: { proposalId } }));
+        if (event.type === 'artifact.updated' && typeof payload.preview === 'string' && payload.preview.trim()) answer = payload.preview.slice(0, 4000);
         const summary = String(event.payload?.preview || event.summary || '').slice(0, 1200);
         if (summary && summary !== lastPreview) {
           lastPreview = summary;
           events.push({ type: event.type, summary });
           if (events.length > 50) events.shift();
-          if (typeof req.onText === 'function') req.onText(summary);
+          if (typeof req.onText === 'function') req.onText(answer || summary);
         }
         if (event.type === 'run.completed') finish(event, 'completed');
         else if (event.type === 'run.blocked') finish(event, 'blocked');
@@ -145,7 +148,10 @@ const JanusGateway = (() => {
           const snap = data.snapshot || {};
           const state = String(snap.status || snap.state || '').toLowerCase();
           if (state === 'completed' || state === 'blocked' || state === 'failed' || state === 'cancelled') {
-            const text = String(snap.result?.summary || snap.result?.text || snap.outputSummary || lastPreview || '').slice(0, 1600);
+            const own = snap.result?.summary || snap.result?.text || snap.outputSummary;
+            // Terminó antes de que llegaran sus eventos: se espera una vuelta para mostrar la respuesta y no un aviso genérico.
+            if (state === 'completed' && !own && !answer && stream && !waited) { waited = true; return; }
+            const text = String(own || lastPreview || '').slice(0, 1600);
             finish({ summary: text }, state);
           }
         } catch (_) { /* SSE may still be alive */ }
@@ -229,6 +235,9 @@ const JanusGateway = (() => {
   if (/^https?:$/.test(window.location.protocol)) {
     setTimeout(() => { void probeCore(); }, 0);
     window.addEventListener('online', () => { void probeCore(); });
+    if (window.document?.querySelector('meta[name="janus-runtime"]')) {
+      setInterval(() => { if (!window.document.hidden) void probeCore(); }, 20000);
+    }
   }
   return { register, ask, live, status, imageLimits, setCoreUrl, probeCore, coreConnected, coreIssue: () => coreIssue, toSampleInput };
 })();

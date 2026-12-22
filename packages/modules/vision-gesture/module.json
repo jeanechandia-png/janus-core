@@ -1,0 +1,23 @@
+{
+  "id": "vision-gesture",
+  "version": "0.2.0",
+  "kind": "capability-module",
+  "summary": "Presencia, control de una o dos manos y coordinación de voz local con intenciones no autorizantes",
+  "entry": "src/index.js",
+  "dependencies": [],
+  "externalIo": "none; injected host",
+  "network": false,
+  "secrets": false,
+  "dataClassification": "ephemeral normalized landmarks; no biometric templates",
+  "locales": [
+    "es"
+  ],
+  "invariants": [
+    "No authorization from vision",
+    "Explicit host opt-in and held gesture",
+    "Release drag on tracking loss or stop",
+    "No images, credentials or IO in LEGO core",
+    "Voice rendezvous expires and accepts only explicit local commands within authenticated host sessions"
+  ],
+  "reuseNotes": "Use createVisionController from a host adapter; face-id remains sole convenience identity module. No dependency on desktop, PWA or provider. Use src/voice-bridge.ts for scoped, ephemeral voice/gesture rendezvous; the trusted host binds authority."
+}

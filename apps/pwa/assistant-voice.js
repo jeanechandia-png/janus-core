@@ -4,6 +4,7 @@ import { PcmTtsPlayer } from './pcm-tts-player.js';
 const STORAGE = 'janus.assistant.voice';
 const player = new PcmTtsPlayer();
 let pending;
+let playbackProfile = null;
 export function selectedAssistantVoice() {
   try { return localStorage.getItem(STORAGE) === 'melanie' ? 'melanie' : 'janus'; } catch { return 'janus'; }
 }
@@ -13,22 +14,30 @@ export function selectAssistantVoice(profile) {
   try { localStorage.setItem(STORAGE, profile); } catch { /* sin persistencia */ }
   dispatchEvent(new CustomEvent('janus:voice-profile', { detail: { profile } }));
 }
-export function stopAssistantVoice() { pending?.abort(); pending = null; player.interrupt(); }
+export function stopAssistantVoice() { pending?.abort(); pending = null; playbackProfile = null; player.interrupt(); }
+export function playingAssistantCharacter() {
+  if (!sessionToken() || !playbackProfile || !player.isPlaying()) return null;
+  return playbackProfile === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
+}
 export async function speakAssistant(text) {
   if (!sessionToken()) throw new Error('Entre como Founder antes de usar su voz.');
   stopAssistantVoice();
-  await player.ensureContext();
   const controller = new AbortController(); pending = controller;
+  const profile = selectedAssistantVoice();
   try {
+    await player.ensureContext();
+    if (controller.signal.aborted) return false;
     const response = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ text: String(text).slice(0, 2000), profile: selectedAssistantVoice() }), signal: controller.signal, cache: 'no-store' });
+      body: JSON.stringify({ text: String(text).slice(0, 2000), profile }), signal: controller.signal, cache: 'no-store' });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error || 'La voz está pendiente de configuración.');
     }
     const audio = await response.arrayBuffer();
-    if (!controller.signal.aborted) await player.enqueue(audio, response.headers.get('content-type'));
-    return true;
+    if (controller.signal.aborted) return false;
+    playbackProfile = profile;
+    await player.enqueue(audio, response.headers.get('content-type'));
+    return !controller.signal.aborted;
   } finally { if (pending === controller) pending = null; }
 }
 
@@ -61,7 +70,7 @@ export function mountAssistantVoiceControls(host) {
   });
   addEventListener('pagehide', stopAssistantVoice);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopAssistantVoice(); });
-  window.JanusAssistantVoice = { speak: speakAssistant, stop: stopAssistantVoice, selected: selectedAssistantVoice };
+  window.JanusAssistantVoice = { speak: speakAssistant, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter };
   refresh();
   return { refresh };
 }

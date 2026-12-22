@@ -84,6 +84,13 @@
 .pl-hd .jtp-title{color:#9a6b12}
 .pl-hd .jtp-lamp.is-offline{color:#7b8494;background:#e3e7ee;border-color:#cbd2dc}
 .pl-hd .jtp-go,.pl-hd .jtp-none,.pl-hd .jtp-more{color:#59627a}
+/* Portada Founder A/B: el acceso compacto comparte el CTA azul aprobado.
+   La tarjeta de la columna del teléfono conserva su presentación y sus luces. */
+.jh-shell .janus-team-panel.b3d{block-size:auto}
+.jh-shell .janus-team-panel.b3d .jtp-title{font:inherit;letter-spacing:inherit;text-transform:none;color:inherit}
+.jh-shell .janus-team-panel.b3d .jtp-lamps:not(:has(.jtp-lamp,.jtp-more,.jtp-badge:not([hidden]))){display:none}
+.jh-shell .janus-team-panel.b3d :is(.jtp-go,.jtp-none){display:none}
+.jh-shell .janus-team-panel.b3d .jtp-more{color:inherit}
 @media(prefers-reduced-motion:reduce){.jtp-lamp.is-working{animation:none}.janus-team-panel,.janus-team-card{transition:none}}
 @media(max-width:760px),(max-height:500px){
   #view .vh{flex-wrap:wrap}
@@ -96,3 +103,34 @@
 }
 
 @media(prefers-reduced-motion:reduce){.janus-access-menu>summary{transition:none}}
+
+/* Gestos con la mano (tablet): cursor e indicador transitorios; solo existen mientras el Founder los enciende. */
+.janus-vision-cursor{position:fixed;left:0;top:0;z-index:2147483646;inline-size:36px;block-size:36px;margin:-18px 0 0 -18px;border-radius:50%;border:3px solid #4aa3ff;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 18px rgba(74,163,255,.7);pointer-events:none;transition:transform 70ms linear,background-color 120ms}
+.janus-vision-cursor[hidden]{display:none}
+.janus-vision-cursor[data-state="press"]{background:rgba(74,163,255,.45)}
+.janus-vision-status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483645;max-inline-size:min(92vw,760px);padding:10px 18px;border-radius:14px;background:rgba(12,18,32,.88);color:#fff;font:600 18px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
+.janus-vision-status[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.janus-vision-cursor{transition:none}}
+
+/* Recordatorios del Founder: diálogo y avisos en pantalla; no altera la rejilla aprobada. */
+.janus-agenda-dialog{max-inline-size:min(620px,92vw);text-align:left;font-family:system-ui,sans-serif}
+.janus-agenda-dialog>button{margin-inline-end:10px}
+.janus-agenda-list button{margin-top:0}
+.janus-agenda-list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px;max-block-size:38vh;overflow:auto}
+.janus-agenda-list li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);font-size:16px}
+.janus-agenda-list li>div{flex:1;min-inline-size:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.janus-agenda-list small{opacity:.8;font-size:14px}
+.janus-agenda-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.janus-agenda-form label{display:grid;gap:4px;font-size:14px}
+.janus-agenda-form label:first-child{grid-column:1/-1}
+.janus-agenda-form input,.janus-agenda-form select{box-sizing:border-box;inline-size:100%;min-block-size:46px;padding:8px 10px;border-radius:10px;border:1px solid #8f9fca77;background:#0c1220;color:#f0f5ff;color-scheme:dark;font:inherit;font-size:16px}
+.janus-agenda-form .janus-agenda-kid{grid-column:1/3;display:flex;align-items:center;gap:10px;font-size:16px;min-block-size:46px}
+.janus-agenda-form .janus-agenda-kid input{inline-size:24px;min-block-size:24px;block-size:24px}
+.janus-agenda-dialog button,.janus-agenda-alert button{min-block-size:44px}
+.janus-agenda-status{min-block-size:1.4em;margin:10px 0 0;font-weight:600}
+.janus-agenda-hint{opacity:.8;font-size:14px}
+.janus-agenda-alerts{position:fixed;inset-inline:0;top:14px;z-index:2147483644;display:grid;justify-items:center;gap:10px;pointer-events:none}
+.janus-agenda-alert{pointer-events:auto;box-sizing:border-box;inline-size:min(94vw,680px);display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border-radius:16px;background:#0c1220f5;color:#fff;border:2px solid #f5dba2;box-shadow:0 14px 34px #000a;font:600 18px/1.35 system-ui,sans-serif}
+.janus-agenda-alert strong{flex:1 1 240px;overflow-wrap:anywhere}
+.janus-agenda-alert button{padding:8px 14px;border-radius:10px;border:1px solid #f5dba2;background:transparent;color:#fff;font:inherit;font-size:15px}
+@media(max-width:520px){.janus-agenda-form{grid-template-columns:1fr 1fr}.janus-agenda-form .janus-agenda-kid{grid-column:1/-1}}

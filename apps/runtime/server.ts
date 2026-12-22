@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -68,6 +68,7 @@ import {
 import { ErrorLedger, reconstructContinuity } from '../../packages/core/src/continuity.js';
 import { ProductIncidentSync, type IncidentSource } from '../../packages/core/src/product-incidents.js';
 import { productIncidentReader } from '../../packages/adapters/src/product-incident-reader.js';
+import { verifyReadiness, type ReadinessResult } from '../../packages/adapters/src/integration-readiness.js';
 import { ProductFeedSync, type ProductFeedSource } from '../../packages/core/src/product-feeds.js';
 import { productFeedReader } from '../../packages/adapters/src/product-feed-reader.js';
 import { EVOLUTION_CHECKS, premortem, postmortem, type EvolutionObservation, type EvolutionCheckId } from '../../packages/modules/janus-evolution-guard/src/index.js';
@@ -173,6 +174,7 @@ import {
   isInviteCodeShape,
   publicOperatorInvite,
 } from '../../packages/core/src/operator-invite.js';
+import { nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
 import { buildPushRequest, loadVapidKeys, localDateTime, validatePushSubscription } from '../../packages/core/src/web-push.js';
 import {
   operatorDailyUsage,
@@ -260,7 +262,7 @@ import type { ModelGateway, VoiceGateway, TextToSpeechGateway } from '../../pack
 import { resolveAssistantVoiceProfiles, selectAssistantVoice } from '../../packages/voice/src/assistant-profiles.js';
 import { DefaultToolGateway } from '../../packages/gateways/src/tool-gateway.js';
 import { compilePlan } from '../../packages/orchestrator/src/compile-plan.js';
-import { deterministicPlan } from '../../packages/orchestrator/src/deterministic-planner.js';
+import { deterministicPlan, isKnowledgeChangeRequest } from '../../packages/orchestrator/src/deterministic-planner.js';
 import { planWithModel } from '../../packages/orchestrator/src/model-planner.js';
 import { validatePlan, type JanusPlan } from '../../packages/orchestrator/src/plan.js';
 import {
@@ -302,6 +304,8 @@ import {
 import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gateway.js';
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
+import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
+import { VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
 import { BusinessKnowledgeToolAdapter } from '../../packages/adapters/src/business-knowledge-tool-adapter.js';
@@ -354,6 +358,18 @@ const dbPath = process.env.JANUS_DB ?? join(process.cwd(), 'data', 'janus.db');
 // Voz guardada (orden del Founder, 24-nov-2026: «no pagar cada vez»): textos fijos —oraciones— se generan UNA vez con
 // la voz configurada y se guardan junto a la memoria; después suenan desde el disco sin coste. Fuera del repositorio.
 const voiceCacheDir = process.env.JANUS_VOICE_CACHE_DIR ?? join(dirname(dbPath), 'voice-cache');
+// Gestos en la tablet: activos verificados por scripts/tablet/provision-vision.ts, fuera de Git (~/janus-data/vision-assets).
+const visionTabletAssets = visionTabletAssetsDir(process.env, dbPath);
+/** Prepara los gestos desde la propia dashboard (mismo aprovisionador verificado; sin escribir nada en Termux). Uno a la vez. */
+let visionPreparing: Promise<{ ok: boolean; error?: string }> | undefined;
+function prepareVisionTablet(): Promise<{ ok: boolean; error?: string }> {
+  visionPreparing ??= new Promise<{ ok: boolean; error?: string }>((resolvePrepare) => {
+    execFile(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../../scripts/tablet/provision-vision.ts', import.meta.url)), '--dir', visionTabletAssets],
+      { cwd: fileURLToPath(new URL('../../', import.meta.url)), timeout: 10 * 60_000 },
+      (error, _stdout, stderr) => resolvePrepare(error ? { ok: false, error: stderr.trim().split('\n').pop()?.slice(0, 200) || 'No se pudo preparar' } : { ok: true }));
+  }).finally(() => { visionPreparing = undefined; });
+  return visionPreparing;
+}
 const VOICE_CACHE_MAX_FILES = 400;
 // Adjuntos del chat («+»): junto a la base de datos (en la tablet: ~/janus-data/attachments). Tope total de espacio configurable.
 const attachmentsDir = process.env.JANUS_ATTACHMENTS_DIR?.trim()
@@ -1113,6 +1129,8 @@ productIncidentSync.seed(incidentBootstrap.feed.productId,incidentBootstrap.feed
 const productFeedConfig = JSON.parse(readFileSync(
   fileURLToPath(new URL('../../config/product-feeds.json',import.meta.url)),'utf8'
 )) as {products:ProductFeedSource[];intervalMs:number};
+let readinessLast:{at:number;results:ReadinessResult[]}|undefined;
+let readinessInFlight:Promise<{at:number;results:ReadinessResult[]}>|undefined;
 const productFeedSync = new ProductFeedSync({
   sources:productFeedConfig.products,intervalMs:productFeedConfig.intervalMs,read:productFeedReader(),
   onNew:(notices)=>{
@@ -1142,7 +1160,23 @@ const configuredTtsGateway = createConfiguredTtsGateway();
 const voiceGateway = createConfiguredVoiceGateway();
 
 const voiceAuthority = new VoiceAuthority((token) => authorityAuth.authenticateSession(token) ?? undefined);
+// Local vision bridge: disabled by default; no new listener and no persistent data.
+const visionVoiceEnabled = process.env.JANUS_VISION_VOICE_ENABLED === 'true';
+const visionVoice = new VisionVoiceBridge();
 const voiceSessions = new VoiceSessionRegistry((sessionId) => ({
+  localControl: (text) => {
+    const command = parseVisionVoiceCommand(text);
+    if (!command) return undefined;
+    const binding = voiceAuthority.bindingFingerprint(sessionId);
+    const status = visionVoiceEnabled ? visionVoice.submit(binding, command, Date.now()) : 'unavailable';
+    const messages = {
+      queued: 'Orden local en cola; ejecución todavía no verificada.',
+      unavailable: 'El puente local de gestos no está conectado.',
+      'not-pointing': 'Activa los gestos y señala la aplicación antes de solicitar el zoom.',
+      busy: 'Ya hay una orden local pendiente; vuelve a intentarlo.',
+    };
+    return { status, message: messages[status] };
+  },
   start: async (text, context) => {
     const principal = voiceAuthority.principal(sessionId);
     return startRun(text, 'voice', sessionId, {
@@ -1451,6 +1485,34 @@ const configuredModelProviderIds = resolveModelProviders(process.env).map((provi
 // Avisos al teléfono (Web Push). Sin clave VAPID quedan «pendientes de activación»: el panel sigue avisando en pantalla.
 const pushKeys = loadVapidKeys(process.env.JANUS_PUSH_VAPID_PRIVATE_KEY, process.env.JANUS_PUSH_SUBJECT);
 let pushSweepRunning = false;
+/** Entrega un aviso a todos los dispositivos de una persona; devuelve cuántos lo aceptaron. */
+async function sendPush(principalId: string, message: { title: string; body: string; tag: string }): Promise<number> {
+  if (!pushKeys) return 0;
+  let sent = 0;
+  for (const subscription of store.listPushSubscriptions(principalId)) {
+    try {
+      const request = buildPushRequest(subscription, message, pushKeys);
+      const result = await fetch(request.url, { method: 'POST', headers: request.headers, body: new Uint8Array(request.body), signal: AbortSignal.timeout(10_000) });
+      if (result.status === 404 || result.status === 410) store.deletePushSubscription(subscription.endpoint); // dispositivo dado de baja
+      else if (result.ok) sent += 1;
+    } catch { /* sin red: el aviso en pantalla del panel sigue funcionando */ }
+  }
+  return sent;
+}
+/** Lo que se repite avanza solo: al pasar su día, el mismo elemento salta a la fecha siguiente y vuelve a estar pendiente. */
+function rollRepeatingReminders(): void {
+  const nowIso = new Date().toISOString();
+  for (const item of store.listWorkAgendaItems()) {
+    if (!item.repeat) continue;
+    const today = localDateTime(nowIso, item.timeZone ?? timeZone).date;
+    if (item.date >= today) continue;
+    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1)), done: false, updatedAt: nowIso });
+  }
+}
+const addLocalDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+rollRepeatingReminders();
+setInterval(rollRepeatingReminders, 60_000).unref();
+
 async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
   if (!pushKeys || pushSweepRunning) return { due: 0, sent: 0 };
   pushSweepRunning = true;
@@ -1462,18 +1524,11 @@ async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
       const local = localDateTime(nowIso, stored.timeZone ?? timeZone);
       // Solo el día del recordatorio y a partir de su hora; lo atrasado de días anteriores no se dispara.
       if (stored.date !== local.date || stored.time > local.time) continue;
-      const subscriptions = store.listPushSubscriptions(stored.principalId);
-      if (!subscriptions.length || !store.markReminderPushed(stored.id, nowIso)) continue;
+      if (!store.listPushSubscriptions(stored.principalId).length
+        || !store.markReminderPushed(stored.repeat ? `${stored.id}@${stored.date}` : stored.id, nowIso)) continue;
       due += 1;
       const item = agendaOpen(stored);
-      for (const subscription of subscriptions) {
-        try {
-          const request = buildPushRequest(subscription, { title: 'JANUS Work', body: `${item.time} · ${item.text}`, tag: item.id }, pushKeys);
-          const result = await fetch(request.url, { method: 'POST', headers: request.headers, body: new Uint8Array(request.body), signal: AbortSignal.timeout(10_000) });
-          if (result.status === 404 || result.status === 410) store.deletePushSubscription(subscription.endpoint); // dispositivo dado de baja
-          else if (result.ok) sent += 1;
-        } catch { /* sin red: el aviso en pantalla del panel sigue funcionando */ }
-      }
+      sent += await sendPush(item.principalId, { title: item.principalId === 'founder' ? 'JANUS · recordatorio' : 'JANUS Work', body: `${item.time} · ${item.text}`, tag: item.id });
     }
   } finally { pushSweepRunning = false; }
   return { due, sent };
@@ -1965,6 +2020,11 @@ function requireActiveOperatorProfile(principal: AuthorityPrincipal) {
   // Cualquier petición válida de un colaborador activo cuenta como señal de que está conectado.
   workPresence.touch(principal.id);
   return profile;
+}
+
+/** Agenda y avisos PROPIOS: el Founder tiene los suyos y cada colaborador activo los suyos. Nadie entra en los de otro. */
+function requireAgendaOwner(principal: AuthorityPrincipal): void {
+  if (principal.role !== 'founder_director') requireActiveOperatorProfile(principal);
 }
 
 /** Proyectos activos en los que una persona puede trabajar (para que el CEO elija dónde le deja tarea o archivo). */
@@ -2835,6 +2895,77 @@ function demoSteps(command: string): JanusStep[] {
   ];
 }
 
+const REMINDER_WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function reminderWhen(date: string, time: string | undefined, today: string): string {
+  const day = date === today ? 'hoy' : date === addLocalDays(today, 1) ? 'mañana'
+    : `el ${REMINDER_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${Number(date.slice(8))}/${Number(date.slice(5, 7))}${date.slice(0, 4) === today.slice(0, 4) ? '' : `/${date.slice(0, 4)}`}`;
+  return time ? `${day} a las ${time}` : day;
+}
+
+/**
+ * Recordatorios por voz o texto. Es la agenda PROPIA de quien habla (la misma de /api/work/agenda): local, sin modelo,
+ * sin herramienta externa y sin ampliar el catálogo del Blueprint. Exige sesión; una voz reconocida como de otra
+ * persona de la casa no entra en la agenda del Founder.
+ */
+function reminderSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const now = localDateTime(new Date().toISOString(), timeZone);
+  const intent = parseReminderIntent(command, { today: now.date, time: now.time });
+  if (!intent || (intent.type === 'create' && isKnowledgeChangeRequest(command) && !/recu[eé]rd/i.test(command))) return null;
+  return [{
+    id: 'reminder', label: intent.type === 'list' ? 'Consultar tus recordatorios' : 'Tu agenda',
+    run: async ({ emit, checkpoint }) => {
+      await checkpoint();
+      const reply = !principal ? 'Para usar tu agenda necesito que te identifiques primero en este dispositivo.'
+        : runLearners.has(runId) ? 'Esa agenda es personal: solo la abro cuando me habla su dueño.'
+          : applyReminderIntent(intent, principal, now);
+      await emit('artifact.updated', reply, { preview: reply });
+    },
+  }];
+}
+
+function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }): string {
+  requireAgendaOwner(principal);
+  const pending = () => agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
+    .filter((item) => item.kind === 'reminder' && !item.done);
+  if (intent.type === 'incomplete') {
+    if (intent.reason === 'past') return 'Esa hora ya pasó. Dime otra fecha u hora y lo apunto.';
+    return intent.reason === 'when' ? '¿Para cuándo? Dímelo con día u hora, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».'
+      : '¿Qué quieres que te recuerde? Dímelo completo, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».';
+  }
+  if (intent.type === 'list') {
+    const last = intent.range === 'today' ? now.date : intent.range === 'tomorrow' ? addLocalDays(now.date, 1) : intent.range === 'week' ? addLocalDays(now.date, 7) : '9999-12-31';
+    const items = pending().filter((item) => item.date <= last && (intent.range !== 'tomorrow' || item.date === last));
+    if (!items.length) return 'No tienes recordatorios pendientes' + ({ today: ' para hoy', tomorrow: ' para mañana', week: ' esta semana', all: '' })[intent.range] + ' en tu agenda de JANUS.';
+    return items.slice(0, 12).map((item) => `• ${item.date < now.date ? 'Atrasado, ' : ''}${reminderWhen(item.date, item.time, now.date)}: ${item.text}`).join('\n')
+      + (items.length > 12 ? `\n…y ${items.length - 12} más.` : '');
+  }
+  if (intent.type === 'complete') {
+    const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const found = pending().filter((item) => plain(item.text).includes(plain(intent.query)));
+    if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
+    if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más detalle.`;
+    store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() }));
+    return `Hecho: «${found[0]!.text}».`;
+  }
+  const forKid = intent.audience !== 'self';
+  if (forKid && principal.role !== 'founder_director') return 'Solo su tutor puede añadir algo a la agenda de Kendra.';
+  if (forKid && intent.repeat) return 'En la agenda de Kendra todavía no puedo repetir avisos. Dime una fecha concreta y lo apunto.';
+  if (intent.audience !== 'kid') {
+    if (store.listWorkAgendaItems(principal.id).length >= WORK_AGENDA_MAX_ITEMS) return 'Tu agenda está llena. Quita algo antiguo y lo apunto.';
+    const at = new Date().toISOString();
+    store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({
+      id: `ag_${randomUUID()}`, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
+      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), done: false, createdAt: at, updatedAt: at,
+    })));
+  }
+  if (forKid) handleKidRoute.addTutorAgendaItem({ title: intent.text.slice(0, 80), date: intent.date, time: intent.time, kind: 'recordatorio' });
+  const where = { self: '', kid: ' en la agenda de Kendra', both: ' en tu agenda y en la de Kendra' }[intent.audience];
+  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : '';
+  return `Apuntado${where}: «${intent.text}», ${repeat}${reminderWhen(intent.date, intent.time, now.date)}.`
+    + (intent.assumedTime ? ' La hora la he supuesto; si no es esa, dímelo.' : '')
+    + (intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
+}
+
 async function prepareSteps(command: string, runId: string): Promise<JanusStep[] | null> {
   await productIncidentSync.refreshIfDue();
   const projectLink = runProjects.get(runId);
@@ -3549,7 +3680,8 @@ function startRun(
       try {
         // Only high-confidence, non-sensitive corrections are applied; the rest wait for the human.
         const planningText = interpretation.interpretedText;
-        steps = (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
+        steps = reminderSteps(planningText, runId, authorityContext?.principal)
+          ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
       } catch (error) {
         const resolution = runBlockerResolutions.get(runId);
         await activeRunner.block('Janus Core no puede completar esta ruta todavía', {
@@ -3916,8 +4048,16 @@ function contentType(path: string): string {
 
 function serveStatic(pathname: string, response: ServerResponse): void {
   const requested = pathname === '/' ? 'index.html' : pathname === '/kendra' ? 'kendra.html' : pathname.replace(/^\/+/, '');
-  const path = join(root, requested);
-  if (!path.startsWith(root) || !existsSync(path)) {
+  // Ruta pública exacta para compartir el mismo motor y verificación SHA entre las PWA y A/B.
+  // Los demás paths siguen confinados al directorio estático; jamás se enruta un nombre proporcionado al catálogo LEGO.
+  // Igual para el motor de gestos: la PWA de la tablet usa el MISMO módulo LEGO vision-gesture, sin copia.
+  const exact = pathname === '/approved-3d/janus-creature-slot.js'
+    ? join(dashboardRoot, 'lego/janus-creature-slot/janus-creature-slot.js')
+    : pathname === '/vision-gesture.js'
+      ? fileURLToPath(new URL('../../packages/modules/vision-gesture/src/index.js', import.meta.url))
+      : '';
+  const path = exact || join(root, requested);
+  if ((!exact && !path.startsWith(root)) || !existsSync(path)) {
     response.writeHead(404);
     response.end('Not found');
     return;
@@ -3976,6 +4116,29 @@ const server = createServer(async (request, response) => {
   // ÚNICO ORIGEN: PWA oficial y dashboards A/B comparten autenticación
   // de Founder, /api/command, SSE, aprobaciones y memoria SQLite.
   // No se envían tokens a una landing ni a un Artifact ajenos al Núcleo.
+  // Gestos de la tablet: el worker lleva su propia CSP (solo mismo origen; bloquea la telemetría externa de la librería)
+  // y los activos se sirven SOLO desde la lista cerrada y verificada. Sin activos → 404 y la PWA lo explica.
+  if (url.pathname === '/vision-tablet-worker.js' || url.pathname.startsWith(VISION_TABLET_PREFIX)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
+    }
+    const asset = url.pathname === '/vision-tablet-worker.js'
+      ? { path: join(root, 'vision-tablet-worker.js'), contentType: 'text/javascript; charset=utf-8' }
+      : resolveVisionTabletAsset(visionTabletAssets, url.pathname);
+    if (!asset || !existsSync(asset.path)) { response.writeHead(404, { 'cache-control': 'no-store' }); response.end(); return; }
+    response.writeHead(200, {
+      'content-type': asset.contentType,
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      // no-store: el modelo (8 MB) ya está en la tablet; no se duplica en la caché del service worker.
+      'cache-control': url.pathname === '/vision-tablet-worker.js' ? 'no-cache' : 'no-store',
+      ...(url.pathname === '/vision-tablet-worker.js' ? { 'content-security-policy': VISION_TABLET_WORKER_CSP } : {}),
+    });
+    if (request.method === 'HEAD') response.end();
+    else createReadStream(asset.path).pipe(response);
+    return;
+  }
+
   if (url.pathname === '/dashboard' || url.pathname === '/dashboard/a' || url.pathname === '/dashboard/b') {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
@@ -4005,7 +4168,7 @@ const server = createServer(async (request, response) => {
       if (request.method === 'HEAD') response.end();
       else {
         const html = readFileSync(dashboardFile, 'utf8')
-          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/dashboard-access.css"></head>')
+          .replace('</head>', '<meta name="janus-runtime" content="core"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/janus-icon-180.png"><link rel="stylesheet" href="/approved-presence.css"><link rel="stylesheet" href="/dashboard-access.css"></head>')
           .replace('</body>', '<script type="module" src="/dashboard-access.js"></script></body>');
         response.end(html);
       }
@@ -4347,6 +4510,17 @@ const server = createServer(async (request, response) => {
       } else {
         json(response, authErrorStatus(error), authErrorBody(error));
       }
+    }
+    return;
+  }
+
+  // Check the bearer against this running Core, not merely browser storage.
+  if (request.method === 'GET' && url.pathname === '/api/auth/session') {
+    try {
+      const { principal } = requireAuthoritySession(request);
+      json(response, 200, { ok: true, principal: { id: principal.id, role: principal.role } });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
     }
     return;
   }
@@ -6198,6 +6372,48 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // Portada Founder: lectura de fuentes existentes, sin consultas de pago ni mutaciones.
+  // Nunca enviar mensajes, contactos, documentos privados ni agenda ajena a esta vista.
+  // Explicit Founder-only check; no business data leaves the runtime.
+  if (request.method === 'POST' && url.pathname === '/api/founder/integration-readiness') {
+    try {
+      requireFounderAuthority(request);
+      if (!readinessInFlight && (!readinessLast || Date.now()-readinessLast.at>=60_000)) {
+        readinessInFlight=verifyReadiness({token:(service,scopes)=>credentialBroker.accessToken(service,scopes),
+          products:productFeedConfig.products,accounts:mailAccounts,readProduct:productFeedReader()})
+          .then(results=>{readinessLast={at:Date.now(),results};return readinessLast;})
+          .finally(()=>{readinessInFlight=undefined;});
+      }
+      const result=readinessInFlight?await readinessInFlight:readinessLast!;
+      json(response,200,{ok:true,checkedAt:new Date(result.at).toISOString(),results:result.results});
+    } catch(error) { json(response,authErrorStatus(error),authErrorBody(error)); }
+    return;
+  }
+  if (request.method === 'GET' && url.pathname === '/api/founder/home-summary') {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      const today = amsterdamToday();
+      const from = new Date(Date.parse(today + 'T00:00:00Z') - 29 * 86400000).toISOString().slice(0,10);
+      const agenda = agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
+        .filter(item => item.date === today && !item.done).slice(0,3)
+        .map(item => ({ time: item.time ?? null, text: item.text }));
+      const entries = loadBooksEntries().filter(entry => entry.currency === 'EUR' && entry.date >= from && entry.date <= today);
+      // A partial or unverified ledger must not appear as total business revenue.
+      const verified = entries.length > 0 && entries.every(entry => entry.verified);
+      const revenueMinor = verified ? incomeStatement(entries, booksChart(), {from,to:today,currency:'EUR'}).revenue.totalMinor : null;
+      const products = productFeedSync.snapshot().products;
+      const live = products.filter(item => item.state === 'live' && item.lastSuccess &&
+        Date.now() - Date.parse(item.lastSuccess) >= 0 && Date.now() - Date.parse(item.lastSuccess) <= 5 * 60_000 && item.generatedAt &&
+        Date.now() - Date.parse(item.generatedAt) >= -60_000 && Date.now() - Date.parse(item.generatedAt) <= 5 * 60_000);
+      json(response,200,{ok:true,generatedAt:new Date().toISOString(),today,
+        agenda:{source:'janus-work-agenda',items:agenda},
+        approvals:{pending:approvalQueue.pending().length},
+        feeds:{connected:live.length,total:products.length,newRequests:live.length ? live.reduce((sum,item)=>sum+item.newRequests,0) : null},
+        revenue:{source:'company-books',currency:'EUR',from,to:today,minor:revenueMinor,entries:entries.length,verified}});
+    } catch(error) { json(response,authErrorStatus(error),authErrorBody(error)); }
+    return;
+  }
+
   if (request.method === 'GET' && url.pathname === '/api/products/feed') {
     try {
       requireFounderAuthority(request);
@@ -7715,8 +7931,21 @@ const server = createServer(async (request, response) => {
   if (request.method === 'GET' && url.pathname === '/api/work/push') {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       json(response, 200, { ok: true, enabled: Boolean(pushKeys), publicKey: pushKeys?.publicKey ?? null, devices: store.listPushSubscriptions(principal.id).length });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
+    }
+    return;
+  }
+  // Aviso de prueba al propio dispositivo: comprueba de verdad que el teléfono o la tablet lo recibe.
+  if (url.pathname === '/api/work/push/test' && request.method === 'POST') {
+    try {
+      const { principal } = requireAuthoritySession(request);
+      requireAgendaOwner(principal);
+      if (!pushKeys) throw new HttpRequestError(409, 'push is not activated');
+      const sent = await sendPush(principal.id, { title: 'JANUS', body: 'Los avisos funcionan en este dispositivo.', tag: 'push-test' });
+      json(response, 200, { ok: true, sent });
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));
     }
@@ -7725,7 +7954,7 @@ const server = createServer(async (request, response) => {
   if (url.pathname === '/api/work/push/subscription' && (request.method === 'POST' || request.method === 'DELETE')) {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       const body = await readJson(request);
       if (request.method === 'DELETE') {
         if (typeof body.endpoint === 'string') store.deletePushSubscription(body.endpoint, principal.id);
@@ -7746,15 +7975,27 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // Gestos: descarga única y verificada de los activos fijados. Solo el Founder y solo a petición suya.
+  if (request.method === 'POST' && url.pathname === '/api/vision/prepare') {
+    try {
+      requireFounderAuthority(request);
+      const result = await prepareVisionTablet();
+      json(response, result.ok ? 200 : 502, result);
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
+    }
+    return;
+  }
+
   // Agenda del colaborador. Lo 'private' solo lo ve su dueño; el CEO recibe únicamente lo 'work'.
   if (request.method === 'GET' && url.pathname === '/api/work/agenda') {
     try {
       const { principal } = requireAuthoritySession(request);
-      if (principal.role === 'founder_director') {
+      if (principal.role === 'founder_director' && url.searchParams.get('scope') !== 'own') {
         const filter = url.searchParams.get('principalId')?.trim() || undefined;
         json(response, 200, { ok: true, scope: 'work-only', items: agendaForFounder(store.listWorkAgendaItems(filter), filter) });
       } else {
-        requireActiveOperatorProfile(principal);
+        requireAgendaOwner(principal);
         json(response, 200, { ok: true, scope: 'own', items: agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id) });
       }
     } catch (error) {
@@ -7768,7 +8009,7 @@ const server = createServer(async (request, response) => {
     || ((request.method === 'PUT' || request.method === 'DELETE') && agendaItemMatch)) {
     try {
       const { principal } = requireAuthoritySession(request);
-      requireActiveOperatorProfile(principal);
+      requireAgendaOwner(principal);
       const storedItem = agendaItemMatch ? store.getWorkAgendaItem(decodeURIComponent(agendaItemMatch[1]!)) : null;
       const existing = storedItem && storedItem.principalId === principal.id ? agendaOpen(storedItem) : storedItem;
       // Un elemento ajeno se trata como inexistente: ni se lee, ni se cambia, ni se confirma que existe.
@@ -7805,6 +8046,7 @@ const server = createServer(async (request, response) => {
           text: text('text') ?? existing?.text ?? '',
           ...(projectId ? { projectId } : {}),
           ...((text('timeZone') ?? existing?.timeZone) ? { timeZone: text('timeZone') ?? existing?.timeZone } : {}),
+          ...((body.repeat === null ? undefined : text('repeat') ?? existing?.repeat) ? { repeat: (text('repeat') ?? existing?.repeat) as WorkAgendaItem['repeat'] } : {}),
           done: typeof body.done === 'boolean' ? body.done : existing?.done ?? false,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
@@ -8497,6 +8739,32 @@ const server = createServer(async (request, response) => {
       if (response.headersSent) response.destroy();
       else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
       else json(response, 503, { ok: false, error: 'No se pudo reproducir la voz configurada; revise la credencial y el presupuesto de voz.' });
+    }
+    return;
+  }
+
+  // A local, opt-in driver exchanges only bounded observations and one-use commands.
+  if (request.method === 'POST' && url.pathname === '/api/vision/voice/poll') {
+    try {
+      if (!visionVoiceEnabled) throw new HttpRequestError(503, 'Local vision voice bridge disabled');
+      const address = request.socket.remoteAddress;
+      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address ?? '')
+          || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+          || request.headers.forwarded || request.headers['x-forwarded-for'] || request.headers['x-forwarded-proto']) {
+        throw new HttpRequestError(403, 'Direct loopback transport required');
+      }
+      const { token } = requireFounderAuthority(request);
+      const body = JSON.parse((await readBodyBytes(request, 2048)).toString('utf8')) as Record<string, unknown>;
+      if (typeof body.sessionId !== 'string' || !/^[A-Za-z0-9_-]{1,120}$/.test(body.sessionId)
+          || typeof body.armed !== 'boolean' || typeof body.pointing !== 'boolean' || typeof body.zoom !== 'boolean') {
+        throw new HttpRequestError(400, 'Invalid local observation');
+      }
+      voiceAuthority.bind(body.sessionId, token);
+      const binding = voiceAuthority.bindingFingerprint(body.sessionId);
+      const command = visionVoice.poll(binding, { armed: body.armed, pointing: body.pointing, zoom: body.zoom }, Date.now());
+      json(response, 200, { ok: true, command: command ?? null });
+    } catch (error) {
+      json(response, authErrorStatus(error), authErrorBody(error));
     }
     return;
   }

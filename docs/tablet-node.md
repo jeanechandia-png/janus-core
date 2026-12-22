@@ -128,3 +128,21 @@ El workflow `Janus Core CI` ejecuta el último flujo en Ubuntu/Chromium: vincula
 Antes de instalar, descargar la configuración privada `assistant-voices.local.json` facilitada con esta entrega y ejecutar `termux-setup-storage`. El instalador la recoge de Descargas y la guarda en `~/janus-secrets/` con modo 600. La configuración contiene los dos IDs verificados, sin API key ni audio; nunca subirla al repositorio público. Si ya existía una, se conserva.
 
 La clave de ElevenLabs se conecta en la configuración privada del mismo Janus (servicio `elevenlabs` del CredentialBroker). En Controles, entrar como Founder, elegir Janus/Melanie y usar «Probar voz». La salida hablada no necesita STT. El micrófono conversacional completo sigue dependiendo de su reconocimiento configurado. El límite de ambas voces es conjunto y sobrevive a reinicios.
+
+## Gestos con la mano en la tablet (14 diciembre)
+
+Mismo motor LEGO `vision-gesture` que el escritorio, ahora con host de navegador. La primera vez se preparan solos (unos 17 MB) al tocar ☰ → «Gestos con la mano» con la sesión iniciada. Alternativa manual, en Termux:
+
+```sh
+cd "$HOME/janus-core"
+npm run vision:tablet:provision          # descarga oficial verificada por huella → ~/janus-data/vision-assets
+npm run vision:tablet:provision -- --check
+```
+
+Después: dashboard A/B → ☰ → «Gestos con la mano» y conceder la cámara a Chrome. Palma abierta para activar, índice para mover el cursor, pinza sostenida para tocar, palma arriba/abajo para desplazar, puño para pausar; tocar de nuevo el botón apaga y libera la cámara. Sin coste, sin claves, sin datos fuera del dispositivo (ver `packages/modules/vision-gesture/README.md`). El actualizador automático no descarga estos activos: se preparan con el comando anterior y se conservan entre actualizaciones porque viven fuera del repositorio. Requiere que la versión instalada contenga este cambio (PR #98 integrada en `main`).
+
+## Recordatorios
+
+Dilo o escríbelo en la dashboard: «recuérdame mañana a las 9 llamar al gestor», «recuérdame cada lunes a las 10 enviar el informe», «recuérdanos a Kendra y a mí el sábado a las 11 ir a la piscina», «¿qué recordatorios tengo?». También en ☰ → «Recordatorios».
+
+Para recibirlos con la app cerrada: ☰ → «Recordatorios» → «Activar avisos con la app cerrada», acepta las notificaciones y comprueba que llega el aviso de prueba. JANUS tiene que seguir en marcha en Termux y la tablet necesita internet para la notificación; con la app abierta el aviso sale en pantalla.

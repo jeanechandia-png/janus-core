@@ -109,3 +109,22 @@ function pcm16(values: number[]): ArrayBuffer {
   values.forEach((value, index) => view.setInt16(index * 2, value, true));
   return buffer;
 }
+
+test('el personaje solo se activa durante audio real programado y se detiene al cancelar', async () => {
+  const context = new FakeAudioContext();
+  const player = new PcmTtsPlayer({ audioContextFactory: () => context });
+  await player.enqueue(new ArrayBuffer(24_000 * 2), 'audio/pcm;rate=24000;channels=1;format=s16le');
+  assert.equal(player.isPlaying(), false, 'recibido, pero aún no suena');
+  context.currentTime = 1.2;
+  assert.equal(player.isPlaying(), true);
+  context.state = 'suspended';
+  assert.equal(player.isPlaying(), false);
+  context.state = 'running';
+  context.currentTime = 2.03;
+  assert.equal(player.isPlaying(), false, 'la muestra ya terminó');
+  await player.enqueue(new ArrayBuffer(24_000 * 2), 'audio/pcm;rate=24000;channels=1;format=s16le');
+  context.currentTime = 2.2;
+  assert.equal(player.isPlaying(), true);
+  player.interrupt();
+  assert.equal(player.isPlaying(), false, 'el avatar para al interrumpir');
+});

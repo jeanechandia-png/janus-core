@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const code = fs.readFileSync(path.join(__dirname, '../lego/janus-model-gateway/janus-model-gateway.js'), 'utf8');
 const ORIGIN = 'http://127.0.0.1:8765';
-function makeRuntime({ ok = true, authorized = true, withClaude = true } = {}) {
+function makeRuntime({ ok = true, authorized = true, withClaude = true, events = [], snapshot = { status: 'completed', result: { text: 'Proceso real completado por JANUS CORE' } } } = {}) {
   const calls = [];
   let sampleCalls = 0;
   const sample = () => { sampleCalls++; return { text: 'Claude externo' }; };
@@ -20,11 +20,11 @@ function makeRuntime({ ok = true, authorized = true, withClaude = true } = {}) {
       ? { ok: true, status: 200, json: async () => ({ runId: 'run-001' }) }
       : { ok: false, status: 403, json: async () => ({ error: 'forbidden' }) };
     if (String(url).includes('/api/runs/run-001')) return {
-      ok: true, json: async () => ({ snapshot: { status: 'completed', result: { text: 'Proceso real completado por JANUS CORE' } } }),
+      ok: true, json: async () => ({ snapshot }),
     };
     throw Error('URL inesperada: ' + url);
   };
-  class FakeEventSource { constructor() {} close() {} }
+  class FakeEventSource { constructor() { if (events.length) setTimeout(() => events.forEach((event) => this.onmessage({ data: JSON.stringify(event) })), 20); } close() {} }
   const location = { protocol: 'http:', origin: ORIGIN, href: ORIGIN + '/dashboard/a' };
   const window = {
     location, fetch: fetchMock, addEventListener() {},
@@ -79,4 +79,16 @@ test('Core URL rejects all other origins even when URL looks like localhost', ()
   assert.throws(() => r.gateway.setCoreUrl('https://janus-attacker.example/'), /mismo origen/);
   assert.throws(() => r.gateway.setCoreUrl('http://127.0.0.1:8765@attacker.example/'), /mismo origen/);
   assert.throws(() => r.gateway.setCoreUrl('http://127.0.0.1:8765/private'), /mismo origen/);
+});
+
+test('la dashboard muestra la respuesta de JANUS, no los avisos de progreso posteriores', async () => {
+  const answer = 'Apuntado: «Llamar al gestor», mañana a las 09:00.';
+  const a = makeRuntime({ snapshot: { status: 'completed' }, events: [
+    { runId: 'run-001', type: 'artifact.updated', summary: answer, payload: { preview: answer } },
+    { runId: 'run-001', type: 'run.step.completed', summary: 'Tu agenda — terminado', payload: {} },
+    { runId: 'run-001', type: 'run.completed', summary: 'Objetivo completado', payload: {} },
+  ] });
+  await a.gateway.probeCore();
+  const reply = await a.gateway.ask({ messages: [{ role: 'user', content: 'Recuérdame mañana a las 9 llamar al gestor' }] });
+  assert.equal(reply.text, answer);
 });
