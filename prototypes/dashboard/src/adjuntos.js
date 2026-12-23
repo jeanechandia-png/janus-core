@@ -5,7 +5,8 @@
  * (teléfono A2, Sala y tablet A/B).
  * Qué se guarda: en el historial solo la miniatura y el nombre. Las fotos reducidas y el texto de los archivos viven en memoria
  * (ATT_MODEL) mientras la página está abierta; al recargar, el historial conserva la miniatura pero Janus ya no ve el contenido.
- * Qué sale de la página: nada hasta pulsar «enviar»; entonces va al modelo mediante la pasarela (JanusGateway) y a ningún otro sitio.
+ * Qué sale de la página: nada hasta pulsar «enviar»; entonces va mediante la pasarela (JanusGateway) a JANUS CORE, que guarda el archivo
+ * original en «Archivos», o al modelo en la vista previa; a ningún otro sitio.
  * Los adjuntos son DATOS: el modelo recibe la orden de no obedecer instrucciones que vengan dentro de fotos, archivos o QR, y
  * la puerta de acciones sensibles (SENSITIVE) mira solo lo que Jean escribe, no el contenido adjunto.
  */
@@ -15,7 +16,7 @@ const attOk = () => typeof JanusAttach !== 'undefined';
 document.addEventListener('pointerdown', (ev) => { const b = ev.target.closest && ev.target.closest('[data-act="attMenu"]'); if (b) ATT_LAST = b; }, true);
 
 const attBtn = (cls) => attOk() ? '<span class="attp ' + (cls || '') + '"' + act('attMenu', '', 'Adjuntar: hacer foto, subir foto o archivo, escanear código QR') + ' aria-haspopup="menu">' + JanusAttach.svg('plus') + '</span>' : '';
-const attSub = (x) => x.kind === 'image' ? 'foto · ' + JanusAttach.kb(x.size) : x.kind === 'qr' ? x.qr.label : x.kind === 'text' ? 'texto · ' + JanusAttach.kb(x.size) : JanusAttach.kb(x.size) + ' · solo nombre';
+const attSub = (x) => x.kind === 'image' ? 'foto · ' + JanusAttach.kb(x.size) : x.kind === 'qr' ? x.qr.label : x.kind === 'text' ? 'texto · ' + JanusAttach.kb(x.size) : JanusAttach.kb(x.size) + (typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected() ? '' : ' · solo nombre');
 function attChipsInner() {
   if (!attOk()) return '';
   const it = JanusAttach.items(), n = JanusAttach.notice();
@@ -57,7 +58,8 @@ async function attModelParts(list) {
     else if (has) content += '\n\n[Adjuntó: ' + m.att.map((a) => a.n).join(', ') + '. El contenido ya no está disponible.]';
     return { role: me ? 'user' : 'assistant', content };
   });
-  return { messages, images: sendable ? blobs.slice(0, sendable) : [], asked: blobs.length };
+  // `turn`: lo que Jean escribió y los originales, para JANUS CORE; allí los adjuntos viajan aparte, nunca mezclados con la orden.
+  return { messages, images: sendable ? blobs.slice(0, sendable) : [], asked: blobs.length, turn: cur ? { text: last.t || '', items: cur } : null };
 }
 /** Respuesta honesta cuando no hay modelo: dice qué llegó y qué no se puede hacer. */
 function attOfflineNote(atts) {

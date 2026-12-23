@@ -14,7 +14,7 @@ import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gatewa
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads' | 'mail';
 /** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
 export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
@@ -34,6 +34,9 @@ export interface EcosystemRuntimeOptions {
   /** Los calendarios cambiaron de cuenta: se vuelven a leer ya. */
   calendarConnected: (source: CalendarSource) => void;
   storeToken: (service: string, token: string) => Promise<void>;
+  mailReady?: () => boolean;
+  /** Comprueba y guarda un buzón, solo para leer. */
+  connectMail?: (account: string, key: string, host: string) => Promise<string>;
   /** Comprueba y guarda una red social. Devuelve lo que se dice en pantalla. */
   connectSocial?: (id: 'meta' | 'threads', key: string, secret: string) => Promise<string>;
   /** Autoridad auditada para una operación; lanza si quien la pide no puede. */
@@ -45,12 +48,15 @@ export interface EcosystemRuntimeOptions {
 interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (text: string) => Promise<void> }
 
 const STATUS_FRESH_MS = 60_000;
-const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; steps: string; fields?: readonly ConnectionField[]; action?: string }> = [
+const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; steps: string; fields?: readonly ConnectionField[]; action?: string; /** Admite varias cuentas. */ several?: boolean }> = [
   { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key. Si te pide permisos, activa «Text to Speech», «Voices» (leer) y «Agents» (leer).' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
   { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
   { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
+  { id: 'mail', name: 'Correo', gives: 'Ver todos tus buzones juntos, con tu lista prioritaria. Solo lectura: Janus no puede enviar ni borrar.', where: 'https://myaccount.google.com/apppasswords', several: true,
+    steps: 'Uno por uno. Gmail o correo de empresa en Google: entra con ESA cuenta en el enlace de abajo, escribe «Janus» y copia las 16 letras (Google pide tener la verificación en dos pasos). iCloud: sirve una contraseña de app de account.apple.com, la misma que usaste para el calendario.',
+    fields: [{ name: 'account', label: 'Correo' }, { name: 'key', label: 'Contraseña de app (16 letras)', secret: true }, { name: 'host', label: 'Servidor IMAP (solo si Janus te lo pide)', optional: true }] },
   { id: 'google', name: 'Google Calendar', gives: 'Ver tus citas de Google. Solo lectura.', where: 'https://calendar.google.com/calendar/u/0/r/settings', steps: 'En la web de Google Calendar: Configuración → elige tu calendario en la columna izquierda → «Integrar el calendario» → copia la «Dirección secreta en formato iCal».',
     fields: [{ name: 'key', label: 'Dirección secreta', secret: true }] },
   { id: 'iphone', name: 'Calendario del iPhone', gives: 'Ver tus citas de iCloud y recibir en el iPhone los avisos de Janus, aunque la tablet esté apagada.', where: 'https://account.apple.com/account/manage', steps: 'Cuenta de Apple → Inicio de sesión y seguridad → Contraseñas de apps → crea una llamada «Janus». No uses tu contraseña de siempre.',
@@ -101,7 +107,7 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -180,6 +186,10 @@ export class EcosystemRuntime {
       const account = { user, password: password.match(/.{4}/g)!.join('-') }, found = await new AppleCalendar(account, this.fetchImpl).discover();
       await this.options.storeToken('iphone-calendar', JSON.stringify(account)); this.options.calendarConnected('iphone');
       return { message: `iPhone conectado: ${found.calendars.length} ${found.calendars.length === 1 ? 'calendario' : 'calendarios'}. Tus recordatorios irán a uno nuevo llamado «JANUS».`, restart: false };
+    }
+    if (id === 'mail') {
+      if (!this.options.connectMail) throw new Error('El correo no está disponible en este dispositivo.');
+      return { message: await this.options.connectMail(text('account'), key, text('host')), restart: false };
     }
     if (!/^[\x21-\x7e]{16,600}$/.test(key)) throw new Error('La clave pegada no tiene el formato correcto.');
     const probe = async (url: string, headers: Record<string, string>) => { try { return await this.fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); } };

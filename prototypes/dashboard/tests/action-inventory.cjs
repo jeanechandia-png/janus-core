@@ -51,7 +51,7 @@ for (const relativePath of uiModules) {
   visit(source);
 }
 const required = ['clima','dia','familia','prioridades','janus','ingresos','alcance','chatbots',
-  'contenido','clientes','datos','trabajo','inicio','ofertas','correo','radar','casos','cuentas','redes','pagos','offline','companero','oraciones'];
+  'contenido','clientes','datos','trabajo','inicio','ofertas','correo','radar','casos','cuentas','redes','archivos','pagos','offline','companero','oraciones'];
 for (const id of required) {
   if (!routes.has(id)) throw new Error('JANUS: missing original approved view: ' + id);
 }

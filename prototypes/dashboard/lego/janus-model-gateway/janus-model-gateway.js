@@ -66,16 +66,31 @@ const JanusGateway = (() => {
     if (id(req.assignmentId)) out.assignmentId = req.assignmentId;
     return out;
   };
+  /** Sube los originales del turno al almacén de JANUS. Si uno falla no se envía nada a medias: se dice cuál y por qué. */
+  async function uploadTurn(turn, signal) {
+    const ids = [], scans = []; let unread = 0;
+    for (const item of turn.items) {
+      if (item.kind === 'qr') { scans.push({ raw: item.text }); continue; }
+      const body = item.kind === 'image' ? item.blob : item.file; if (!body) continue;
+      const res = await fetch(coreUrl + '/api/attachments', { method: 'POST', signal, body, headers: { ...credentials(), 'content-type': item.mime || 'application/octet-stream', 'x-attachment-profile': 'founder-admin', 'x-attachment-source': item.kind === 'image' ? 'photo' : 'device-file', 'x-attachment-name': encodeURIComponent(item.name) } });
+      const out = await res.json().catch(() => ({})), id = out.id;
+      if (!res.ok || !id) throw new Error('No pude guardar «' + item.name + '»: ' + String(out.error || 'inténtalo de nuevo.').slice(0, 200));
+      ids.push(id); if (item.kind !== 'text') unread++;
+    }
+    return { ids, scans, unread };
+  }
   async function askCore(req) {
     const user = [...(req.messages || [])].reverse().find(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim());
     if (!user) throw new Error('Falta el mensaje del usuario.');
     const signal = req.signal;
     if (!credentials().authorization) throw new Error('Primero toca «Identificarme» y entra como Founder.');
+    const turn = req.turn && req.turn.items.length ? req.turn : null, sent = turn ? await uploadTurn(turn, signal) : null;
+    const words = turn ? turn.text.trim() || 'Te envío estos archivos. Dime qué son.' : user.content;
     const start = await fetch(coreUrl + '/api/command', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', ...credentials() },
       // v1.2 (aditivo): contexto de proyecto/tarea opcional. El Core valida el acceso; sin estos campos el cuerpo es idéntico al de v1.1.
-      body: JSON.stringify({ text: user.content.slice(0, 30000), inputMode: req.inputMode === 'voice' ? 'voice' : 'text', ...coreContext(req) }),
+      body: JSON.stringify({ text: words.slice(0, 30000), inputMode: req.inputMode === 'voice' ? 'voice' : 'text', ...(sent ? { attachments: sent.ids, scans: sent.scans } : {}), ...coreContext(req) }),
     });
     const result = await start.json().catch(() => ({}));
     if (!start.ok || !result.runId) {
@@ -104,7 +119,7 @@ const JanusGateway = (() => {
           text: text || (state === 'completed'
             ? 'JANUS CORE finalizó la ejecución ' + runId + '. Revisa el historial verificable de esta tarea.'
             : 'JANUS CORE requiere atención para la ejecución ' + runId + '.'),
-          runId, coreStatus: state, imagesSent: 0,
+          runId, coreStatus: state, imagesSent: 0, kept: sent ? sent.ids.length : 0, unread: sent ? sent.unread : 0,
         });
       };
       const abort = () => fail('La visualización fue interrumpida. Verifica el estado del proceso ' + runId + ' en JANUS CORE.');
@@ -221,7 +236,7 @@ const JanusGateway = (() => {
     for (const id of order) {
       const p = providers[id]; if (!p || !p.available()) continue;
       if (id === 'local') return { text: '', via: 'local', label: p.label, skipped };
-      try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0 }; }
+      try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0, kept: r.kept || 0, unread: r.unread || 0 }; }
       catch (e) {
         const message = String((e && e.message) || e).slice(0, 240);
         skipped.push({ id, error: message, code: e && e.code });

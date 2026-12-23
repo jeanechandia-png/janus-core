@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fakeCloud, soon } from './fixtures/calendar-world.js';
+import { fakeMailbox, mailOf } from './fixtures/mail-world.js';
 
 test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin sesión o sin aprobar no cambia nada', { timeout: 90_000 }, async () => {
   const scratch = mkdtempSync(join(tmpdir(), 'janus-eco-core-')), database = join(scratch, 'test.db'), config = join(scratch, 'eco.json'), envFile = join(scratch, 'janus.env');
@@ -18,10 +19,10 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
   const probe = createServer(); await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
   const port = (probe.address() as AddressInfo).port; await new Promise((resolve) => probe.close(resolve));
   const founder = generateKeyPairSync('ec', { namedCurve: 'prime256v1', publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-  const base = `http://127.0.0.1:${port}`, cloud = await fakeCloud();
+  const base = `http://127.0.0.1:${port}`, cloud = await fakeCloud(), post = await fakeMailbox({ 'yo@gmail.com': { password: 'qrstuvwxyzabcdef', mails: [mailOf(1, 'Ana <ana@cliente.example>', 'Contrato', 3, { pdf: 'contrato.pdf' })] } });
   const child: ChildProcess = spawn(process.execPath, ['--import', 'tsx', '--import', './tests/fixtures/ecosystem-preload.ts', 'apps/runtime/server.ts'], { stdio: 'ignore', env: { ...process.env, PORT: String(port), JANUS_DB: database, JANUS_FOUNDER_PUBLIC_KEY_PEM: founder.publicKey, JANUS_TIME_ZONE: 'Europe/Amsterdam',
     JANUS_CREDENTIAL_VAULT_KEY: randomBytes(32).toString('base64'), JANUS_ECOSYSTEM_CONFIG: config, JANUS_ENV_FILE: envFile, JANUS_SECRETS_DIR: scratch, HOME: scratch, JANUS_DATA_DIR: scratch, GITHUB_TOKEN: '', HOSTINGER_API_TOKEN: '', VERCEL_TOKEN: '', ELEVENLABS_API_KEY: '',
-    JANUS_MODEL_BASE_URL: '', JANUS_MODEL_NAME: '', JANUS_STT_BASE_URL: '', JANUS_TTS_BASE_URL: '', JANUS_KID_CHAT_MODEL: 'off', JANUS_KID_WEATHER: 'off', JANUS_TEST_CALENDARS: cloud.root } });
+    JANUS_MODEL_BASE_URL: '', JANUS_MODEL_NAME: '', JANUS_STT_BASE_URL: '', JANUS_TTS_BASE_URL: '', JANUS_KID_CHAT_MODEL: 'off', JANUS_KID_WEATHER: 'off', JANUS_TEST_CALENDARS: cloud.root, JANUS_TEST_IMAP: String(post.port) } });
   const call = async (route: string, token = '', body?: unknown) => {
     const response = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
@@ -80,12 +81,30 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     assert.deepEqual((await call('/api/founder/home-summary', token)).body.agenda.calendars, { connected: ['google', 'iphone'], stale: [] });
     await say('marca como hecho el recordatorio de llamar al gestor', token); await until(() => cloud.files.size === 0);
 
+    // Correo: se conecta, se lee, se sigue y se baja; sin sesión, nada. Los archivos entran y salen iguales.
+    for (const route of ['/api/mail', '/api/attachments']) assert.equal((await call(route)).status, 401);
+    assert.equal((await call('/api/mail/open', '', { id: 'x' })).status, 401); assert.match((await say('¿tengo correos nuevos?')).last!, /identifiques/);
+    assert.match((await say('¿tengo correos nuevos?', token)).last!, /ningún buzón conectado/); assert.equal((await call('/api/founder/home-summary', token)).body.mail, null);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'mail', account: 'yo@gmail.com', key: 'zzzz zzzz zzzz zzzz' })).body.error, /Google no aceptó/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'mail', account: 'yo@gmail.com', key: 'qrst uvwx yzab cdef' })).body.message, /Solo lectura/);
+    assert.match((await say('avísame de los correos de ana@cliente.example', token)).last!, /son prioritarios/); assert.match((await say('¿tengo correos prioritarios?', token)).last!, /Ana: Contrato \(nuevo\)/);
+    const mailbox = (await call('/api/mail', token)).body, letter = mailbox.priority[0]; assert.deepEqual((await call('/api/founder/home-summary', token)).body.mail, { accounts: 1, unread: 1, priority: 1, stale: 0 });
+    assert.equal((await call('/api/mail/open', token, { id: letter.id })).body.message.files[0].name, 'contrato.pdf');
+    const raw = (route: string, init: RequestInit = {}) => fetch(base + route, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) } });
+    const pdf = await raw(`/api/mail/file?id=${letter.id}&n=0`); assert.match(pdf.headers.get('content-disposition')!, /^attachment/); assert.equal(await pdf.text(), '%PDF-1.4 muestra');
+    assert.equal((await call('/api/mail/keep', token, { id: letter.id, n: 0 })).body.kept, 'contrato.pdf'); assert.equal((await call('/api/mail/done', token, { key: letter.key })).body.priority[0].state, 'done');
+    const upload = (name: string, body: string) => raw('/api/attachments', { method: 'POST', body, headers: { 'content-type': '', 'x-attachment-profile': 'founder-admin', 'x-attachment-source': 'device-file', 'x-attachment-name': encodeURIComponent(name) } });
+    assert.equal((await upload('niño.txt', 'hola ñ')).status, 201); assert.equal((await upload('virus.exe', 'MZ')).status, 415);
+    const files = (await call('/api/attachments', token)).body; assert.deepEqual(files.items.map((item: any) => item.name), ['niño.txt', 'contrato.pdf']); assert.ok(!('sha256' in files.items[0]));
+    assert.equal(await (await raw(`/api/attachments/${files.items[0].id}`)).text(), 'hola ñ');
+    assert.ok(post.seen.every((line) => /^(LOGIN|CAPABILITY|EXAMINE|UID SEARCH|UID FETCH)/.test(line))); assert.ok(!readFileSync(database).includes('cliente.example"'), 'la lista prioritaria va cifrada');
+
     const refused = await say(change, token, false); assert.match(refused.last!, /no cambié nada/); assert.deepEqual(refused.asked, ['Demo: «Reserva ahora» → «Pide tu taxi» · 1 página']);
     assert.match((await say(change, token)).last!, /Hecho y comprobado en Internet: Demo ya dice «Pide tu taxi»/);
     const view = await call('/api/ecosystem', token); assert.equal(view.body.products[0].last.to, 'Pide tu taxi'); assert.deepEqual(view.body.connections.map((item: any) => [item.id, item.connected]).slice(1, 4), [['github', true], ['hostinger', true], ['vercel', true]]);
-    assert.ok(!/fixture_|private-fixture|mnop|yo@example/.test(JSON.stringify(view.body)), 'ninguna clave vuelve a la pantalla');
+    assert.ok(!/fixture_|private-fixture|mnop|yo@example|yo@gmail|cdef/.test(JSON.stringify(view.body)), 'ninguna clave vuelve a la pantalla');
     assert.match((await say('deshaz el último cambio de Demo', token)).last!, /ya dice «Reserva ahora»/);
   } finally {
-    const exited = new Promise((resolve) => child.once('exit', resolve)); child.kill('SIGTERM'); await exited; cloud.close(); rmSync(scratch, { recursive: true, force: true });
+    const exited = new Promise((resolve) => child.once('exit', resolve)); child.kill('SIGTERM'); await exited; cloud.close(); await post.close(); rmSync(scratch, { recursive: true, force: true });
   }
 });

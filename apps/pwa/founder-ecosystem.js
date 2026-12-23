@@ -7,13 +7,14 @@ const T = {
   es: { title: 'Mi ecosistema', products: 'Productos', links: 'Conexiones', close: 'Cerrar', signin: 'Toca «Identificarme» para ver tu ecosistema.', wait: 'Comprobando…', fail: 'No pude hacerlo ahora. Inténtalo otra vez.',
     up: 'En línea', down: 'No responde', open: 'Abrir', edit: 'Cambiar texto', undo: 'Deshacer', from: 'Texto que ves ahora', to: 'Texto nuevo', go: 'Continuar', cancel: 'Cancelar', approve: 'Aprobar', reject: 'No',
     ask: 'Revísalo. Nada cambia hasta que apruebes.', symbols: 'Escribe solo texto normal, sin comillas ni símbolos < > { }.', short: 'Escribe la frase completa, no una sola palabra.', last: (item) => `Último cambio: «${item.to}»`,
-    say: 'También puedes decírselo a Janus: «en RutaGo cambia “Reserva ahora” por “Pide tu taxi”».', on: 'Conectado', off: 'Sin conectar', key: 'Pega aquí la clave', connect: 'Conectar', change: 'Cambiar clave', where: 'Crear la clave', again: 'Conectar de nuevo', look: 'Buscando… Mira la tele y elige «Permitir» con el mando.', secret: 'La clave se comprueba, se guarda solo en este dispositivo y no se vuelve a mostrar.', live: 'EN VIVO', count: (n, all) => `${n} de ${all} en línea` },
+    say: 'También puedes decírselo a Janus: «en RutaGo cambia “Reserva ahora” por “Pide tu taxi”».', on: 'Conectado', off: 'Sin conectar', key: 'Pega aquí la clave', connect: 'Conectar', change: 'Cambiar clave', more: 'Añadir otro', where: 'Crear la clave', again: 'Conectar de nuevo', look: 'Buscando… Mira la tele y elige «Permitir» con el mando.', secret: 'La clave se comprueba, se guarda solo en este dispositivo y no se vuelve a mostrar.', live: 'EN VIVO', count: (n, all) => `${n} de ${all} en línea` },
   nl: { title: 'Mijn ecosysteem', products: 'Producten', links: 'Verbindingen', close: 'Sluiten', signin: 'Tik op “Inloggen” om je ecosysteem te zien.', wait: 'Controleren…', fail: 'Dat lukt nu niet. Probeer het opnieuw.',
     up: 'Online', down: 'Reageert niet', open: 'Openen', edit: 'Tekst wijzigen', undo: 'Ongedaan maken', from: 'Tekst die je nu ziet', to: 'Nieuwe tekst', go: 'Doorgaan', cancel: 'Annuleren', approve: 'Goedkeuren', reject: 'Nee',
     ask: 'Controleer het. Er verandert niets zonder jouw goedkeuring.', symbols: 'Gebruik alleen gewone tekst, zonder aanhalingstekens of de tekens < > { }.', short: 'Typ de hele zin, niet één woord.', last: (item) => `Laatste wijziging: “${item.to}”`,
-    say: 'Je kunt het Janus ook zeggen (in het Spaans): “en RutaGo cambia…”.', on: 'Verbonden', off: 'Niet verbonden', key: 'Plak hier de sleutel', connect: 'Verbinden', change: 'Sleutel wijzigen', where: 'Sleutel maken', again: 'Opnieuw verbinden', look: 'Zoeken… Kijk naar de tv en kies “Toestaan” met de afstandsbediening.', secret: 'De sleutel wordt gecontroleerd, alleen op dit apparaat bewaard en niet meer getoond.', live: 'LIVE', count: (n, all) => `${n} van ${all} online` },
+    say: 'Je kunt het Janus ook zeggen (in het Spaans): “en RutaGo cambia…”.', on: 'Verbonden', off: 'Niet verbonden', key: 'Plak hier de sleutel', connect: 'Verbinden', change: 'Sleutel wijzigen', more: 'Nog een toevoegen', where: 'Sleutel maken', again: 'Opnieuw verbinden', look: 'Zoeken… Kijk naar de tv en kies “Toestaan” met de afstandsbediening.', secret: 'De sleutel wordt gecontroleerd, alleen op dit apparaat bewaard en niet meer getoond.', live: 'LIVE', count: (n, all) => `${n} van ${all} online` },
 };
 const NL_LINKS = {
+  mail: ['E-mail', 'Al je mailboxen bij elkaar, met je prioriteitenlijst. Alleen lezen: Janus kan niets versturen of verwijderen.', '', { account: 'E-mail', key: 'App-wachtwoord (16 letters)', host: 'IMAP-server (alleen als Janus erom vraagt)' }],
   voice: ['Stemmen', 'De officiële stem van Melanie en jouw gekloonde stem.'], github: ['GitHub', 'Wijzigingen bewaren in de code van elk product.'], hostinger: ['Hostinger', 'Publiceren op InfinitySeed Group, RutaGo, APG en JP CLIPRZ.'],
   vercel: ['Vercel', 'Publiceren op Infinity Business Assistant.'], model: ['Vrij gesprek', 'Alles kunnen vragen. Anthropic rekent per gebruik.'],
   google: ['Google Calendar', 'Je Google-afspraken zien. Alleen lezen.', '', { key: 'Geheim adres' }],
@@ -22,7 +23,7 @@ const NL_LINKS = {
   home: ['Huis', 'Lampen, verwarming, ventilator en camera’s van Smart Connect.'], tv: ['Samsung-tv', 'De tv, de soundbar en de ingang van de PlayStation.', 'Tv zoeken', { input: 'HDMI van de PlayStation, 1 tot 4 (als je het weet)', host: 'IP-adres van de tv (alleen als hij niet gevonden wordt)' }],
 };
 // Los mismos objetos 3D del resto de la dashboard.
-const LINK_ICON = { voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard', meta: 'users', threads: 'message-circle' };
+const LINK_ICON = { mail: 'mail', voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard', meta: 'users', threads: 'message-circle' };
 const PRODUCT_ICON = { '🌐': 'globe', '🤖': 'bot', '🧠': 'brain', '📍': 'map-pin', '🚗': 'car', '✂': 'scissors', '⚖': 'scale' };
 const tr = () => T[currentLanguage('founder')] || T.es;
 
@@ -94,7 +95,7 @@ export function mountFounderEcosystem() {
     if (!link.action && !sent.key?.trim()) return;
     form.querySelector('[type="submit"]').disabled = true; notes.set(link.id, link.action ? tr().look : tr().wait); paintNote(link.id);
     try {
-      const result = await api('/api/ecosystem/connections', sent); notes.set(link.id, result.message); linking = '';
+      const result = await api('/api/ecosystem/connections', sent); notes.set(link.id, result.message); if (!link.several) linking = ''; document.dispatchEvent(new CustomEvent('janus:connected', { detail: link.id }));
       if (result.restarting) { paint(); for (let turn = 0; turn < 30; turn += 1) { await new Promise((next) => setTimeout(next, 3000)); if (turn > 0 && (await fetch('/health', { cache: 'no-store' }).catch(() => ({ ok: false }))).ok) break; } }
     } catch (error) { notes.set(link.id, error.message); paint(); return; }
     await load();
@@ -127,7 +128,7 @@ export function mountFounderEcosystem() {
     const t = tr(), nl = currentLanguage('founder') === 'nl' ? NL_LINKS[link.id] : null, name = nl?.[0] ?? link.name, fields = link.fields ?? [{ name: 'key', label: t.key, secret: true }], open = linking === link.id;
     return el('li', { 'data-link': link.id }, icon(LINK_ICON[link.id]),
       el('div', { className: 'janus-eco-tx' }, el('strong', { textContent: name }), el('small', { className: link.connected ? 'ok' : '', textContent: link.connected ? t.on : t.off }), el('small', { textContent: nl?.[1] ?? link.gives })),
-      open ? null : el('div', { className: 'janus-eco-act' }, button(link.connected ? (link.action ? t.again : t.change) : t.connect, name, () => { linking = link.id; notes.delete(link.id); paint(); }, link.connected ? {} : { className: 'go' })),
+      open ? null : el('div', { className: 'janus-eco-act' }, button(link.connected ? (link.several ? t.more : link.action ? t.again : t.change) : t.connect, name, () => { linking = link.id; notes.delete(link.id); paint(); }, link.connected ? {} : { className: 'go' })),
       open ? el('form', { className: 'janus-eco-form', autocomplete: 'off', onsubmit: (event) => { event.preventDefault(); void connect(link, event.currentTarget); } },
         el('p', { textContent: link.steps }), link.where ? el('a', { href: link.where, target: '_blank', rel: 'noopener', textContent: t.where, 'aria-label': `${t.where}: ${name}` }) : null,
         ...fields.map((field) => el('label', {}, el('span', { textContent: nl?.[3]?.[field.name] ?? field.label }), el('input', { name: field.name, type: field.secret ? 'password' : 'text', required: !field.optional, autocomplete: 'off', spellcheck: false, autocapitalize: 'off' }))),

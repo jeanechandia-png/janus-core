@@ -1,11 +1,11 @@
 'use strict';
-// Redes y Pagos con un servidor de muestra + reparto sin huecos en tablet, ordenador y teléfono (vertical y horizontal).
+// Redes, Pagos, Correo y Archivos con un servidor de muestra + reparto sin huecos en tablet, ordenador y teléfono (vertical y horizontal).
 // Uso: DASH_FILE=ruta.html [SHOTS=carpeta] node tests/redes-pagos.cjs
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path'), fs = require('fs');
 const HTML = fs.readFileSync(path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html')), 'utf8').replace(/<meta name="janus-runtime"[^>]*>/, '').replace('<head>', '<head><meta name="janus-runtime" content="core">');
 const SIZES = [[1280, 575], [1422, 639], [800, 1055], [1067, 479], [1920, 950], [390, 780], [844, 390]];
-const VIEWS = ['clima', 'dia', 'familia', 'prioridades', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'datos', 'radar', 'casos', 'cuentas', 'offline', 'ofertas', 'correo', 'redes', 'pagos', 'solicitudes', 'casa'];
+const VIEWS = ['clima', 'dia', 'familia', 'prioridades', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'datos', 'radar', 'casos', 'cuentas', 'offline', 'ofertas', 'correo', 'redes', 'archivos', 'pagos', 'solicitudes', 'casa'];
 const acc = (id, platform, name, state, extra) => Object.assign({ id, platform, name, url: 'https://example.com/' + id, brand: 'Marca de muestra', state, saved: '2026-10-01', live: false }, extra);
 let social = { open: [acc('a', 'instagram', '@marca_nueva', 'current', { live: true, followers: 1240, opened: '2026-10-01' }), acc('b', 'threads', '@marca_nueva', 'unconfirmed'), acc('c', 'facebook', 'Marca nueva', 'unconfirmed')], closed: [acc('d', 'instagram', '@marca_vieja', 'closed', { closed: '2026-09-10' })],
   brands: ['Marca de muestra'], channels: [{ id: 'facebook:1', platform: 'facebook', name: 'Marca nueva', handle: null, url: 'https://example.com/c', followers: 88, posts: [{ text: 'Publicación de muestra', at: '2026-12-20T10:00:00Z', url: 'https://example.com/p', likes: 4, comments: 2 }] }],
@@ -13,6 +13,10 @@ let social = { open: [acc('a', 'instagram', '@marca_nueva', 'current', { live: t
 const pay = (id, name, extra) => Object.assign({ id, name, currency: 'EUR', every: 'month', auto: true, active: true, source: 'none', state: 'undated', daysLeft: null, when: null, amount: null, known: true, manageUrl: 'https://example.com/' + id, usageUrl: null }, extra);
 let payments = { today: '2026-12-23', remindDays: [2, 1], totals: [{ currency: 'EUR', minor: 1500 }, { currency: 'USD', minor: 1000 }], items: [
   pay('uno', 'Herramienta uno', { next: '2026-12-24', amountMinor: 1500, daysLeft: 1, state: 'soon' }), pay('dos', 'Herramienta dos', { next: '2027-01-09', amountMinor: 1000, currency: 'USD', daysLeft: 17, state: 'ok', live: true, usage: { used: 40, limit: 100, unit: 'créditos', at: '2026-12-23T10:00:00Z' } }), pay('claude', 'Claude', { usageUrl: 'https://example.com/uso' }), pay('icloud', 'iCloud+') ] };
+const letter = (n, extra) => Object.assign({ id: 'mail_000000000001.7.' + n, key: 'k' + n, account: 'mail_000000000001', from: { name: 'Remitente de muestra ' + n, address: 'r' + n + '@cliente.example' }, subject: 'Asunto de muestra número ' + n, at: '2026-12-2' + (n % 3) + 'T10:00:00.000Z', unread: n < 4, answered: false, attachments: n === 1, priority: n < 3 }, extra);
+let mail = { accounts: [{ id: 'mail_000000000001', address: 'uno@example.com', provider: 'Google', unread: 3, problem: null }, { id: 'mail_000000000002', address: 'dos@example.com', provider: 'iCloud', unread: 0, problem: 'La clave ya no vale: vuelve a conectarlo.' }], missing: [{ address: 'tres@example.com', label: 'Empresa' }],
+  priority: [letter(1, { state: 'new', days: 1 }), letter(2, { state: 'waiting', days: 4 })], inbox: Array.from({ length: 30 }, (_, i) => letter(i + 1)), rules: [{ id: 'domain:cliente.example', kind: 'domain', value: 'cliente.example' }], followUpDays: 2 };
+let files = { items: [{ id: 'att_1', name: 'contrato de muestra.pdf', type: 'application/pdf', size: 20480, createdAt: '2026-12-20T10:00:00Z' }, { id: 'att_2', name: 'foto.jpg', type: 'image/jpeg', size: 2048000, createdAt: '2026-12-19T10:00:00Z' }], usedBytes: 2068480, maxBytes: 524288000, maxFileBytes: 20971520 };
 let bad = 0; const ok = (c, m) => { if (!c) bad++; if (!c || !/^·/.test(m)) console.log((c ? '  ✓ ' : '  ✗ ') + m); };
 /* Hueco = rectángulo vacío grande entre tarjetas; también nada se sale de lado ni se corta una hora. */
 const measure = () => {
@@ -31,8 +35,15 @@ const measure = () => {
     await p.route('**/*', async (r) => {
       const q = r.request(), u = new URL(q.url()), json = (d) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) });
       if (u.pathname === '/panel.html') return r.fulfill({ contentType: 'text/html', body: HTML });
-      if (!/^\/api\/(social|payments)/.test(u.pathname)) return u.protocol === 'data:' ? r.continue() : r.fulfill({ status: 404, body: '{}' });
+      if (!/^\/api\/(social|payments|mail|attachments)/.test(u.pathname)) return u.protocol === 'data:' ? r.continue() : r.fulfill({ status: 404, body: '{}' });
+      if (u.pathname === '/api/attachments' && q.method() === 'POST') { const name = decodeURIComponent(q.headers()['x-attachment-name']); if (/exe$/.test(name)) return r.fulfill({ status: 415, contentType: 'application/json', body: '{"ok":false,"error":"Tipo no admitido."}' }); files = { ...files, items: [{ id: 'att_3', name, type: 'text/plain', size: 4, createdAt: '2026-12-23T10:00:00Z' }, ...files.items] }; return json({ ok: true, id: 'att_3' }); }
+      if (/^\/api\/(attachments\/|mail\/file)/.test(u.pathname)) return r.fulfill({ contentType: 'application/octet-stream', body: 'hola' });
       const body = q.method() === 'POST' ? q.postDataJSON() : null; if (body) sent.push([u.pathname, body]);
+      if (u.pathname === '/api/attachments') return json(files);
+      if (u.pathname === '/api/mail/done') mail = { ...mail, priority: mail.priority.map((x) => (x.key === body.key ? { ...x, state: body.done ? 'done' : 'waiting' } : x)) };
+      if (u.pathname === '/api/mail/open') return json({ ...mail, message: { id: body.id, key: 'k1', subject: 'Asunto <b>raro</b>', from: { name: 'Remitente', address: 'r1@cliente.example' }, to: 'uno@example.com', at: '2026-12-21T10:00:00Z', text: 'Hola <img src=x onerror=window.MALO=1>', files: [{ name: 'factura.pdf', type: 'application/pdf', size: 900 }], web: 'https://example.com/correo' } });
+      if (u.pathname === '/api/mail/keep') return json({ ...mail, kept: 'factura.pdf' });
+      if (u.pathname.startsWith('/api/mail')) return json(mail);
       if (u.pathname === '/api/payments' && body) payments = { ...payments, items: payments.items.map((x) => (x.id === body.id ? { ...x, next: body.next, daysLeft: 5, state: 'ok' } : x)) };
       if (u.pathname === '/api/social/accounts') { const a = social.open.find((x) => x.id === body.id); if (body.state === 'closed') social = { ...social, open: social.open.filter((x) => x !== a), closed: [{ ...a, state: 'closed' }, ...social.closed] }; }
       if (u.pathname === '/api/social/draft') social = { ...social, draft: { id: 'post_1', ...body, names: ['Facebook · Marca nueva'] } };
@@ -47,7 +58,7 @@ const measure = () => {
     for (const id of VIEWS) {
       await go(p, id); const m = await p.evaluate(measure), limit = 30000;
       const fine = m.hole <= limit && !m.side && !m.cut; if (!fine) holes++; ok(fine, `· ${w}x${h} ${id}: ${JSON.stringify(m)}`);
-      if (process.env.SHOTS && /^(redes|pagos)$/.test(id)) await p.screenshot({ path: path.join(process.env.SHOTS, `rp-${id}-${w}.png`) });
+      if (process.env.SHOTS && /^(redes|pagos|correo|archivos|prioridades)$/.test(id)) await p.screenshot({ path: path.join(process.env.SHOTS, `rp-${id}-${w}.png`) });
     }
     ok(!holes, `${w}x${h}: ${VIEWS.length} pestañas sin huecos, cortes ni desplazamiento lateral`); await p.close();
   }));
@@ -62,6 +73,17 @@ const measure = () => {
   await go(p, 'pagos'); ok(/15,00\s€ \+ 10,00\sUS?\$?/.test(await text()), 'los totales no mezclan euros y dólares');
   await p.click('[data-act="pagEdit"][data-arg="claude"]'); await p.fill('[data-rf="pagos.next"]', '2027-01-05'); await p.fill('[data-rf="pagos.amount"]', '10'); await p.click('[data-act="pagSave"]'); await p.waitForTimeout(300);
   ok(JSON.stringify(sent.at(-1)) === JSON.stringify(['/api/payments', { name: 'Claude', next: '2027-01-05', currency: 'EUR', every: 'month', auto: true, active: true, id: 'claude', amount: '10' }]), 'poner la fecha de un pago la guarda');
+  await go(p, 'correo'); ok(await p.locator('#view .ml-chips .btn').count() === 3 && /sin responder · hace 4 días/i.test(await text()) && /tres@example\.com/.test(await text()), 'Correo junta los buzones, dice cuánto lleva lo prioritario y qué falta por conectar');
+  await p.click('#view [data-act="mailOpen"]'); await p.waitForTimeout(300); ok(/Hola <img src=x/.test(await text()) && !(await p.evaluate(() => window.MALO)) && /Asunto <b>raro/.test(await text()), 'un correo se enseña como texto y no ejecuta nada');
+  const [down] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="mailFile"]')]); ok(down.suggestedFilename() === 'factura.pdf', 'el archivo del correo se descarga');
+  await p.click('[data-act="mailKeep"]'); await p.waitForTimeout(300); ok(/Guardado en Archivos: factura\.pdf/.test(await text()), 'y se puede guardar en Archivos'); await p.click('[data-act="mailClose"]');
+  await p.fill('[data-rf="mail.value"]', 'banco.example'); await p.click('[data-act="mailRule"]'); await p.waitForTimeout(200); ok(sent.at(-1)[0] === '/api/mail/rules' && sent.at(-1)[1].value === 'banco.example', 'se añade a la lista prioritaria');
+  await p.click('[data-act="mailDone"]'); await p.waitForTimeout(200); ok(sent.at(-1)[1].done === true && /atendido/i.test(await text()), 'marcar «Atendido» lo cierra');
+  const asked = sent.length; await p.click('[data-act="mailGone"]'); await p.waitForTimeout(150); ok(sent.length === asked && /¿Quitar\?/.test(await text()), 'quitar un buzón pregunta antes');
+  await go(p, 'prioridades'); ok(/Remitente de muestra 2/.test(await text()) && !/ejemplo/i.test(await text()), 'Prioridades enseña los correos reales, sin la muestra');
+  await go(p, 'archivos'); await p.setInputFiles('[data-arc-pick]', [{ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') }, { name: 'malo.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') }]); await p.waitForTimeout(500);
+  ok(/Subido: nota\.txt/.test(await text()) && /Tipo no admitido/.test(await text()) && !/malo\.exe/.test(await text()), 'subir varios: dice cuál entró y cuál no');
+  const [got] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="arcGet"][data-arg="att_1"]')]); ok(got.suggestedFilename() === 'contrato de muestra.pdf', 'un archivo guardado se descarga con su nombre');
   ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs[0] : ''));
-  await br.close(); console.log(bad ? bad + ' fallo(s)' : 'Redes, Pagos y reparto: correcto'); process.exit(bad ? 1 : 0);
+  await br.close(); console.log(bad ? bad + ' fallo(s)' : 'Redes, Pagos, Correo, Archivos y reparto: correcto'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
