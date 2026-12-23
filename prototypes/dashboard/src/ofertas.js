@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Radar de ofertas y correo multicuenta (usa las piezas LEGO DealRadar y MailHub) =====
+/* ===== Radar de ofertas (usa la pieza LEGO DealRadar). El correo vive en correo.js =====
  * Ofertas: EJEMPLO hasta conectar fuentes reales. Vacaciones escolares: REAL (rijksoverheid, región zuid).
  */
 const OF = (() => {
@@ -61,27 +61,7 @@ function vOfertas(M, X, sub) {
   return frame('ofertas', sub, M, head + cesta + marcas + plat + viajes + fuentes);
 }
 
-/* ---------- Correo: varias cuentas por proveedor ---------- */
-const mailAccounts = () => { ST.mailAccounts = ST.mailAccounts || []; return ST.mailAccounts; };
-function vCorreo(M, X, sub) {
-  const H = MailHub, list = mailAccounts(), P = H.PROVIDERS;
-  const groups = H.pickerGroups(list).concat(['yahoo', 'outlook', 'imap'].filter((p) => !list.some((a) => a.provider === p)).map((p) => ({ provider: p, name: P[p].name, accounts: [], canAdd: true })));
-  const ICON = { icloud: '☁', gmail: '✉', yahoo: '📧', outlook: '📧', imap: '🌐' };
-  const cards = groups.map((g) => panel('mlg', ICON[g.provider], g.name, g.accounts.length + (g.accounts.length === 1 ? ' cuenta' : ' cuentas'),
-    g.accounts.map((a) => '<div class="li2"><span class="bb s">' + ICON[a.provider] + '</span><span class="ofx"><b>' + esc(a.label) + '</b><small>' + esc(a.address) + ' · ' + (a.scope === 'business' ? 'empresa' : a.scope === 'family' ? 'familia' : 'personal') + '</small></span>' + pill(a.status === 'conectada' ? 'conectada' : 'por conectar', a.status === 'conectada' ? 'g' : '') + '<span class="mini mono"' + act('mailDel', a.id, 'Quitar cuenta') + '>✕</span></div>').join('') +
-    '<div class="btn2 mono"' + act('mailNew', g.provider, 'Añadir cuenta') + '>＋ Añadir cuenta de ' + esc(P[g.provider].name) + '</div><div class="note mono">' + esc(P[g.provider].howTo) + '</div>')).join('');
-  const form = UI.mailNew ? panel('mlf', '＋', ft('Nueva cuenta · ') + P[UI.mailNew].name, '', '<div class="tms"><label>' + esc(ft("Correo ")) + '<input type="email" data-f="mlAddr" placeholder="nombre@' + (UI.mailNew === 'icloud' ? 'icloud.com' : UI.mailNew === 'gmail' ? 'gmail.com' : 'dominio.com') + '"></label></div><div class="tms"><label>' + esc(ft("Nombre ")) + '<input type="text" data-f="mlLabel" placeholder="p. ej. Personal, InfinitySeed"></label><label>' + esc(ft("Ámbito ")) + '<select data-f="mlScope"><option value="personal">' + esc(ft("personal")) + '</option><option value="business">' + esc(ft("empresa")) + '</option><option value="family">' + esc(ft("familia")) + '</option></select></label></div>' +
-    '<div class="btns"><span class="btn"' + act('mailAdd', UI.mailNew) + '>' + esc(ft("Guardar cuenta")) + '</span><span class="btn ghost"' + act('mailNew', '') + '>' + esc(ft("Cancelar")) + '</span></div>' + (UI.mailMsg ? '<div class="note mono">' + esc(UI.mailMsg) + '</div>' : '') +
-    '<div class="note mono">Aquí no se guarda ninguna contraseña. ' + (P[UI.mailNew].auth === 'oauth' ? 'Se autoriza con la cuenta de ' + P[UI.mailNew].name + ' desde Janus.' : 'Se usa una contraseña específica de app que se guarda en el llavero/entorno de Janus Core.') + '</div>') : '';
-  const info = panel('mli', '🍎', 'iPhone y Apple', 'integración', [['📲', 'App en el iPhone', 'Safari → Compartir → Añadir a pantalla de inicio'], ['☁', 'iCloud Mail', 'IMAP imap.mail.me.com:993 + contraseña específica de app'], ['📷', 'Fotos y archivos', 'Atajo «Enviar a Janus» desde la hoja Compartir (por implementar en el núcleo)'], ['💻', 'MacBook', 'Janus Core corre en macOS (Node); secretos en el Llavero (por implementar)']].map((r) => '<div class="li2"><span class="bb s">' + r[0] + '</span><span class="ofx"><b>' + r[1] + '</b><small>' + r[2] + '</small></span></div>').join(''));
-  return frame('correo', sub, M, form + cards + info);
-}
-VIEWS.ofertas = vOfertas; VIEWS.correo = vCorreo;
+VIEWS.ofertas = vOfertas;
 TABS.push(['ofertas', '🏷', 'Ofertas'], ['correo', '✉', 'Correo']);
-Object.assign(UI, { mailNew: '', mailMsg: '', ofPhotos: 0 });
-const OF_ACTS = {
-  mailNew: (p) => { UI.mailNew = p || ''; UI.mailMsg = ''; },
-  mailAdd: (p) => { try { MailHub.addAccount(mailAccounts(), { provider: p, address: field('mlAddr'), label: field('mlLabel'), scope: field('mlScope') || 'personal' }); UI.mailNew = ''; UI.mailMsg = ''; saveState(); } catch (e) { UI.mailMsg = e.message; } },
-  mailDel: (id) => { MailHub.removeAccount(mailAccounts(), id); saveState(); }
-};
+Object.assign(UI, { ofPhotos: 0 });
 document.addEventListener('change', (ev) => { if (ev.target.matches && ev.target.matches('[data-f="ofPhoto"]')) { UI.ofPhotos += ev.target.files ? ev.target.files.length : 0; rerender(); } });

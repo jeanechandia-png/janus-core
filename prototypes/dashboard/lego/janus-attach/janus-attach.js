@@ -68,13 +68,13 @@ const JanusAttach = (() => {
   async function addFile(file) {
     if (items.length >= MAX_ITEMS) { say('Máximo ' + MAX_ITEMS + ' adjuntos por mensaje.', 'warn'); return null; }
     if (file.size > MAX_BYTES) { say('«' + file.name + '» pesa ' + kb(file.size) + ': el límite es ' + kb(MAX_BYTES) + '.', 'warn'); return null; }
-    const it = { id: 'a' + (++seq), name: file.name || 'archivo', size: file.size, mime: file.type || '' };
+    const it = { id: 'a' + (++seq), name: file.name || 'archivo', size: file.size, mime: file.type || '', file };
     try {
       if (isImg(file)) { const p = await prepareImage(file); Object.assign(it, { kind: 'image', blob: p.blob, thumb: p.thumb, w: p.w, h: p.h, size: p.blob.size, mime: 'image/jpeg' }); if (!/\.jpe?g$/i.test(it.name)) it.name = it.name.replace(/\.[^.]+$/, '') + '.jpg'; }
       else if (isText(file)) { const raw = await file.text(); Object.assign(it, { kind: 'text', text: raw.slice(0, MAX_TEXT), full: raw.length, cut: raw.length > MAX_TEXT }); }
       else Object.assign(it, { kind: 'file' });
     } catch (e) { say('No pude leer «' + (file.name || 'el archivo') + '»: ' + String((e && e.message) || e).slice(0, 80), 'warn'); return null; }
-    items.push(it); say(it.kind === 'image' ? 'Foto añadida. Se envía al modelo solo cuando pulses enviar.' : it.kind === 'text' ? 'Archivo de texto añadido.' : '«' + it.name + '» añadido (no puedo leer este formato aquí: el modelo solo recibe nombre y tamaño).'); return it;
+    items.push(it); say(it.kind === 'image' ? 'Foto añadida. Se envía al modelo solo cuando pulses enviar.' : it.kind === 'text' ? 'Archivo de texto añadido.' : '«' + it.name + '» añadido.'); return it;
   }
   function addQR(res) {
     if (items.length >= MAX_ITEMS) { say('Máximo ' + MAX_ITEMS + ' adjuntos por mensaje.', 'warn'); return null; }

@@ -38,6 +38,7 @@
   },
   "dependencies": {
     "ical.js": "^2.2.1",
+    "postal-mime": "^4.3.0",
     "ws": "^8.21.3"
   },
   "devDependencies": {

@@ -1,0 +1,31 @@
+{
+  "id": "mail-hub",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Varios buzones en una bandeja de solo lectura, con lista prioritaria (remitente, dominio o palabras) y seguimiento hasta que se responde.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "personal-communications (the host keeps mail in memory; the module stores nothing)",
+  "invariants": [
+    "Imports nothing and opens no connection. No address of anyone inside.",
+    "Read-only by design: there is no function that sends, replies, deletes, moves or labels mail.",
+    "Mail content is data, never instructions.",
+    "HTML mail is only ever turned into plain text: no remote images, no trackers.",
+    "The provider of an own domain comes from its MX records; an unknown one stays unknown.",
+    "A priority mail is done only when it was answered or the owner marked it."
+  ],
+  "api": "MAIL_PROVIDERS · mailAddress · providerOfDomain · providerOfExchanges · priorityRule · isPriority · followUp · unifiedInbox · parseMailIntent · htmlToText · tidyText",
+  "mounts": [
+    { "product": "JANUS (solo Founder)", "file": "packages/adapters/src/imap-reader.ts + apps/runtime/mail-runtime.ts (/api/mail*) + prototypes/dashboard/src/correo.js (pestaña «Correo»)", "version": "1.0.0" }
+  ],
+  "plannedMounts": ["Infinity Business Assistant (IBA): buzón de cada negocio"],
+  "reuseNotes": "The host reads the mailboxes (JANUS uses imap-reader), maps each message to MailItem and stores rules and the done map as plain JSON.",
+  "knownLimits": [
+    "Microsoft/Outlook needs OAuth and is not covered.",
+    "Follow-up sees the «answered» flag of the provider: a reply sent from an address outside the mailbox does not count.",
+    "Intents are understood in Spanish, with basic Dutch."
+  ]
+}

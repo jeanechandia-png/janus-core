@@ -120,7 +120,7 @@ Jean rechazó el compañero como imagen plana pegada a la pantalla. Se rehízo e
 ## HECHO 2026-10-22 (tarde-noche)
 - **Teléfono A2** (`src/phonea2.js`, `src/phonea2.css`): fondo mármol, tarjetas de cristal, oro 3D renderizado en el wordmark, las monedas-icono y las cifras (atlas `lego/janus-gold/assets/pulido`, función `gNum()`). Clima solo hoy y mañana, banda de Ofertas, acceso al Compañero. `?tel=a|b|c` conserva las opciones históricas.
 - **Compañero** (`src/companero.js`, pieza `packages/modules/companion` en PR #45): 4 criaturas originales (Lumi, Bombo, Musgo, Nimbo) elegibles y renombrables; mates con pistas; semáforo social; avisos a papá; voz del navegador provisional. *(La versión plana con clips fue sustituida el 2026-11-02: ver arriba.)*
-- **Ofertas / Correo** (PR #44: `deal-radar`, `mail-hub`): varias cuentas por proveedor, sin contraseñas.
+- **Ofertas** (PR #44: `deal-radar`). *(La maqueta de Correo de ese PR se retiró el 2026-12-23: ahora es `src/correo.js` con datos reales y la pieza `packages/modules/mail-hub`.)*
 - **PWA** (`tools/pwa.cjs`, `pwa/`): manifest, service worker con modo sin conexión verificado, iconos con el wordmark de oro.
 - **Corrección:** la barra de pestañas desbordaba la vista (+22 px en Ofertas, ya existía antes); ahora se desplaza.
 - **Pruebas:** layout OK en 7 tamaños (1194x834, 1366x1024, 1920x1080, 1133x744, 390x844, 430x932, 375x667), clicks sin errores, e2e del compañero OK, `npm test` 284/284.

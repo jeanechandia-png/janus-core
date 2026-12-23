@@ -51,6 +51,7 @@ import {
 import { GoogleWorkspaceAdapter } from '../../packages/adapters/src/google-workspace-adapter.js';
 import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
+import { MailRuntime } from './mail-runtime.js';
 import { MetaInsightsAdapter } from '../../packages/adapters/src/meta-insights-adapter.js';
 import { ThreadsInsightsAdapter } from '../../packages/adapters/src/threads-insights-adapter.js';
 import { YouTubeInsightsAdapter } from '../../packages/adapters/src/youtube-insights-adapter.js';
@@ -1867,12 +1868,16 @@ async function checkCaseMail(current: PriorityCase): Promise<{ case: PriorityCas
   const query = gmailQueryFor(current);
   if (!query || current.status === 'closed') return { case: current, added: 0 };
   const registered = mailAccounts.find((account) => account.address.toLowerCase() === current.thread!.account);
-  if (!googleConfigured && !registered) {
+  // Si ese buzón ya está conectado en «Correo», se lee por ahí: una sola conexión para todo.
+  const direct = mail.has(current.thread!.account);
+  if (!direct && !googleConfigured && !registered) {
     const pending = setMonitoring(current, 'connection_pending', now, 'Gmail aún no está conectado a JANUS.');
     saveCase(pending);
     return { case: pending, added: 0 };
   }
-  const result = await toolGateway.execute({ tool: 'google-workspace', action: 'gmail.messages.search', input: { query, maxResults: 25, ...(registered ? { account: registered.accountId } : {}) } }, async () => {})
+  const result = direct ? await mail.forCase(current.thread!.account, current.thread!.relatedDomains, current.thread!.sentAt, current.seenMessageIds)
+    .then((messages) => ({ ok: true as const, output: { messages }, error: undefined }), (error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : 'error', output: undefined }))
+    : await toolGateway.execute({ tool: 'google-workspace', action: 'gmail.messages.search', input: { query, maxResults: 25, ...(registered ? { account: registered.accountId } : {}) } }, async () => {})
     .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : 'error', output: undefined }));
   if (!result.ok) {
     // El detalle es el motivo técnico (p. ej. «not authenticated»), nunca contenido de correos.
@@ -1895,6 +1900,18 @@ async function checkCaseMail(current: PriorityCase): Promise<{ case: PriorityCas
   saveCase(next);
   return { case: next, added: ingested.added.length };
 }
+// Correo del Founder (Google, iCloud y otros): solo lectura. Las claves, en la bóveda; los mensajes, en memoria.
+const mail = new MailRuntime({
+  load: () => { const saved = store.getBooksSetting('mail'); return saved ? openPrivateText(saved, privateTextKey) : null; },
+  save: (value) => store.setBooksSetting('mail', sealPrivateText(value, privateTextKey)),
+  secret: () => credentialBroker.accessToken('founder-mail'),
+  storeSecret: (value) => storeOwnerToken('founder-mail', value),
+  known: () => mailAccounts.filter((account) => !account.minor).map(({ address, label }) => ({ address, label })),
+  notify: pushToFoundersConfirmed,
+});
+const sweepMail = () => { void mail.sweep().catch((error: unknown) => console.warn(`Mail: ${error instanceof Error ? error.message.slice(0, 120) : 'error'}`)); };
+setTimeout(sweepMail, 6_000).unref();
+setInterval(sweepMail, 5 * 60_000).unref();
 let caseSweepRunning = false;
 async function sweepPriorityCases(): Promise<void> {
   if (caseSweepRunning) return;
@@ -3001,6 +3018,19 @@ function paymentSteps(command: string, runId: string, principal: AuthorityPrinci
   } }];
 }
 
+/** Correo por voz o texto: solo consultar y poner a alguien en la lista prioritaria. */
+function mailSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const intent = mail.intent(command);
+  if (!intent) return null;
+  return [{ id: 'mail', label: 'Tu correo', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = !principal ? 'Para ver tu correo necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'El correo solo lo abro cuando me habla su dueño.'
+        : await mail.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude leer el correo ahora.'));
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
+}
+
 function socialSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
   const intent = social.intent(command);
   if (!intent) return null;
@@ -3116,6 +3146,8 @@ const ecosystem = new EcosystemRuntime({
   calendarReady: (source) => credentialConfigured(`${source}-calendar`),
   calendarConnected: (source) => { calendars.forget(source); void calendars.refresh(true).then(() => calendars.sync()); },
   storeToken: storeOwnerToken,
+  mailReady: () => credentialConfigured('founder-mail'),
+  connectMail: (account, key, host) => mail.connect(account, key, host),
   connectSocial: (id, key, secret) => (id === 'meta' ? social.connectMeta(key) : social.connectThreads(key, secret)),
   authorize: authorizeFounderOrder,
   requestApproval: (input) => approvalQueue.request(input).outcome,
@@ -3884,6 +3916,7 @@ function startRun(
         const planningText = interpretation.interpretedText;
         steps = paymentSteps(planningText, runId, authorityContext?.principal)
           ?? socialSteps(planningText, runId, authorityContext?.principal)
+          ?? mailSteps(planningText, runId, authorityContext?.principal)
           ?? reminderSteps(planningText, runId, authorityContext?.principal)
           ?? homeSteps(planningText, runId, authorityContext?.principal)
           ?? ecosystemSteps(planningText, runId, authorityContext?.principal)
@@ -6678,6 +6711,7 @@ const server = createServer(async (request, response) => {
       json(response,200,{ok:true,generatedAt:new Date().toISOString(),today,
         agenda:{source:'janus-work-agenda',items:agenda,calendars:calendarView()},
         payments:payments.soon(),
+        mail:mail.summary(),
         approvals:{pending:approvalQueue.pending().length},
         feeds:{connected:live.length,total:products.length,newRequests:live.length ? live.reduce((sum,item)=>sum+item.newRequests,0) : null},
         revenue:{source:'company-books',currency:'EUR',from,to:today,minor:revenueMinor,entries:entries.length,verified}});
@@ -7670,7 +7704,7 @@ const server = createServer(async (request, response) => {
     try {
       const { principal } = requireFounderAuthority(request);
       importPrivateCases();
-      json(response, 200, { ok: true, cases: loadCases(principal.id).map(caseView), mail: { connected: googleConfigured || mailAccounts.length > 0 }, encryptedAtRest: Boolean(privateTextKey), translation: { available: Boolean(modelGateway) } });
+      json(response, 200, { ok: true, cases: loadCases(principal.id).map(caseView), mail: { connected: googleConfigured || mailAccounts.length > 0 || credentialConfigured('founder-mail') }, encryptedAtRest: Boolean(privateTextKey), translation: { available: Boolean(modelGateway) } });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
     return;
   }
@@ -7766,6 +7800,37 @@ const server = createServer(async (request, response) => {
         try { if (url.pathname.endsWith('/paid')) payments.paid(String(body.id ?? '')); else payments.save(body); } catch (error) { throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo guardar.'); }
       } else throw new HttpRequestError(404, 'not found');
       json(response, 200, { ok: true, ...payments.view(), sealedAtRest: !!privateTextKey });
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
+  // ── Correo (solo Founder, solo lectura): bandeja, lista prioritaria, seguimiento y archivos adjuntos ─────────
+  if (url.pathname === '/api/mail' || url.pathname.startsWith('/api/mail/')) {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      if (principal.role !== 'founder_director') throw new HttpRequestError(403, 'founder only');
+      let extra: Record<string, unknown> = {};
+      try {
+        if (request.method === 'GET' && url.pathname === '/api/mail/file') {
+          const file = await mail.file(url.searchParams.get('id') ?? '', Number(url.searchParams.get('n')));
+          response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String(file.bytes.byteLength), 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+            'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" });
+          response.end(Buffer.from(file.bytes)); return;
+        }
+        if (request.method === 'GET' && url.pathname === '/api/mail') await mail.refresh(url.searchParams.get('refresh') === '1');
+        else if (request.method === 'POST') {
+          const body = await readJson(request);
+          if (url.pathname === '/api/mail/open') extra = { message: await mail.open(String(body.id ?? '')) };
+          else if (url.pathname === '/api/mail/rules') { if (typeof body.remove === 'string') mail.removeRule(body.remove); else await mail.addRule(body.value); }
+          else if (url.pathname === '/api/mail/done') mail.mark(String(body.key ?? ''), body.done !== false);
+          else if (url.pathname === '/api/mail/disconnect') await mail.disconnect(String(body.id ?? ''));
+          else if (url.pathname === '/api/mail/keep') {
+            const file = await mail.file(String(body.id ?? ''), Number(body.n)), kept = attachmentStore.put({ bytes: file.bytes, claimedName: file.name, claimedType: file.type === 'application/octet-stream' ? '' : file.type, source: 'device-file', profile: 'founder-admin', principalId: principal.id });
+            if (!kept.ok) throw new Error(kept.message); extra = { kept: kept.attachment.name };
+          } else throw new HttpRequestError(404, 'not found');
+        } else throw new HttpRequestError(404, 'not found');
+      } catch (error) { if (error instanceof HttpRequestError) throw error; throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo leer el correo.'); }
+      json(response, 200, { ok: true, ...mail.view(), ...extra, sealedAtRest: !!privateTextKey });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
     return;
   }
@@ -8759,6 +8824,14 @@ const server = createServer(async (request, response) => {
 
   if (await handleKidRoute(request, response, url)) return;
 
+  if (request.method === 'GET' && url.pathname === '/api/attachments') {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      const items = attachmentStore.list(principal.id).map(({ id, name, type, size, source, createdAt }) => ({ id, name, type, size, source, createdAt }));
+      json(response, 200, { ok: true, items, usedBytes: attachmentStore.totalBytes(), maxBytes: attachmentStore.maxTotalBytes, maxFileBytes: ATTACHMENT_PROFILES['founder-admin'].maxFileBytes });
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
   if (request.method === 'POST' && url.pathname === '/api/attachments') {
     try {
       const { principal } = requireFounderAuthority(request);

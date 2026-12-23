@@ -1,3 +1,16 @@
+## 23-dic-2026 · Correo real con lista prioritaria, y Archivos para subir y bajar
+
+Orden Founder (23-12): ver sus cuatro buzones, el seguimiento de los correos prioritarios y poder subir y descargar archivos.
+**Causa:** la pestaña «Correo» era una maqueta (apuntaba direcciones en el navegador y nunca leía nada) y el «+» del chat no entregaba los archivos al Core: solo el nombre, o el texto mezclado con la orden.
+**Correo** (`packages/modules/mail-hub`, `packages/adapters/src/imap-reader.ts`, `apps/runtime/mail-runtime.ts`, `prototypes/dashboard/src/correo.js`, rutas `/api/mail*` solo Founder): una bandeja para todos los buzones, lista prioritaria (correo, dominio o palabras) y seguimiento: nuevo, sin responder con sus días, o atendido. Responder desde cualquier aparato lo cierra solo. Aviso al teléfono sin remitente ni asunto. Se abre como texto, sin imágenes remotas; los adjuntos se bajan o se guardan en Archivos. Por voz: «¿tengo correos nuevos?», «avísame de los correos de …».
+**Solo lectura de verdad:** el lector solo conoce LOGIN, EXAMINE, SEARCH y FETCH con PEEK. No puede enviar, borrar ni marcar. Las claves van a la bóveda; los mensajes, solo en memoria; lista y seguimiento, cifrados.
+**Conectar:** ☰ → Conexiones → «Correo», un buzón tras otro, con contraseña de app. Un dominio propio se reconoce por sus MX. Los casos prioritarios usan ese mismo buzón sin otra autorización.
+**Archivos** (`src/archivos.js`, `GET /api/attachments`): el mismo almacén del «+»; lista, subida y descarga. El «+» sube ahora el original y lo manda aparte de la orden.
+**Coherencia:** «Prioridades» enseña los correos reales en cuanto hay un buzón (la muestra desaparece); se retira `vendor/mail-hub.js`. Esta rama contiene el PR #107 (Redes, Pagos, voces). Caché PWA v57. Dependencia nueva: `postal-mime` (MIT-0, sin dependencias).
+**No comprobado:** buzones reales de Google y iCloud, y la descarga en la Samsung.
+**Límites:** JANUS guarda fotos y PDF, pero todavía no lee su contenido. No hay borrado de archivos. Microsoft/Outlook no está cubierto.
+**Solo el Founder:** crear una contraseña de app en cada cuenta y pegarla en Conexiones.
+
 ## 23-dic-2026 · Redes, Pagos, reparto sin huecos y voces a la vista
 
 Orden Founder (23-12): «Hola, Jean»; sin espacios muertos en tablet, ordenador y teléfono; una sección propia para redes al lado de Correo, en orden cronológico; control de pagos y consumos con aviso dos días antes y uno antes; las voces de Melanie y Jean funcionando.

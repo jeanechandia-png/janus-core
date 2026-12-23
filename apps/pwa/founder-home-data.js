@@ -17,7 +17,9 @@ export function homeCardLines(data, language='es') {
     const n=item.daysLeft, when=n<0?t('atrasado','te laat'):n===0?t('hoy','vandaag'):n===1?t('mañana','morgen'):t('en '+n+' días','over '+n+' dagen');
     return t('Pago ','Betaling ')+when+': '+[item.name,item.amount].filter(Boolean).join(' · ');
   });
-  const priorities=[...due];
+  const priorities=[...due], mail=data.mail;
+  if(mail && Number.isSafeInteger(mail.unread) && Number.isSafeInteger(mail.priority)) priorities.push(t('Correos prioritarios: ','Prioriteitsmail: ')+mail.priority+' · '+t('sin leer: ','ongelezen: ')+mail.unread+(mail.stale?t(' · revisa un buzón',' · controleer een mailbox'):''));
+  else if(data.mail===null) priorities.push(t('Correo sin conectar · ☰ → Conexiones','E-mail niet verbonden · ☰ → Verbindingen'));
   if(Number.isSafeInteger(approvals?.pending)) priorities.push(t('Aprobaciones: ','Goedkeuringen: ')+approvals.pending);
   if(Number.isSafeInteger(feeds?.newRequests)) priorities.push(t('Solicitudes nuevas: ','Nieuwe aanvragen: ')+feeds.newRequests+' ('+feeds.connected+'/'+feeds.total+')');
   else priorities.push(t('Solicitudes externas sin verificar','Externe aanvragen niet geverifieerd'));

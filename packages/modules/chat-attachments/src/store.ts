@@ -53,7 +53,7 @@ export function isAttachmentId(value: unknown): value is string {
 export class FileAttachmentStore {
   private readonly blobs: string;
   private readonly metas: string;
-  private readonly maxTotalBytes: number;
+  readonly maxTotalBytes: number;
   private readonly now: () => Date;
 
   constructor(options: FileAttachmentStoreOptions) {
@@ -137,6 +137,12 @@ export class FileAttachmentStore {
     } catch {
       return undefined;
     }
+  }
+
+  /** Los archivos de ese principal, del más nuevo al más antiguo. */
+  list(principalId: string, limit = 200): StoredAttachment[] {
+    return readdirSync(this.metas).filter((name) => name.endsWith('.json')).flatMap((name) => this.get(name.slice(0, -5), principalId) ?? [])
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   readBytes(attachment: StoredAttachment): Uint8Array | undefined {
