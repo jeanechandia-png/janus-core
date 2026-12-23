@@ -78,6 +78,30 @@ export function saveHome({ tuya, devices, tv, tvToken }, env = process.env) {
   writePrivate(envFile, text);
 }
 
+/** Comprueba la cuenta de Tuya en los dos centros de datos europeos y devuelve los aparatos reales. No guarda nada. */
+export async function connectTuya({ clientId, secret, known = [], fetchImpl = fetch }) {
+  let problem;
+  for (const region of ['eu', 'eu-w']) {
+    try {
+      const devices = await discoverHome(new TuyaClient({ clientId, secret, region, fetchImpl }), known);
+      if (devices.length) return { tuya: { clientId, secret, region }, devices };
+      problem = new Error('Tuya responde, pero no hay aparatos: falta vincular la cuenta de la app al proyecto.');
+    } catch (error) { problem ??= error; }
+  }
+  throw problem.name === 'TuyaError' || /^Tuya responde/.test(problem.message) ? problem : new Error('No hubo respuesta de Tuya. Inténtalo de nuevo.');
+}
+
+/** Empareja la tele de la red de casa: pregunta en su pantalla y devuelve el permiso. No guarda nada. */
+export async function connectTv({ host, ps5Input, find = async () => findTv(await localAddress()), open = (options) => new SamsungTv(options) } = {}) {
+  const found = host ? undefined : (await find())[0], address = host || found?.host;
+  if (!address) throw new Error('No encuentro la tele. Enciéndela, comprueba que use la misma Wi-Fi que la tablet y repite; si sigue igual, escribe su dirección IP.');
+  let tvToken = '';
+  const tv = open({ host: address, onToken: (token) => { tvToken = token; } });
+  await tv.keys([], 60000);
+  const state = await tv.status(), mac = found?.mac ?? state.mac;
+  return { tvToken, tv: { id: 'tv-samsung', name: found?.name ?? state.name ?? 'Tele', room: 'salón', kind: 'tv', tags: ['tele'], adapter: 'samsung-tv', host: address, ...(mac ? { mac } : {}), ...(ps5Input >= 1 && ps5Input <= 4 ? { ps5Input } : {}) } };
+}
+
 function asker() {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true }), write = rl._writeToOutput.bind(rl);
   return { close: () => rl.close(), ask: (question, hidden = false) => new Promise((done) => {
@@ -92,16 +116,10 @@ async function main() {
     const clientId = await io.ask('1) Pega el Access ID de Tuya (Intro para saltar): ');
     if (clientId) {
       const secret = await io.ask('   Pega el Access Secret (no se verá): ', true);
-      let problem;
-      for (const region of ['eu', 'eu-w']) {
-        try {
-          const devices = await discoverHome(new TuyaClient({ clientId, secret, region }), known);
-          if (!devices.length) { problem = new Error('Tuya responde, pero no hay aparatos: falta vincular la cuenta de la app al proyecto.'); continue; }
-          Object.assign(result, { tuya: { clientId, secret, region }, devices }); break;
-        } catch (error) { problem = error; }
-      }
-      if (result.devices) { console.log(`   ${result.devices.length} aparatos conectados:`); for (const item of result.devices) console.log(`   - ${item.name} (${item.room})`); }
-      else console.log('   ' + (problem?.message ?? 'No se pudo conectar.'));
+      try {
+        Object.assign(result, await connectTuya({ clientId, secret, known }));
+        console.log(`   ${result.devices.length} aparatos conectados:`); for (const item of result.devices) console.log(`   - ${item.name} (${item.room})`);
+      } catch (error) { console.log('   ' + error.message); }
     }
     if (/^s/i.test(await io.ask('2) ¿Buscar la tele Samsung? Enciéndela primero (s/n): '))) {
       const [found] = await findTv(await localAddress());
@@ -109,11 +127,9 @@ async function main() {
       if (host) {
         try {
           console.log('   Mira la tele y elige «Permitir» con el mando.');
-          const tv = new SamsungTv({ host, onToken: (token) => { result.tvToken = token; } });
-          await tv.keys([], 60000);
-          const state = await tv.status(), mac = found?.mac ?? state.mac;
+          const paired = await connectTv(found ? { find: async () => [found] } : { host });
           const input = Number(await io.ask('   ¿En qué HDMI está la PlayStation 5? (1-4, Intro si no lo sabes): '));
-          result.tv = { id: 'tv-samsung', name: found?.name ?? state.name ?? 'Tele', room: 'salón', kind: 'tv', tags: ['tele'], adapter: 'samsung-tv', host, ...(mac ? { mac } : {}), ...(input >= 1 && input <= 4 ? { ps5Input: input } : {}) };
+          Object.assign(result, paired, { tv: { ...paired.tv, ...(input >= 1 && input <= 4 ? { ps5Input: input } : {}) } });
           console.log('   Tele conectada.');
         } catch (error) { console.log('   ' + error.message); }
       }

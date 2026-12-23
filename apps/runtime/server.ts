@@ -2998,6 +2998,8 @@ const ecosystem = new EcosystemRuntime({
   configured: (service) => credentialConfigured(service) || (service !== 'github' && credentialConfigured(`${service}-release`)),
   voiceReady: () => ttsProviderSetting === 'elevenlabs' && Boolean(configuredTtsGateway) && environmentCredentials.configured('elevenlabs') && assistantVoiceProfiles.every((profile) => profile.providerVoiceId),
   modelReady: () => configuredModelProviderIds.length > 0,
+  homeReady: () => homeHub.things().some((thing) => thing.adapter !== 'samsung-tv'),
+  tvReady: () => homeHub.things().some((thing) => thing.adapter === 'samsung-tv'),
   storeToken: async (service, token) => {
     if (!credentialVault) throw new Error('Falta la configuración de Janus en este dispositivo.');
     await credentialVault.put({ service, kind: 'long-lived-token', accessToken: token });
@@ -6535,7 +6537,7 @@ const server = createServer(async (request, response) => {
       requireFounderAuthority(request);
       const body = await readJson(request);
       try {
-        const result = await ecosystem.connect(body.id, body.key), again = result.restart && supervised();
+        const result = await ecosystem.connect(body.id, body.key, { account: body.account, host: body.host, input: body.input }), again = result.restart && supervised();
         json(response, 200, { ok: true, restarting: again, message: result.message + (again ? ' Janus se reinicia solo en unos segundos.' : result.restart ? ' Cierra y vuelve a abrir Janus para usarla.' : '') });
         if (again) setTimeout(() => process.exit(0), 1200);
       } catch (error) { json(response, 422, { ok: false, error: error instanceof Error ? error.message : 'No se pudo conectar.' }); }
