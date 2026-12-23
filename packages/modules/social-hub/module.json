@@ -1,0 +1,30 @@
+{
+  "id": "social-hub",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Redes sociales en orden cronológico: cuentas abiertas, cuentas cerradas aparte y comprobación de una publicación antes de confirmarla.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "internal (the host stores the accounts; the module stores nothing)",
+  "invariants": [
+    "Imports nothing and never publishes: it only checks a post and names its targets.",
+    "An account whose state is unknown stays unconfirmed; it is never reported as open or closed.",
+    "Closed accounts are never mixed with open ones and never deleted.",
+    "The date a link was saved is never presented as the date the account was opened.",
+    "Tracking parameters are removed from links."
+  ],
+  "api": "readSocialUrl · mergeAccount · chronological · checkPost · parseSocialIntent · PLATFORM_NAMES · TEXT_LIMITS",
+  "mounts": [
+    { "product": "JANUS (solo Founder)", "file": "apps/runtime/social-runtime.ts (/api/social*) + prototypes/dashboard/src/redes.js (pestaña «Redes»)", "version": "1.0.0" }
+  ],
+  "plannedMounts": ["Infinity Business Assistant (IBA): redes de cada cliente"],
+  "reuseNotes": "Store SocialAccount objects as plain JSON. Publishing belongs to the host and always after the owner confirms the checked post.",
+  "knownLimits": [
+    "TikTok, YouTube, LinkedIn and X are links only.",
+    "A Facebook share link does not reveal which Page it belongs to; the owner names it.",
+    "Instagram needs a public JPEG address."
+  ]
+}

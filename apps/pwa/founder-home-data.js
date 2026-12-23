@@ -12,7 +12,12 @@ export function homeCardLines(data, language='es') {
   const agendaNote=!linked.length?t('Agenda propia de JANUS · conecta Google y el iPhone en ☰ → Conexiones','Eigen JANUS-agenda · verbind Google en de iPhone via ☰ → Verbindingen')
     :stale.length?t('Sin actualizar ahora: ','Nu niet bijgewerkt: ')+stale.map(key=>names[key]).join(', '):['JANUS',...linked.map(key=>names[key])].join(' · ');
   const feeds=data.feeds, approvals=data.approvals;
-  const priorities=[];
+  // Lo que hay que pagar en los próximos días va primero.
+  const due=(Array.isArray(data.payments)?data.payments:[]).slice(0,2).map(item=>{
+    const n=item.daysLeft, when=n<0?t('atrasado','te laat'):n===0?t('hoy','vandaag'):n===1?t('mañana','morgen'):t('en '+n+' días','over '+n+' dagen');
+    return t('Pago ','Betaling ')+when+': '+[item.name,item.amount].filter(Boolean).join(' · ');
+  });
+  const priorities=[...due];
   if(Number.isSafeInteger(approvals?.pending)) priorities.push(t('Aprobaciones: ','Goedkeuringen: ')+approvals.pending);
   if(Number.isSafeInteger(feeds?.newRequests)) priorities.push(t('Solicitudes nuevas: ','Nieuwe aanvragen: ')+feeds.newRequests+' ('+feeds.connected+'/'+feeds.total+')');
   else priorities.push(t('Solicitudes externas sin verificar','Externe aanvragen niet geverifieerd'));

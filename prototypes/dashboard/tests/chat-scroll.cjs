@@ -21,6 +21,10 @@ let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '
   s = await redraw(); ok(s.gap < 5, 'un segundo redibujado tampoco salta (faltan ' + s.gap + ' px)');
   await p.hover('#thr'); await p.mouse.wheel(0, 90 - (await look()).top); await p.waitForTimeout(400);
   s = await redraw(); ok(Math.abs(s.top - 90) < 3, 'si estaba leyendo más arriba, se queda ahí (' + s.top + ' px)');
+  await p.mouse.wheel(0, 99999); await p.waitForTimeout(500); await p.mouse.wheel(0, -30); await p.waitForTimeout(700); s = await look();
+  ok(s.gap < 5, 'un roce a pocos píxeles del final no deja cortado el último mensaje (faltan ' + s.gap + ' px)');
+  const top = await p.evaluate(async () => { const a = document.getElementById('app'); a.scrollTop = 30; await new Promise((r) => setTimeout(r, 900)); return a.scrollTop; });
+  ok(top === 0, 'un roce no deja la cabecera cortada (' + top + ' px)');
   await p.evaluate(() => { location.hash = '#clima'; }); await p.waitForTimeout(300);
   for (const r of ['#trabajo/janus', '#']) {
     await p.evaluate((h) => { location.hash = h; }, r); await p.waitForTimeout(500); s = await look();

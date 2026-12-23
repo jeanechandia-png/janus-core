@@ -1,3 +1,15 @@
+## 23-dic-2026 · Redes, Pagos, reparto sin huecos y voces a la vista
+
+Orden Founder (23-12): «Hola, Jean»; sin espacios muertos en tablet, ordenador y teléfono; una sección propia para redes al lado de Correo, en orden cronológico; control de pagos y consumos con aviso dos días antes y uno antes; las voces de Melanie y Jean funcionando.
+
+**Redes** (`packages/modules/social-hub`, `apps/runtime/social-runtime.ts`, `prototypes/dashboard/src/redes.js`): cuentas abiertas y cerradas aparte, de más nueva a más antigua. Una cuenta sin confirmar lo dice; marcarla cerrada no la borra. Facebook, Instagram y Threads se conectan en ☰ → Conexiones. Publicar son dos pasos: revisar y «Publicar ahora»; por voz solo se prepara. Enlace a Meta Business Suite.
+**Pagos** (`packages/modules/payments-watch`, `apps/runtime/payments-runtime.ts`, `prototypes/dashboard/src/pagos.js`): fecha, importe, consumo y avisos a las 9:00. Sin fecha no se inventa ninguna. Los totales no suman monedas distintas. El consumo de ElevenLabs se lee solo; las suscripciones de Claude, ChatGPT y Gemini se apuntan a mano o se abren en su página.
+**Reparto** (`prototypes/dashboard/src/distribucion.js`): mide las tarjetas y cuadra las columnas en cada pestaña. `tests/redes-pagos.cjs` lo vigila en CI: 21 pestañas, siete tamaños, A y B.
+**Voces:** sin la clave de ElevenLabs JANUS habla con la voz del aparato. La portada muestra ahora «Conectar voces», que abre ese formulario; desaparece al conectarla.
+**Reglas:** importes, fechas y enlaces personales del Founder nunca van al repositorio (es público): viven en los libros sellados del dispositivo. Caché PWA v56.
+**No comprobado:** claves reales de Meta y Threads, y el sonido de las voces en la Samsung.
+**Solo el Founder:** pegar las claves; poner fecha a los pagos que falten; marcar qué cuentas se cerraron.
+
 ## 23-dic-2026 · JANUS reconoce al Founder sin pedirle nada; Face ID solo para lo delicado; gestos multimedia
 
 Orden Founder (23-12): «Es mi dashboard, es mi asistente, es mi casa»; que no le pida identificarse, Face ID del aparato solo para acciones delicadas, y gestos para reproducir, parar, pasar y subir volumen.

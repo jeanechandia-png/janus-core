@@ -157,7 +157,7 @@ gestures.addEventListener('click', async () => {
     clearTimeout(gestureHide);
     gestureStatus.hidden = false;
     // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
-    // Pasados unos segundos se atenúa: con los gestos en marcha no debe tapar la pantalla.
+    // Pasados unos segundos desaparece: no debe tapar ningún dato. El estado sigue en el menú.
     const mirror = {
       element: gestureStatus,
       set textContent(text) {
