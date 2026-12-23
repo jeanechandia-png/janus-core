@@ -27,6 +27,11 @@ function janusBriefing(M, X) {
 }
 let BRIEF_SPOKEN = false;
 function speakText(t) {
+  const V = window.JanusAssistantVoice;
+  if (V && V.say) { // JANUS encendido: voz oficial de Melanie (o la de Jean); el navegador exige un primer toque para sonar.
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
+    V.say(t, (on) => { if (window.Janus3D) Janus3D.state.talking = on; }); return true;
+  }
   try { if (!('speechSynthesis' in window)) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.02;
     u.onstart = () => { if (window.Janus3D) Janus3D.state.talking = true; }; u.onend = u.onerror = () => { if (window.Janus3D) Janus3D.state.talking = false; };
     speechSynthesis.speak(u); return true; } catch (e) { return false; }

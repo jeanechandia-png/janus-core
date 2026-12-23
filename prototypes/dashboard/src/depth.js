@@ -28,6 +28,8 @@ function decorate(viewId) {
   // y en cada pestaña de detalle, sin imponer a B las superficies doradas de A.
   JanusGold.bindLit();
   if (skinNow() !== 'b') goldify(view.hidden ? dash : view); // monedas y botones de oro: solo A (B tiene sus propias superficies); los iconos son los mismos en las dos pieles
+  legible(view.hidden ? null : view);
+  glintIcons(view.hidden ? dash : view);
   const isNew = viewId !== LAST_VIEW;
   LAST_VIEW = viewId;
   const host = view.hidden ? dash : view;
@@ -36,6 +38,44 @@ function decorate(viewId) {
   clearTimeout(decorate.t);
   if (isNew) { host.classList.remove('enter'); void host.offsetWidth; host.classList.add('enter'); decorate.t = setTimeout(() => host.classList.remove('enter'), 1400); }
   else host.classList.remove('enter');
+}
+/* Ningún texto de las pestañas baja de 14 px (las insignias y los gráficos conservan su medida propia). */
+function legible(host) {
+  if (!host) return;
+  const small = [];
+  host.querySelectorAll('.vb *').forEach((n) => {
+    if (n.closest('svg,.bb,.av,.src,.scol,.vb-companero') || !Array.from(n.childNodes).some((c) => c.nodeType === 3 && c.data.trim())) return;
+    if (parseFloat(getComputedStyle(n).fontSize) < 14) small.push(n);
+  });
+  small.forEach((n) => n.classList.add('legible-14'));
+}
+/* Iconos: cada objeto 3D visible (≥24 px) flota y un reflejo lo recorre siguiendo su silueta.
+ * El reflejo es una capa hermana, medida una vez por pintado; así no altera los tamaños aprobados de cada zona.
+ * El retardo negativo continúa la animación donde iba: volver a pintar no produce saltos. */
+function glintIcons(host) {
+  if (!host) return;
+  if (!glintIcons.css && typeof GOLD !== 'undefined') {
+    glintIcons.css = document.createElement('style'); glintIcons.by = new Map(); let css = '';
+    [GOLD.o || {}, GOLD.i || {}].forEach((set, k) => Object.entries(set).forEach(([n, src]) => { const c = 'jim-' + k + n; glintIcons.by.set(src, c); css += '.' + c + '{--ji:url(' + src + ')}'; }));
+    glintIcons.css.textContent = css; document.head.append(glintIcons.css);
+  }
+  host.querySelectorAll('.ji-gl').forEach((n) => n.remove());
+  const now = -(performance.now() / 1000), jobs = [];
+  host.querySelectorAll('img.ji3,.jh-icon').forEach((img, i) => {
+    img.style.setProperty('--ji-d', (now - (i % 7) * .63).toFixed(2) + 's');
+    if (REDUCED) return;
+    let box = img.parentElement; while (box && box !== host && getComputedStyle(box).display.startsWith('inline') && !/flex|grid|block/.test(getComputedStyle(box).display)) box = box.parentElement;
+    const cls = glintIcons.by && glintIcons.by.get(img.getAttribute('src')); if (!box || !cls) return;
+    const a = img.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(box);
+    if (a.width < 24 || !b.width || !b.height) return;
+    jobs.push([box, cs.position === 'static', cls, img, (a.left - b.left) / b.width * 100, (a.top - b.top) / b.height * 100, a.width / b.width * 100, a.height / b.height * 100]);
+  });
+  jobs.forEach(([box, still, cls, img, x, y, w, h]) => {
+    if (still) box.style.position = 'relative';
+    const g = document.createElement('span'); g.className = 'ji-gl ' + cls; g.setAttribute('aria-hidden', 'true');
+    g.style.cssText = 'left:' + x.toFixed(2) + '%;top:' + y.toFixed(2) + '%;width:' + w.toFixed(2) + '%;height:' + h.toFixed(2) + '%;--ji-d:' + img.style.getPropertyValue('--ji-d');
+    box.append(g);
+  });
 }
 // Inclinación 3D: el panel bajo el puntero gira unos grados y un reflejo sigue al dedo.
 const TILT = { el: null, raf: 0, x: 0, y: 0 };

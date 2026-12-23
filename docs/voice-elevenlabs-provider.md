@@ -50,3 +50,9 @@ La voz clonada de Jean en ElevenLabs sirve **hoy** como voz de Janus (solo Janus
 - El formato `pcm_24000` y los nombres de modelo (`eleven_multilingual_v2`, `eleven_flash_v2_5`) son configurables; validar en el primer arranque real y en el reproductor del iPhone (la PWA recibe 24 kHz mono s16le por fragmento).
 - Los umbrales de segundos del corpus (10 s mínimo, 60 s recomendado) son **criterio operativo de Janus**, no requisitos del motor.
 - Sin host con whisper.cpp no hay conversación por voz completa.
+
+## Alta de las voces en la tablet (23-dic-2026)
+
+Melanie es la voz predeterminada de JANUS y la voz del Founder la alternativa masculina; ambas se usan en respuestas, resúmenes y recordatorios. Las voces de Kendra y del Ángel Guardián siguen siendo locales.
+
+En Termux, desde la carpeta de JANUS: `node scripts/tablet/connect-voice.mjs --melanie ID --jean ID`. El programa pide la clave de ElevenLabs sin mostrarla, prueba cada voz y guarda todo en archivos privados del aparato. Ni la clave ni los identificadores se publican. Sin clave, JANUS habla con la voz del dispositivo.

@@ -31,7 +31,7 @@ export function resolveAssistantVoiceProfiles(env: Record<string, string | undef
 }
 
 export function selectAssistantVoice(profiles: readonly AssistantVoiceProfile[], input: unknown): AssistantVoiceProfile {
-  const id = input === undefined || input === '' ? 'janus' : input;
+  const id = input === undefined || input === '' ? 'melanie' : input;
   const profile = profiles.find(item => item.id === id || item.voiceId === id);
   if (!profile) throw new Error('Perfil de voz no autorizado. Seleccione Janus o Melanie.');
   return profile;

@@ -100,6 +100,10 @@ jobs:
           cd prototypes/dashboard
           node tests/layout.cjs offline
           node tests/skin.cjs
+          node tests/chat-scroll.cjs
+          DASH_FILE=dist/Janus-A-Obsidiana-interactivo.html node tests/chat-scroll.cjs
+          node tests/pantallas.cjs b
+          node tests/pantallas.cjs a
       - name: Interacciones reales de dashboard A (tarjetas, pestañas, controles, cambios persistidos)
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright

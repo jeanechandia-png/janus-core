@@ -17,9 +17,11 @@ await t('atendido', ()=>p.click('[data-act=mail] >> nth=0'));
 await t('Esc', ()=>p.keyboard.press('Escape'));
 L.push('  navegación principal: '+await p.locator('.jh-nav > *').count());
 await t('clientes desde portada', ()=>p.click('.jh-nav [data-go=clientes]'));
-await t('tab janus', ()=>p.click('.tb2[data-go=janus]'));
+// La pestaña que no cabe entera vive en «Más»: se llega igual, como la persona.
+const tab=async(r)=>{const v=p.locator('.vh .tabs .tb2[data-go='+r+']:not(.tb-off)');if(await v.count())await v.click();else{await p.click('.tb-more');await p.click('.tabs-all .tb2[data-go='+r+']');}};
+await t('tab janus', ()=>tab('janus'));
 await t('aprobar', ()=>p.click('[data-act=appr] >> nth=0'));
-await t('Mi día añadir', async()=>{await p.click('.tb2[data-go=dia]');await p.fill('[data-f=evT]','Prueba');await p.click('[data-act=evAdd]');});
+await t('Mi día añadir', async()=>{await tab('dia');await p.fill('[data-f=evT]','Prueba');await p.click('[data-act=evAdd]');});
 L.push('  eventos personal: '+await p.$eval('.vb-dia .cd >> nth=0',e=>e.querySelector('.mt').textContent));
 await t('reload persiste', ()=>p.reload());
 L.push('  tras recarga: '+await p.$eval('.vb-dia .cd >> nth=0',e=>e.querySelector('.mt').textContent));

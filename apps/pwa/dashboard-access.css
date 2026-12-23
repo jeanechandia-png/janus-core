@@ -134,3 +134,41 @@
 .janus-agenda-alert strong{flex:1 1 240px;overflow-wrap:anywhere}
 .janus-agenda-alert button{padding:8px 14px;border-radius:10px;border:1px solid #f5dba2;background:transparent;color:#fff;font:inherit;font-size:15px}
 @media(max-width:520px){.janus-agenda-form{grid-template-columns:1fr 1fr}.janus-agenda-form .janus-agenda-kid{grid-column:1/-1}}
+
+/* «Mi equipo» y menú ☰: el mismo relieve 3D y la misma iconografía que el resto de botones, en todas las pestañas. */
+.jtp-icon{inline-size:34px;block-size:34px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 2px #160b0699) drop-shadow(0 5px 4px #29160255);animation:jtp-float 4.6s ease-in-out infinite}
+@keyframes jtp-float{0%,100%{transform:translateY(3%)}50%{transform:translateY(-6%)}}
+#view .janus-team-panel{flex-direction:row;align-items:center;gap:8px;block-size:auto;min-block-size:50px;padding:6px 14px}
+#view .janus-team-panel .jtp-title{font:800 15px/1.15 "Instrument Sans",system-ui,sans-serif;letter-spacing:.01em;text-transform:none;color:#fff}
+#view .janus-team-panel :is(.jtp-go,.jtp-none){display:none}
+.jtp-none{font:600 13px/1.2 system-ui,sans-serif;color:inherit}
+#view .janus-access-menu>summary{width:50px;height:50px;color:#fff;border-color:#6ce1ff;font-weight:900;text-shadow:0 1px 2px #0009;
+  background:radial-gradient(ellipse at 50% -12%,#ffffffb8 0,#b3f5ff57 16%,transparent 38%),linear-gradient(180deg,#35dcff,#0d98ff 27%,#0868f5 55%,#153bd1 79%,#061a76);
+  box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 2px 0 #03215e,0 5px 0 #020d31,0 8px 14px #0007}
+@media(prefers-reduced-motion:reduce){.jtp-icon{animation:none}}
+/* «Mi equipo» se abre aquí mismo, con cada persona y su estado. */
+.janus-team-dialog{max-inline-size:min(720px,94vw)!important;padding:20px;background:#14161d}
+.janus-team-dialog .jtp-dhead{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.janus-team-dialog .jtp-dhead h2{flex:1;margin:0;font:800 24px/1.2 Inter,system-ui,sans-serif}
+.janus-team-dialog .jtp-dhead .jtp-icon{width:56px;height:56px}
+.janus-team-dialog button,.janus-team-dialog .jtp-full{margin:0;min-height:48px;padding:10px 18px;border-radius:14px;border:1px solid #6ce1ff;color:#fff;font:800 17px/1.2 Inter,system-ui,sans-serif;text-decoration:none;
+  background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76);box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 4px 0 #020d31,0 8px 14px #0007}
+.janus-team-dialog .jtp-list{display:grid;gap:10px;font:600 18px/1.4 Inter,system-ui,sans-serif}
+.janus-team-dialog .jtp-list .jtp-row{display:flex;align-items:center;gap:14px;padding:12px;border-radius:14px;border:1px solid #ffffff2e;background:#ffffff0d}
+.janus-team-dialog .jtp-list small{display:block;font-size:16px;color:#e9e2d3}
+.janus-team-dialog .jtp-full{display:inline-flex;align-items:center;margin-top:16px}.janus-team-dialog .jtp-full[hidden]{display:none}
+.jh-shell .janus-access-menu>summary{width:50px;height:50px;color:#fff!important;border-color:#6ce1ff;font-weight:900;text-shadow:0 1px 2px #0009;background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76)!important;box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 4px 0 #020d31,0 6px 11px #0006}
+.jh-shell .janus-team-panel.b3d{flex-direction:row;align-items:center;gap:8px;padding:6px 14px}
+.jh-shell .janus-team-panel.b3d .jtp-icon{width:34px;height:34px;margin:0}
+/* Casa real del Founder: una fila por aparato, botones enteros, sin desplazamiento lateral. */
+.jcasa-d{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.jcasa-d .tx{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+.jcasa-d .tx b,.jcasa-d .tx small{display:block;font-size:18px;line-height:1.35}
+.jcasa-d .tx small{font-size:16px}
+.jcasa-c{display:flex;flex-wrap:wrap;gap:8px}
+#view button.jcasa-b{border:0;cursor:pointer;padding-inline:16px;width:auto}
+#view button.jcasa-b:disabled{opacity:.55;cursor:progress}
+.jcasa-cam{border:0;border-radius:22px;padding:18px;width:min(94vw,960px);max-height:94vh;box-sizing:border-box;background:#0d1626;color:#fff;font:600 18px/1.4 Inter,system-ui,sans-serif}
+.jcasa-cam::backdrop{background:rgba(2,6,14,.8)}
+.jcasa-cam video{display:block;width:100%;max-height:70vh;margin:12px 0;border-radius:14px;background:#000}
+.jcasa-cam .btn2{min-height:48px;padding:0 22px;border-radius:14px;border:1px solid #6fb2ff;background:linear-gradient(#2f7be0,#1149a4);color:#fff;font:700 17px Inter,system-ui,sans-serif}

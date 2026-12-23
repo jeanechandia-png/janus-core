@@ -34,7 +34,7 @@ var HomeScenes = (() => {
     despertar: { label: "Despertar", desc: "Luces c\xE1lidas suaves en dormitorio y cocina" },
     "buenas-noches": { label: "Buenas noches", desc: "Todo apagado salvo la luz de noche" },
     navidad: { label: "Navidad", desc: "Encender las luces de Navidad" },
-    "navidad-off": { label: "Navidad off", desc: "Apagar las luces de Navidad" },
+    "navidad-off": { label: "Quitar Navidad", desc: "Apagar las luces de Navidad" },
     "todo-off": { label: "Apagar todo", desc: "Apagar todas las luces y enchufes" },
     ambiente: { label: "Ambiente", desc: "Solo luces de ambiente" }
   };

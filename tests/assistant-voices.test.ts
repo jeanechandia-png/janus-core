@@ -15,7 +15,7 @@ const consume = async (source: AsyncIterable<unknown>) => { for await (const _ o
 
 test('assistant roles preserve Janus and Melanie identities; arbitrary/cloud/child voice identifiers are rejected', () => {
   const profiles = resolveAssistantVoiceProfiles({}, config);
-  assert.equal(selectAssistantVoice(profiles, undefined).id, 'janus');
+  assert.equal(selectAssistantVoice(profiles, undefined).id, 'melanie');
   assert.equal(selectAssistantVoice(profiles, 'melanie').providerVoiceId, config.profiles.melanie.providerVoiceId);
   assert.equal(selectAssistantVoice(profiles, 'janus-default').id, 'janus');
   for (const id of ['kendra', 'lumi', config.profiles.janus.providerVoiceId, '__proto__']) assert.throws(() => selectAssistantVoice(profiles, id), /no autorizado/);

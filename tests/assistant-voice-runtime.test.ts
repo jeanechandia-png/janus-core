@@ -40,6 +40,7 @@ test('real Core serves both authenticated voice profiles and PCM without STT; ar
     const challenge = (await (await post('/api/auth/challenge', { principalId: 'founder' })).json()).challenge;
     const token = (await (await post('/api/auth/verify', { principalId: 'founder', challengeId: challenge.id, signature: sign('sha256', Buffer.from(challenge.signingPayload), keys.privateKey).toString('base64url') })).json()).session.token;
     const profiles = await (await fetch(root + '/api/voice/profiles', { headers: { authorization: 'Bearer ' + token } })).json();
+    assert.equal(profiles.defaultProfile, 'melanie', 'Melanie es la voz oficial');
     assert.deepEqual(profiles.profiles.map((p: { id: string }) => p.id), ['janus', 'melanie']);
     assert.doesNotMatch(JSON.stringify(profiles), /providerVoiceId|voiceSettings|male-local|female-local/);
     for (const profile of ['janus', 'melanie']) {

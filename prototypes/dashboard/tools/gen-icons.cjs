@@ -28,12 +28,15 @@ const keys = Object.keys(out).sort((a, b) => b.length - a.length).map((k) => k.r
 const js = `'use strict';
 /* ===== Iconos vectoriales (Lucide, ISC) — generado por tools/gen-icons.cjs, no editar a mano ===== */
 const ICONS = ${JSON.stringify(out)};
-const ICON_RE = new RegExp('(' + ${JSON.stringify(keys.join('|'))} + ')\\\\uFE0F?', 'g');
-// Iconos de OBJETO 3D hiperrealista (oro pulido + obsidiana, lego/janus-gold/assets/obj). Si no hay objeto, cae al trazo vectorial.
-const EMO_OBJ = {'🚴':'bike','🤖':'bot','👁':'eye','🏫':'school','📚':'school','🎓':'school','💶':'euro','🎬':'clapperboard','🤝':'handshake','✉':'mail','📧':'mail','📩':'mail','🗓':'calendar-days','📅':'calendar-days','🔐':'lock','🎯':'target','📥':'inbox','🌟':'sparkles','🆕':'sparkles','🩺':'stethoscope','☔':'umbrella','🏖':'umbrella','⚙':'settings','☀':'sun','🛒':'shopping-cart','🛍':'shopping-cart','🎙':'mic','📁':'folder','🏷':'tag','❤':'heart','🤸':'dumbbell','🏃':'dumbbell','✈':'plane'};
+// Iconos de OBJETO 3D hiperrealista (oro pulido + obsidiana, lego/janus-gold/assets/obj). El mapa emoji→objeto es único
+// (lego/janus-gold/icon-map.json) y lo comparten A, B y la app de Kendra. Si no hay objeto, cae al trazo vectorial.
+const EMO_OBJ = (typeof GOLD !== 'undefined' && GOLD.m) || {};
+const ICON_DOT = { '🔴': '#ff3b30', '🟠': '#ff9500', '🟡': '#ffcc00', '🟢': '#28c864', '🔵': '#1e8cff' };
+const ICON_RE = new RegExp('(' + Array.from(new Set(Object.keys(ICONS).concat(Object.keys(EMO_OBJ), Object.keys(ICON_DOT)))).sort((a, b) => b.length - a.length).join('|') + ')\\\\uFE0F?', 'g');
 const ICON_KEYS = ${JSON.stringify(MAP)};
 const iconAsset = (e) => typeof GOLD === 'undefined' ? null : ((GOLD.o && GOLD.o[EMO_OBJ[e]]) || (GOLD.i && GOLD.i[ICON_KEYS[e]]) || null);
 const iconSvg = (e) => {
+  if (ICON_DOT[e]) return '<span class="ji ji-dot" style="--d:' + ICON_DOT[e] + '" aria-hidden="true"></span>';
   const image = iconAsset(e);
   // Mantener significado y material: objeto 3D original > icono pulido 3D del mismo LEGO > relieve especular del mismo metal.
   return image ? '<img class="ji ji3" src="' + image + '" alt="" aria-hidden="true" decoding="async">' :
@@ -42,7 +45,7 @@ const iconSvg = (e) => {
 // Recorre los nodos de texto y cambia cada emoji conocido por su icono (los desconocidos se quedan).
 function iconize(root) {
   if (!root) return;
-  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentNode && /^(SCRIPT|STYLE|OPTION|TEXTAREA|text|tspan|title)$/.test(n.parentNode.nodeName)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentNode && (/^(SCRIPT|STYLE|OPTION|TEXTAREA|text|tspan|title)$/.test(n.parentNode.nodeName) || n.parentNode.closest?.('[data-plain-emoji],.ov-x'))) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
   const hits = [];
   for (let n = tw.nextNode(); n; n = tw.nextNode()) { ICON_RE.lastIndex = 0; if (ICON_RE.test(n.nodeValue)) hits.push(n); }
   hits.forEach((n) => {

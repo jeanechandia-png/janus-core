@@ -1,8 +1,9 @@
 // JANUS · recordatorios del Founder en las dashboards A/B. Usa la agenda ya existente del Core (/api/work/agenda):
 // los mismos elementos que se crean hablando con Janus. No guarda una segunda agenda en el navegador.
-// Avisos: con la app abierta, en pantalla y con la voz del dispositivo; con la app cerrada, notificación (Web Push).
+// Avisos: con la app abierta, en pantalla y con la voz oficial (la del aparato, solo sin conexión); con la app cerrada, notificación (Web Push).
 import { authHeaders, sessionToken } from './founder-session.js';
 import { currentLanguage } from './language-buttons.js';
+import { speakOfficial } from './assistant-voice.js';
 
 const TEXT = {
   es: { title: 'Recordatorios', what: '¿Qué te recuerdo?', date: 'Día', time: 'Hora', repeat: 'Repetir', once: 'Una vez', daily: 'Cada día', weekly: 'Cada semana',
@@ -99,9 +100,10 @@ export function mountFounderAgenda() {
     if (kid && repeat) { notice = t('kidOnce'); paintNotice(); return; }
     const when = { date: String(data.get('date')), time: String(data.get('time')) };
     await run(async () => {
-      await api('/api/work/agenda', 'POST', { kind: 'reminder', visibility: 'private', text, ...when, ...(repeat ? { repeat } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      // El Core entiende la frase completa («recuérdame en tres minutos…»): lo que vale es lo que devuelve guardado.
+      const { item } = await api('/api/work/agenda', 'POST', { kind: 'reminder', visibility: 'private', text, ...when, ...(repeat ? { repeat } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       form.reset();
-      if (kid) await api('/api/parent/kid/agenda', 'POST', { item: { title: text.slice(0, 80), ...when, kind: 'actividad' } }).catch(() => { notice = t('kidFail'); });
+      if (kid) await api('/api/parent/kid/agenda', 'POST', { item: { title: item.text.slice(0, 80), date: item.date, time: item.time, kind: 'actividad' } }).catch(() => { notice = t('kidFail'); });
     });
   }
 
@@ -154,8 +156,7 @@ export function mountFounderAgenda() {
     alerts.append(card);
     try {
       navigator.vibrate?.([200, 100, 200]);
-      const speech = new SpeechSynthesisUtterance(`${t('say')}: ${item.text}`);
-      speech.lang = 'es-ES'; speechSynthesis.speak(speech);
+      void speakOfficial(`${t('say')}: ${item.text}`);
     } catch { /* sin voz del dispositivo: queda el aviso en pantalla */ }
   }
   async function watch() {

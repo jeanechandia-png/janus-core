@@ -4,7 +4,7 @@
  * Fuentes: community.homey.app/t/action-lsc-smart-connect/16814 · forum.hacf.fr/t/local-tuya-et-les-devices-lsc-smart-connect-action/5260
  * Seguridad: sin secretos (solo secretRef); acciones idempotentes; todo queda en un log auditable.
  */
-export type DeviceKind = 'light' | 'plug' | 'heater' | 'thermostat';
+export type DeviceKind = 'light' | 'plug' | 'fan' | 'heater' | 'thermostat';
 export interface Device { id: string; name: string; room: string; kind: DeviceKind; adapter: 'tuya' | 'demo'; externalId?: string; tags: string[] }
 export interface DeviceState { on: boolean; brightness?: number; temp?: number; current?: number }
 export type SceneId = 'llegada' | 'salida' | 'despertar' | 'buenas-noches' | 'navidad' | 'navidad-off' | 'todo-off' | 'ambiente';
@@ -17,7 +17,7 @@ export const SCENES: Record<SceneId, { label: string; desc: string }> = {
   despertar: { label: 'Despertar', desc: 'Luces cálidas suaves en dormitorio y cocina' },
   'buenas-noches': { label: 'Buenas noches', desc: 'Todo apagado salvo la luz de noche' },
   navidad: { label: 'Navidad', desc: 'Encender las luces de Navidad' },
-  'navidad-off': { label: 'Navidad off', desc: 'Apagar las luces de Navidad' },
+  'navidad-off': { label: 'Quitar Navidad', desc: 'Apagar las luces de Navidad' },
   'todo-off': { label: 'Apagar todo', desc: 'Apagar todas las luces y enchufes' },
   ambiente: { label: 'Ambiente', desc: 'Solo luces de ambiente' }
 };

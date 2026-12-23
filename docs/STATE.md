@@ -1,3 +1,27 @@
+## 23-dic-2026 · JANUS activo en la Samsung del Founder y primeras correcciones de uso real
+
+**Comprobado en la tablet (fotos del Founder):** actualización automática `7db06ac` → `25b94e1`, copia verificada de la base, llave del propietario registrada por primera vez, sesión «Núcleo conectado» en `/dashboard/b`, acceso directo añadido a la pantalla de inicio y recordatorio por chat guardado con la hora correcta. Termux se cerró una vez sin error de JANUS en el registro; causa no determinada (la batería ya estaba en «No optimizado»). `termux-setup-storage` no obtuvo permiso: la llave se registró pegándola en `~/llave.pem`.
+
+**Corregido:** el chat de A/B volvía solo al primer mensaje en cada redibujado; la portada se desplazaba hacia un lateral vacío (brillo decorativo del fondo); el panel «Recordatorios» entiende la frase completa («recuérdame en tres minutos…») y esa frase manda sobre las casillas; «Hola» recibe un saludo en vez del aviso de herramienta inexistente. Regresión en `prototypes/dashboard/tests/chat-scroll.cjs` (CI, A y B). Caché PWA v48.
+
+**Estado: integración en `main` ordenada por el Founder el 23-12** (la tablet se actualiza sola desde `main`).
+
+**Ampliación del mismo día (A, B y `/kendra`):**
+- Chat: abre siempre en el último mensaje; solo el dedo del usuario mueve la lectura (`tests/chat-scroll.cjs`).
+- Tarjetas: al tocarlas se abren en una ventana grande con el detalle; Atrás y «Cerrar» vuelven a la pestaña. Sin desplazamiento lateral ni cajas con desplazamiento propio (`src/ampliar.js`, `src/ampliar.css`).
+- «Estado de Janus» muestra solo el robot y su estado; las formas, ánimos, ojos y modelos GLB están en la ventana «Cambiar aspecto» (`src/avatar.js`). No se eliminó ninguna opción.
+- «Mi equipo» abre una ventana con cada persona y su estado (`apps/pwa/team-panel.js`); el enlace a `/work/team` aparece solo si la plantilla laboral está instalada.
+- Iconos 3D del mismo material en A, B y Kendra (`lego/janus-gold`), botones 3D y contraste revisado. SOS de Kendra pasa a la cabecera en tablet.
+- Voz: Melanie es la predeterminada y la voz del Founder la alternativa masculina, también en recordatorios; sin clave configurada se usa la del dispositivo. Alta en la tablet: `scripts/tablet/connect-voice.mjs` (la clave la escribe el Founder en Termux; los identificadores de voz no se publican).
+- Prueba nueva de medidas: `prototypes/dashboard/tests/pantallas.cjs` recorre todas las pestañas en seis tamaños (teléfono, tablet y computadora, vertical y horizontal), incluida en CI.
+
+**Pendiente en la Samsung:** aviso de prueba con la app cerrada, emparejar `/kendra`, gestos y voz. La conversación libre necesita un modelo configurado; en esa tablet no hay ninguno.
+**Control del hogar (Core 23-12):** órdenes por voz o texto del Founder y pestaña «Casa» con aparatos reales, estado confirmado por lectura, escenas, televisor Samsung y cámaras. Piezas: `packages/modules/home-scenes/src/command.ts` (entiende la orden), `packages/adapters/src/{tuya-client,samsung-tv,home-hub}.ts`, `/api/home`, `apps/pwa/founder-casa.js`. Alta única en Termux: `node scripts/tablet/connect-home.mjs` (guía en `docs/home-control.md`). Kendra solo luz, ventilador y calefacción que su tutor permita. Probado con nube y televisor simulados; **sin probar con los aparatos reales del Founder**.
+
+**Corregido por la revisión automática:** A y B muestran las mismas pestañas en cada vista, nombre del compañero legible en B y pestañas en fila propia en tablet vertical. Para medir el contraste en local hace falta `SHARP_MODULE`; sin ella esa parte de `skin.cjs` se omite.
+
+**Siguiente (órdenes del 23-12):** 1) alta de la casa con el Founder y ajuste a sus aparatos. 2) sincronizar JANUS con el ecosistema (chatboxes, landings) y publicar por voz o texto. 3) llevar la isla de chat a mitad de tamaño y lectura completa en tablet al resto de productos.
+
 ## 22-dic-2026 · Recordatorios del Founder, gestos sin Termux y respuesta visible en A/B · PR #98
 
 Orden Founder (22-12): terminar los gestos, actualizar JANUS en la Samsung, dejar funcionales su dashboard y la de Kendra, que JANUS le recuerde lo suyo y las actividades conjuntas, y ejecutar sin detenerse. Se interpreta como autorización para integrar la PR #98 en `main`, única vía por la que la tablet se actualiza.

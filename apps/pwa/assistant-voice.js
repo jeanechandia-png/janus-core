@@ -1,12 +1,13 @@
 import { authHeaders, sessionToken } from './founder-session.js';
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 
-const STORAGE = 'janus.assistant.voice';
+// Melanie es la voz oficial del ecosistema y la predeterminada; la de Jean, la alternativa masculina.
+const STORAGE = 'janus.assistant.voice.official';
 const player = new PcmTtsPlayer();
 let pending;
 let playbackProfile = null;
 export function selectedAssistantVoice() {
-  try { return localStorage.getItem(STORAGE) === 'melanie' ? 'melanie' : 'janus'; } catch { return 'janus'; }
+  try { return localStorage.getItem(STORAGE) === 'janus' ? 'janus' : 'melanie'; } catch { return 'melanie'; }
 }
 export function selectAssistantVoice(profile) {
   if (profile !== 'janus' && profile !== 'melanie') throw new Error('Perfil de voz no válido.');
@@ -41,11 +42,26 @@ export async function speakAssistant(text) {
   } finally { if (pending === controller) pending = null; }
 }
 
+// Aviso o saludo: siempre la voz elegida; la del aparato solo si esa no está disponible (sin red o sin configurar).
+export async function speakOfficial(text, onState = () => {}) {
+  try {
+    const ok = await speakAssistant(text);
+    return ok ? 'official' : 'stopped';
+  } catch (error) {
+    if (error?.name === 'AbortError') return 'stopped';
+    if (!('speechSynthesis' in globalThis)) return 'none';
+    const speech = new SpeechSynthesisUtterance(text); speech.lang = 'es-ES';
+    speech.onstart = () => onState(true); speech.onend = speech.onerror = () => onState(false);
+    speechSynthesis.cancel(); speechSynthesis.speak(speech);
+    return 'device';
+  }
+}
+
 // Mismo control en Controles y en el menú del dashboard. Ninguna generación al montar/cambiar perfil.
 export function mountAssistantVoiceControls(host) {
   const box = document.createElement('div'); box.className = 'approvals-actions';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Voz de Janus');
-  for (const [id, label] of [['janus', 'Janus · voz de Jean'], ['melanie', 'Melanie · voz femenina']]) {
+  for (const [id, label] of [['melanie', 'Melanie · voz oficial'], ['janus', 'Jean · voz masculina']]) {
     const option = document.createElement('option'); option.value = id; option.textContent = label; select.append(option);
   }
   const test = document.createElement('button'); test.type = 'button'; test.className = 'secondary'; test.textContent = 'Probar voz';
@@ -56,7 +72,7 @@ export function mountAssistantVoiceControls(host) {
   test.addEventListener('click', async () => {
     test.disabled = true; status.textContent = 'Preparando voz…';
     try {
-      await speakAssistant(selectedAssistantVoice() === 'janus' ? 'Hola, soy Janus, con la voz de Jean. ¿En qué puedo ayudarle?' : 'Hola, soy Melanie, la voz femenina de Janus. ¿En qué puedo ayudarle?');
+      await speakAssistant(selectedAssistantVoice() === 'janus' ? 'Hola, soy Janus, con la voz de Jean. ¿En qué puedo ayudarle?' : 'Hola, soy Melanie, la voz oficial de Janus. ¿En qué puedo ayudarle?');
       status.textContent = 'Audio recibido de la voz configurada.';
     } catch (error) { status.textContent = error.name === 'AbortError' ? 'Voz detenida.' : error.message; }
     finally { test.disabled = false; }
@@ -70,7 +86,7 @@ export function mountAssistantVoiceControls(host) {
   });
   addEventListener('pagehide', stopAssistantVoice);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopAssistantVoice(); });
-  window.JanusAssistantVoice = { speak: speakAssistant, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter };
+  window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter };
   refresh();
   return { refresh };
 }

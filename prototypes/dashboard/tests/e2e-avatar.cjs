@@ -32,6 +32,9 @@ const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return
 
   console.log('\n[telefono] Sala: forma, ánimo y color de ojos');
   ({ ctx, p, errs } = await nueva(br, 430, 932, '#trabajo'));
+  const abrir = () => p.click('.avopen .btn').then(() => p.waitForSelector('.av-win .avchip'));
+  await abrir();
+  ok(await p.evaluate(() => { const w = document.querySelector('.av-win'); return w.scrollWidth <= w.clientWidth && !!w.querySelector('.av-x'); }), 'el aspecto se abre en su ventana, sin desplazamiento lateral y con «Cerrar»');
   const panelContract = await p.evaluate(() => ({
     male: !!document.querySelector('.avc [data-arg="nexo-masculino"]'),
     female: !!document.querySelector('.avc [data-arg="nexo-femenino"]'),
@@ -58,6 +61,7 @@ const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return
   // persistencia al recargar
   await p.reload(); await p.waitForTimeout(3000); ok((await p.evaluate(() => Janus3D.form())) === 'cabeza' && (await p.evaluate(() => Janus3D.eyes())).toLowerCase() === '#59e4d4', 'tras recargar, conserva forma y color');
   // hueco del robot (GLB)
+  await abrir();
   await p.setInputFiles('input[data-slotfile="robot"]', FIX('contrato-completo')); await p.waitForTimeout(3000);
   ok(await p.evaluate(() => JanusCreatureSlot.has('robot')), 'se importa un GLB en el hueco del robot');
   await p.click('.avc .avchip[data-arg="robot"]'); await p.waitForTimeout(2600); const g = await info(p, 'bot-sala'); ok(g.form === 'robot' && g.alt === 'glb' && !!g.fit, 'el robot pasa a ser el GLB importado (' + JSON.stringify(g) + ')'); await shot(p, 'sala-robot-glb');
@@ -68,9 +72,10 @@ const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return
 
   console.log('\n[tablet] el robot del dashboard');
   ({ ctx, p, errs } = await nueva(br, 1194, 834, '#trabajo'));
-  ok(!!(await p.$('.j3bot .avgear .avg')) && !(await p.$('.avc')), 'en tablet los controles llegan plegados y el robot trae sus botones (la Sala cabe en una pantalla)'); await p.click('.j3bot .avgear .avg:nth-child(2)'); await p.waitForSelector('.avc .avchip');
+ok(!(await p.$('.avc')), 'en tablet la Sala solo muestra el estado'); await p.click('.avopen .btn'); await p.waitForSelector('.avc .avchip');
   await p.click('.avc .avchip[data-arg="cara"]'); await p.waitForFunction(() => { const o = Janus3D._inst['bot-sala']; return o && o.formKey === 'cara' && o.alt; }, null, { timeout: 30000 }).catch(() => {}); const t = await info(p, 'bot-sala'); ok(t.form === 'cara' && t.alt === 'cara', 'forma «cara» en la Sala'); await shot(p, 'tablet-sala-cara');
   await p.click('.avc .avchip[data-arg="lumi"]'); await p.waitForTimeout(2500); ok((await info(p, 'bot-sala')).alt === 'lumi', 'forma «Lumi» en la Sala'); await shot(p, 'tablet-sala-lumi');
+  await p.goBack(); await p.waitForTimeout(400); ok(!(await p.$('.av-win')) && (await p.evaluate(() => location.hash)) === '#trabajo', 'el botón Atrás de la tablet cierra la ventana y deja la Sala');
   ok(errs.length === 0, 'sin errores JS' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await ctx.close();
   await br.close(); console.log(bad ? '\nFALLAN ' + bad : '\nE2E AVATAR: TODO OK'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
