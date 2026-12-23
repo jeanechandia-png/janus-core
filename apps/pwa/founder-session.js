@@ -38,6 +38,20 @@ export function explainAuthError(status, message = '') {
   return message || `No se pudo iniciar sesión (HTTP ${status}).`;
 }
 
+/** Pure: qué impidió entrar. 'off' = Janus no responde; 'unregistered' y 'mismatch' = la llave; 'other' = el resto. */
+export function authFailure(error) {
+  const message = String(error?.message || '');
+  if (error?.name === 'TypeError' && /fetch|network|load failed/i.test(message)) return 'off';
+  if (/no está registrada/i.test(message)) return 'unregistered';
+  if (/no coincide con la llave/i.test(message)) return 'mismatch';
+  return 'other';
+}
+
+/** true si el Core contesta. La página puede estar a la vista desde la copia guardada con Janus apagado. */
+export async function coreAnswers(request = fetch) {
+  try { return (await request('/health', { cache: 'no-store', signal: AbortSignal.timeout(4000) })).ok; } catch { return false; }
+}
+
 function openDb() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);

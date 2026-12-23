@@ -1,3 +1,9 @@
+## 23-dic-2026 · Entrar en la tablet cuando JANUS está apagado
+
+**Caso real (fotos del Founder, 20:15):** «Identificarme» decía «No he podido verificar este dispositivo» y «Vincular este dispositivo» estaba siempre a la vista. Causa probable, por el icono de Termux ausente: Android había cerrado Termux y Chrome mostraba la copia guardada. Reproducido con el Core apagado; falta el registro de la tablet para confirmarlo.
+**Corregido:** la dashboard dice que JANUS está apagado, espera y termina sola la entrada pedida. Cada fallo tiene su texto (apagado, llave sin registrar, llave distinta). «Vincular» solo aparece si falta la llave. Abrir Termux arranca JANUS sin escribir nada (`scripts/tablet/autostart.mjs`, un bloque en `~/.bashrc`; `JANUS_AUTOSTART=off` lo desactiva). Un candado antiguo ya no impide arrancar. Caché PWA v54.
+**No comprobado:** la Samsung y por qué Android cerró Termux.
+
 ## 23-dic-2026 · 3 Kings en Hostinger
 
 `https://3kings.infinityseed.group` publicado con OK del Founder. En `config/ecosystem.json`, 3 Kings pasa de publicación manual a Hostinger: JANUS puede cambiar sus textos y publicarlos con aprobación, igual que en JP. Detalle en el HANDOFF de `infinity-chatbox-platform`.

@@ -27,6 +27,8 @@ rotate_log() {
 # Una sola instancia: si el candado existe y su proceso sigue vivo, no se arranca otra.
 if ! mkdir "$LOCK" 2>/dev/null; then
   OLD="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  # Tras un cierre brusco, Android puede dar ese mismo número a otro programa: entonces el candado ya no vale.
+  if [ -n "$OLD" ] && [ -r "/proc/$OLD/cmdline" ] && ! grep -qa 'start-janus' "/proc/$OLD/cmdline"; then OLD=""; fi
   if [ -n "$OLD" ] && kill -0 "$OLD" 2>/dev/null; then
     echo "Janus ya está en marcha (proceso $OLD)."
     exit 0

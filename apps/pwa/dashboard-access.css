@@ -209,3 +209,5 @@
   .janus-access-links{display:grid;grid-template-columns:1fr 1fr;inline-size:min(88vw,440px);max-width:none;max-block-size:calc(100dvh - 160px);overflow:hidden auto;overscroll-behavior:contain}
   .janus-access-links>:not(button,a){grid-column:1/-1}
 }
+/* «Vincular este dispositivo» solo aparece cuando de verdad hace falta: el estilo de botón anulaba su hidden. */
+[data-founder-setup][hidden]{display:none!important}

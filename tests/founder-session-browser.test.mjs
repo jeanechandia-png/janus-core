@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyIssuedSession } from '../apps/pwa/founder-session.js';
+import { authFailure, coreAnswers, explainAuthError, verifyIssuedSession } from '../apps/pwa/founder-session.js';
 const session = { token:'janus_auth_'+'a'.repeat(43), principal:{id:'founder',role:'founder_director'} };
 test('fresh browser session is verified against the active Core before storage', async () => {
   let count=0;
@@ -18,4 +18,12 @@ test('fresh browser session is verified against the active Core before storage',
 test('expired or wrong-role sessions do not become browser sessions', async () => {
   await assert.rejects(verifyIssuedSession(session,'founder',async()=>new Response('{}',{status:401})));
   await assert.rejects(verifyIssuedSession(session,'founder',async()=>new Response(JSON.stringify({ok:true,principal:{id:'founder',role:'operator'}}),{status:200})));
+});
+test('un Core apagado no se confunde con una llave rechazada', async () => {
+  assert.equal(authFailure(new TypeError('Failed to fetch')), 'off');
+  assert.equal(authFailure(new Error(explainAuthError(409, 'credential_unavailable'))), 'unregistered');
+  assert.equal(authFailure(new Error(explainAuthError(401, 'Signature verification failed'))), 'mismatch');
+  assert.equal(authFailure(new Error('Challenge expired')), 'other');
+  assert.equal(await coreAnswers(async () => { throw new TypeError('Failed to fetch'); }), false);
+  assert.equal(await coreAnswers(async () => new Response('{}', { status: 200 })), true);
 });

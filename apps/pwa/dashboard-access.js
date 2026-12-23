@@ -2,7 +2,7 @@ import { mountAppInstall } from './app-install.js';
 import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { authHeaders, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
+import { authFailure, authHeaders, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
 import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
@@ -284,21 +284,45 @@ document.addEventListener('click', async event => {
     founderNotice = ''; menu.open = false;
     founderSessionChanged();
   } catch (error) {
-    const missing = /no está registrada/i.test(String(error?.message || ''));
-    showFounderSetup = missing;
-    founderNotice = missing
+    const cause = authFailure(error);
+    showFounderSetup = cause === 'unregistered';
+    if (cause === 'off') waitForCore(true);
+    else founderNotice = cause === 'unregistered'
       ? founderCopy('Esta llave aún no está registrada en JANUS.', 'Deze sleutel is nog niet geregistreerd in JANUS.')
-      : founderCopy('No he podido verificar este dispositivo.', 'Dit apparaat kon niet worden geverifieerd.');
+      : cause === 'mismatch'
+        ? founderCopy('La llave de este navegador no es la registrada en JANUS.', 'De sleutel van deze browser is niet de sleutel die in JANUS staat.')
+        : founderCopy('No se pudo entrar. Vuelve a tocar «Identificarme».', 'Inloggen mislukt. Tik opnieuw op “Inloggen”.');
   } finally {
     founderAuthBusy = false;
     if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
     paintFounderEntry();
   }
 });
+// Janus apagado no es un problema de la llave: se dice tal cual y, al volver, se termina la entrada que se pidió.
+let coreWait = 0, enterWhenBack = false;
+function waitForCore(enter = false) {
+  enterWhenBack ||= enter;
+  founderNotice = ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? founderCopy('JANUS está apagado. Abre la app Termux un momento y vuelve aquí.', 'JANUS staat uit. Open even de app Termux en kom hier terug.')
+    : founderCopy('JANUS no responde. Comprueba que la tablet esté encendida.', 'JANUS antwoordt niet. Controleer of de tablet aanstaat.');
+  if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
+  paintFounderEntry();
+  if (coreWait) return;
+  coreWait = setInterval(async () => {
+    if (document.hidden || !await coreAnswers() || !coreWait) return;
+    clearInterval(coreWait); coreWait = 0;
+    founderNotice = ''; status.textContent = '';
+    const resume = enterWhenBack; enterWhenBack = false;
+    paintFounderEntry();
+    if (resume) linkNodes.get('signIn').click();
+    else founderSessionChanged();
+  }, 3000);
+}
+async function noticeIfCoreIsOff() { if (!document.hidden && !coreWait && !await coreAnswers()) waitForCore(); }
 document.addEventListener('janus:language-changed', paintFounderEntry);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  founderCheckedToken = null; void checkFounderEntry();
+  founderCheckedToken = null; void checkFounderEntry(); void noticeIfCoreIsOff();
 });
 
 function mountInExistingHeader() {
@@ -323,6 +347,7 @@ if (app) {
   mountInExistingHeader();
   mountTeamCard();
   void checkFounderEntry();
+  void noticeIfCoreIsOff();
 }
 
 addEventListener('janus:knowledge-applied', (event) => {
