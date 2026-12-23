@@ -90,6 +90,8 @@ test('supervisor: pasa la configuración, reinicia el runtime si se cae, admite 
     // Runtime de mentira: anota con qué variables se le llama y se cae enseguida.
     writeFileSync(join(app, 'scripts', 'start-local.mjs'), `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(marks)}, [process.env.PORT, process.env.JANUS_ENV_FILE].join('|') + '\\n');\nprocess.exit(1);\n`);
     const env = { ...process.env, HOME: dir, JANUS_APP_DIR: app, JANUS_DATA_DIR: join(dir, 'data'), JANUS_SECRETS_DIR: join(dir, 'sec'), JANUS_BACKUP_EVERY_S: '0', JANUS_UPDATE_EVERY_S: '0', JANUS_RESTART_MAX_S: '1', PORT: '8799' };
+    // Candado de un cierre brusco cuyo número pertenece ahora a otro programa (esta misma prueba): no debe impedir arrancar.
+    if (existsSync('/proc/self/cmdline')) { mkdirSync(join(dir, 'data', 'janus.lock'), { recursive: true }); writeFileSync(join(dir, 'data', 'janus.lock', 'pid'), String(process.pid)); }
     const supervisor = spawn('sh', [join(kit, 'start-janus.sh')], { env, stdio: 'ignore' });
     await sleep(3500);
 
