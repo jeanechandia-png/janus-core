@@ -9,7 +9,6 @@
 // - Se apaga al ocultar la app, al cerrar la página, si la cámara se corta o si falla el reconocedor.
 // - Zoom bimanual: no disponible en la tablet (la maqueta aprobada no se escala); se informa, no se simula.
 import { createVisionController, handObservation } from './vision-gesture.js';
-import { authHeaders } from './founder-session.js';
 
 const TEXT = {
   es: {
@@ -245,7 +244,7 @@ export async function prepareVisionAssets(headers = {}, fetchImpl = fetch) {
 const FRAME_MS = 80; // ~12 fps: suficiente para el motor (umbrales de 180–600 ms) y prudente con la batería.
 
 /** Arranca cámara + worker + motor. Devuelve { stop }. Nunca arranca sin una llamada explícita. */
-export async function startTabletVision({ doc = document, win = window, status, cursor, lang = () => 'es', headers = {}, onStop = () => {} } = {}) {
+export async function startTabletVision({ doc = document, win = window, status, cursor, lang = () => 'es', headers = {}, authHeaders, onStop = () => {} } = {}) {
   const say = (key) => { if (status) status.textContent = visionText(lang(), key); };
   if (!win.navigator?.mediaDevices?.getUserMedia || typeof win.Worker !== 'function' || typeof win.createImageBitmap !== 'function') {
     say('unsupported'); return null;
@@ -269,7 +268,7 @@ export async function startTabletVision({ doc = document, win = window, status, 
   // Tiempos de una mano real ante una tablet: pinza ágil y margen para que abrir una pestaña pesada no corte el control.
   const controller = createVisionController({ pinchHoldMs: 240, staleMs: 1500, scrollMs: 70, scrollHold: true, media: true });
   const tracker = createHandTracker();
-  const applier = createIntentApplier({ doc, win, cursor, status, lang, media: createTvMedia(() => authHeaders()) });
+  const applier = createIntentApplier({ doc, win, cursor, status, lang, media: createTvMedia(() => (typeof authHeaders === 'function' ? authHeaders() : headers)) });
   // Las ventanas de Janus se abren en la capa superior del navegador: el cursor y el aviso suben con ellas.
   const layer = [cursor, status?.element].filter((node) => typeof node?.showPopover === 'function');
   let fronts = -1;

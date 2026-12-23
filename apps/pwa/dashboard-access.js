@@ -167,7 +167,7 @@ gestures.addEventListener('click', async () => {
       },
     };
     gestureSession = await startTabletVision({
-      status: mirror, cursor: gestureCursor, headers: authHeaders(), lang: () => currentLanguage('founder'),
+      status: mirror, cursor: gestureCursor, headers: authHeaders(), authHeaders, lang: () => currentLanguage('founder'),
       onStop: () => {
         gestureSession = null; gestures.setAttribute('aria-pressed', 'false');
         gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 4000);
