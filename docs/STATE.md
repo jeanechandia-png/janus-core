@@ -16,7 +16,11 @@
 - Prueba nueva de medidas: `prototypes/dashboard/tests/pantallas.cjs` recorre todas las pestañas en seis tamaños (teléfono, tablet y computadora, vertical y horizontal), incluida en CI.
 
 **Pendiente en la Samsung:** aviso de prueba con la app cerrada, emparejar `/kendra`, gestos y voz. La conversación libre necesita un modelo configurado; en esa tablet no hay ninguno.
-**Siguiente (órdenes del 23-12):** 1) control del hogar: LSC Smart Connect de Action (luces, calefacción, ventilador, terraza, cámaras), televisor y barra Samsung, PlayStation 5, altavoces Harman Kardon y JBL, dron Potensic Atom 2; reutilizar `packages/modules/home-scenes` y conectar `homeExecutor` en `apps/runtime/server.ts`. 2) sincronizar JANUS con el ecosistema (chatboxes, landings) y publicar por voz o texto.
+**Control del hogar (Core 23-12):** órdenes por voz o texto del Founder y pestaña «Casa» con aparatos reales, estado confirmado por lectura, escenas, televisor Samsung y cámaras. Piezas: `packages/modules/home-scenes/src/command.ts` (entiende la orden), `packages/adapters/src/{tuya-client,samsung-tv,home-hub}.ts`, `/api/home`, `apps/pwa/founder-casa.js`. Alta única en Termux: `node scripts/tablet/connect-home.mjs` (guía en `docs/home-control.md`). Kendra solo luz, ventilador y calefacción que su tutor permita. Probado con nube y televisor simulados; **sin probar con los aparatos reales del Founder**.
+
+**Corregido por la revisión automática:** A y B muestran las mismas pestañas en cada vista, nombre del compañero legible en B y pestañas en fila propia en tablet vertical. Para medir el contraste en local hace falta `SHARP_MODULE`; sin ella esa parte de `skin.cjs` se omite.
+
+**Siguiente (órdenes del 23-12):** 1) alta de la casa con el Founder y ajuste a sus aparatos. 2) sincronizar JANUS con el ecosistema (chatboxes, landings) y publicar por voz o texto. 3) llevar la isla de chat a mitad de tamaño y lectura completa en tablet al resto de productos.
 
 ## 22-dic-2026 · Recordatorios del Founder, gestos sin Termux y respuesta visible en A/B · PR #98
 

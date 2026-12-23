@@ -230,3 +230,9 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
 /* Con la tarjeta de datos reales delante, cada fila toma la altura de su contenido: nada se monta. */
 @media (min-width:47.51em) and (min-height:31.26em){#view .vb:has(>.cd [data-founder-live]){grid-template-rows:none;grid-auto-rows:max-content}}
 @media (min-width:47.51em) and (min-height:31.26em){#view .vb .cd>.lb{font-size:22px}}
+@media (min-width:47.51em) and (min-height:31.26em){#view .vh .tabs{gap:4px}#view .vh .tb-more{min-width:64px}}
+.stage.b #view .cpov .cpname b{color:#ffe2a0!important}.stage.b #view .vb .cpov .cpname small.mono{color:#e9dfca!important;font-size:12px}
+.stage.b .cpov .cpname{background:rgba(10,8,6,.86)!important}
+@media (min-width:47.51em) and (min-height:31.26em){#view .vb.vb-casa:has([data-home-live]){grid-template-rows:none!important;grid-auto-rows:max-content}#view .vb.vb-casa>.cd,#view .vb.vb-casa>.cd>.pb{overflow:visible!important;max-height:none!important}}
+@media (min-width:47.51em) and (max-width:64em) and (orientation:portrait){#view .vh{flex-wrap:wrap;height:auto!important;min-height:0}#view .vh>.tabs{order:9;flex:1 0 100%!important}}
+#view .vb.vb-casa>.cd>.pb{justify-content:flex-start!important;align-content:start!important}#view .vb.vb-casa>.cd{align-content:start;justify-content:flex-start}

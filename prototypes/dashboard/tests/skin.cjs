@@ -42,6 +42,9 @@ async function contrast(page, size) {
       if (/^[\p{Extended_Pictographic}\s‍️]+$/u.test(t)) continue;       // emoji
       const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
       if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.right < 0 || b.top > innerHeight || b.left > innerWidth) continue;
+      const my = b.top + b.height / 2; let corta = my > innerHeight;                  // recortado por el borde de su panel: no hay píxeles que medir
+      for (let q = el.parentElement; q && !corta; q = q.parentElement) if (getComputedStyle(q).overflowY !== 'visible') { const k = q.getBoundingClientRect(); corta = my > k.bottom || my < k.top; }
+      if (corta) continue;
       if (b.left < 0 || b.right > innerWidth) continue;                              // asomado por el borde de una tira que se desplaza (se muestra recortado a propósito)
       const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2)), Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2)));
       if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;  // tapado por otra capa

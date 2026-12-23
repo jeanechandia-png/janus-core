@@ -92,6 +92,8 @@ function fitTabs() {
     more = document.createElement('span'); more.className = 'tb2 tb-more'; more.setAttribute('data-act', 'tabsAll'); more.setAttribute('role', 'button'); more.tabIndex = 0;
     more.innerHTML = '<i>' + iconSvg('🧩') + '</i><em class="mono">' + esc(ft('Más')) + '</em>'; nav.append(more);
   }
+  // El título ocupa lo mismo en A y en B: ambas muestran siempre las mismas pestañas.
+  const vt = nav.parentElement.querySelector(':scope>.vt'); if (vt) vt.style.minWidth = isPhone() ? '' : ((vt.dataset.jg || vt.textContent).length * 1.35) + 'rem';
   const tabs = Array.from(nav.querySelectorAll('.tb2:not(.tb-more)'));
   tabs.forEach((t) => t.classList.remove('tb-off')); more.classList.add('tb-off');
   const over = () => nav.scrollWidth > nav.clientWidth;

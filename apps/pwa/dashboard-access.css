@@ -160,3 +160,15 @@
 .jh-shell .janus-access-menu>summary{width:50px;height:50px;color:#fff!important;border-color:#6ce1ff;font-weight:900;text-shadow:0 1px 2px #0009;background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76)!important;box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 4px 0 #020d31,0 6px 11px #0006}
 .jh-shell .janus-team-panel.b3d{flex-direction:row;align-items:center;gap:8px;padding:6px 14px}
 .jh-shell .janus-team-panel.b3d .jtp-icon{width:34px;height:34px;margin:0}
+/* Casa real del Founder: una fila por aparato, botones enteros, sin desplazamiento lateral. */
+.jcasa-d{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.jcasa-d .tx{flex:1 1 12em;min-width:0;overflow-wrap:anywhere}
+.jcasa-d .tx b,.jcasa-d .tx small{display:block;font-size:18px;line-height:1.35}
+.jcasa-d .tx small{font-size:16px}
+.jcasa-c{display:flex;flex-wrap:wrap;gap:8px}
+#view button.jcasa-b{border:0;cursor:pointer;padding-inline:16px;width:auto}
+#view button.jcasa-b:disabled{opacity:.55;cursor:progress}
+.jcasa-cam{border:0;border-radius:22px;padding:18px;width:min(94vw,960px);max-height:94vh;box-sizing:border-box;background:#0d1626;color:#fff;font:600 18px/1.4 Inter,system-ui,sans-serif}
+.jcasa-cam::backdrop{background:rgba(2,6,14,.8)}
+.jcasa-cam video{display:block;width:100%;max-height:70vh;margin:12px 0;border-radius:14px;background:#000}
+.jcasa-cam .btn2{min-height:48px;padding:0 22px;border-radius:14px;border:1px solid #6fb2ff;background:linear-gradient(#2f7be0,#1149a4);color:#fff;font:700 17px Inter,system-ui,sans-serif}

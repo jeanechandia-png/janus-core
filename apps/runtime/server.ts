@@ -7,6 +7,10 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ChatCompletionsModelAdapter } from '../../packages/adapters/src/chat-completions-model-adapter.js';
 import { GitHubAdapter } from '../../packages/adapters/src/github-adapter.js';
+import { HomeHub, describeHomeResults, type HomeThingState } from '../../packages/adapters/src/home-hub.js';
+import { TuyaClient, TUYA_REGIONS, type TuyaRegion } from '../../packages/adapters/src/tuya-client.js';
+import { parseHomeOrder, type HomeOrder, type ThingAction } from '../../packages/modules/home-scenes/src/command.js';
+import { planScene, SCENES, type Device as SceneDevice, type SceneId } from '../../packages/modules/home-scenes/src/index.js';
 import { NetlifyDeployAdapter } from '../../packages/adapters/src/netlify-deploy-adapter.js';
 import { AsanaAdapter } from '../../packages/adapters/src/asana-adapter.js';
 import { VercelAdapter } from '../../packages/adapters/src/vercel-adapter.js';
@@ -2971,6 +2975,53 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
     + (intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
 }
 
+/** Casa del Founder por voz o texto. Solo su sesión: una voz reconocida como de otra persona no manda en la casa. */
+function homeSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const order = parseHomeOrder(command, homeHub.things());
+  if (!order) return null;
+  return [{ id: 'home', label: 'Tu casa', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = !principal ? 'Para manejar la casa necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'La casa solo la manejo cuando me lo pide su dueño.' : (await runHomeOrder(order)).message;
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
+}
+
+const homeStateLine = (name: string, state: HomeThingState | undefined) => `${name}: ${!state?.online ? 'sin conexión' : [state.on === undefined ? '' : state.on ? 'encendido' : 'apagado',
+  state.temp === undefined ? '' : `a ${String(state.temp).replace('.', ',')}°`, state.current === undefined ? '' : `(hay ${String(state.current).replace('.', ',')}°)`].filter(Boolean).join(' ') || 'conectado'}`;
+
+async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string }> {
+  try {
+    if (order.type === 'ask') return { message: order.message };
+    if (order.type === 'unconnected') return { message: order.what === 'tv' ? 'La tele todavía no está conectada a Janus. Se enlaza una sola vez desde Termux.' : 'Tu casa todavía no está conectada a Janus. Se enlaza una sola vez desde Termux.' };
+    if (order.type === 'tv') return { message: await homeHub.tv(order.key, order.times) };
+    if (order.type === 'camera') return { message: `Ábrela en Casa → ${order.name} → «Ver».`, cameraId: order.deviceId };
+    const things = homeHub.things();
+    if (order.type === 'status') {
+      const states = await homeHub.states(true);
+      return { message: things.map((thing) => homeStateLine(thing.name, states[thing.id])).join('\n') };
+    }
+    let actions: ThingAction[], done: string;
+    if (order.type === 'scene') {
+      // Un enchufe sin etiqueta puede alimentar una nevera o el módem: las escenas nunca lo tocan.
+      const scenic = things.filter((thing) => ['light', 'heater', 'thermostat', 'fan'].includes(thing.kind) || (thing.kind === 'plug' && (thing.tags ?? []).some((tag) => ['ambiente', 'navidad', 'noche', 'despertar', 'luz'].includes(tag))));
+      const states = await homeHub.states(true);
+      const known = Object.fromEntries(Object.entries(states).filter(([, state]) => state.on !== undefined || state.temp !== undefined).map(([id, state]) => [id, { on: state.on ?? false, ...(state.temp === undefined ? {} : { temp: state.temp }), ...(state.brightness === undefined ? {} : { brightness: state.brightness }) }]));
+      const local = localDateTime(new Date().toISOString(), timeZone);
+      actions = planScene(order.scene, scenic as unknown as SceneDevice[], known, { now: new Date(`${local.date}T${local.time}:00`) })
+        .map((action): ThingAction => action.cmd === 'on' || action.cmd === 'off' ? { deviceId: action.deviceId, cmd: action.cmd } : { deviceId: action.deviceId, cmd: action.cmd, value: action.value ?? 100 })
+        .filter((action) => action.cmd !== 'setTemp' || Boolean(things.find((thing) => thing.id === action.deviceId)?.controls?.temp));
+      done = `${SCENES[order.scene].label}: listo.`;
+      if (!actions.length) return { message: `${SCENES[order.scene].label}: ya estaba así o no hay aparatos preparados para esa escena.` };
+    } else {
+      actions = order.actions;
+      const first = actions[0]!, what = order.names.slice(0, 4).join(', ') + (order.names.length > 4 ? ` y ${order.names.length - 4} más` : '');
+      done = `${what}: ${first.cmd === 'on' ? 'encendido' : first.cmd === 'off' ? 'apagado' : first.cmd === 'brightness' ? `brillo al ${first.value} %` : first.cmd === 'setTemp' ? `a ${String(first.value).replace('.', ',')}°` : (first.value ?? 0) > 0 ? 'un grado más' : 'un grado menos'}.`;
+    }
+    return { message: describeHomeResults(await homeHub.execute(actions), done) };
+  } catch (error) { return { message: error instanceof Error ? error.message : 'No pude hacerlo ahora.' }; }
+}
+
 async function prepareSteps(command: string, runId: string): Promise<JanusStep[] | null> {
   await productIncidentSync.refreshIfDue();
   const projectLink = runProjects.get(runId);
@@ -3686,6 +3737,7 @@ function startRun(
         // Only high-confidence, non-sensitive corrections are applied; the rest wait for the human.
         const planningText = interpretation.interpretedText;
         steps = reminderSteps(planningText, runId, authorityContext?.principal)
+          ?? homeSteps(planningText, runId, authorityContext?.principal)
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
       } catch (error) {
         const resolution = runBlockerResolutions.get(runId);
@@ -4079,8 +4131,12 @@ function serveStatic(pathname: string, response: ServerResponse): void {
 // ── Dashboard de la niña (módulo kid-dashboard) ───────────────────────────────────────────────────────────────────
 // Inventario doméstico: archivo local fuera de Git (config/home-devices.local.json). Sin archivo → sin dispositivos.
 const HOME_KINDS: readonly HomeDeviceKind[] = ['light', 'plug', 'fan', 'heater', 'thermostat'];
+const homeDevicesPath = process.env.JANUS_HOME_DEVICES_PATH?.trim() || join(process.cwd(), 'config', 'home-devices.local.json');
+const tuyaId = process.env.JANUS_TUYA_CLIENT_ID?.trim(), tuyaSecret = process.env.JANUS_TUYA_CLIENT_SECRET?.trim();
+const tuyaRegion = (Object.keys(TUYA_REGIONS) as TuyaRegion[]).find((region) => region === process.env.JANUS_TUYA_REGION?.trim()) ?? 'eu';
+const homeHub = new HomeHub({ path: homeDevicesPath, ...(tuyaId && tuyaSecret ? { tuya: new TuyaClient({ clientId: tuyaId, secret: tuyaSecret, region: tuyaRegion, ...(process.env.JANUS_TUYA_BASE_URL?.trim() ? { baseUrl: process.env.JANUS_TUYA_BASE_URL.trim() } : {}) }) } : {}), ...(process.env.JANUS_SAMSUNG_TV_TOKEN?.trim() ? { tvToken: process.env.JANUS_SAMSUNG_TV_TOKEN.trim() } : {}) });
 function loadHomeInventory(): HomeDevice[] {
-  const path = process.env.JANUS_HOME_DEVICES_PATH?.trim() || join(process.cwd(), 'config', 'home-devices.local.json');
+  const path = homeDevicesPath;
   try {
     if (!existsSync(path)) return [];
     const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
@@ -4113,7 +4169,8 @@ const handleKidRoute = createKidRoutes({
   ...(modelGateway && !kidChatModelOff ? { model: modelGateway } : {}),
   homeInventory: loadHomeInventory,
   notifyGuardians: (title, body, tag) => pushToFounders(title, body, tag),
-  // homeExecutor: pendiente (necesita credenciales Tuya y el inventario real) → las órdenes de la casa quedan en modo latente.
+  // Kendra: solo luz, ventilador y calefacción que su tutor permita. Sin credenciales, las órdenes quedan en modo latente.
+  ...(tuyaId && tuyaSecret ? { homeExecutor: { execute: async (actions) => { const results = await homeHub.execute(actions.map((action): ThingAction => action.cmd === 'setTemp' ? { deviceId: action.deviceId, cmd: 'setTemp', value: action.value ?? 19 } : { deviceId: action.deviceId, cmd: action.cmd })); return { ok: results.length > 0 && results.every((item) => item.ok) }; } } } : {}),
   ...(kidWeatherOff ? {} : { weather: (input) => fetchHourlyForecast(input) }),
   companions: CREATURES.map((creature) => ({ id: creature.id, name: creature.defaultName, primary: creature.palette.primary, glow: creature.palette.glow, catchphrase: creature.catchphrases[0] ?? '', catchphrases: creature.catchphrases })),
   ...(timeZone ? { defaultTimeZone: timeZone } : {}),
@@ -6399,6 +6456,36 @@ const server = createServer(async (request, response) => {
     } catch(error) { json(response,authErrorStatus(error),authErrorBody(error)); }
     return;
   }
+  // La casa del Founder: aparatos reales, escenas, televisor y cámaras. Solo su sesión.
+  if (url.pathname === '/api/home' && (request.method === 'GET' || request.method === 'POST')) {
+    try {
+      requireFounderAuthority(request);
+      const things = homeHub.things();
+      if (request.method === 'GET') {
+        let states: Record<string, HomeThingState> = {}, problem = '';
+        try { states = await homeHub.states(); } catch (error) { problem = error instanceof Error ? error.message : 'Sin respuesta.'; }
+        json(response, 200, { ok: true, connected: things.length > 0, ...(problem ? { problem } : {}),
+          scenes: Object.entries(SCENES).map(([id, scene]) => ({ id, label: scene.label })),
+          devices: things.map((thing) => ({ id: thing.id, name: thing.name, room: thing.room, kind: thing.kind, canSwitch: thing.kind === 'tv' || Boolean(thing.controls?.switch), canTemp: Boolean(thing.controls?.temp), ps5: Boolean(thing.ps5Input), ...(states[thing.id] ?? { online: false }) })) });
+        return;
+      }
+      const body = await readJson(request);
+      const target = things.find((thing) => thing.id === body.id);
+      if (body.camera === true && target) { json(response, 200, { ok: true, url: await homeHub.camera(target.id) }); return; }
+      let order: HomeOrder | null = null;
+      if (typeof body.scene === 'string' && Object.hasOwn(SCENES, body.scene)) order = things.length ? { type: 'scene', scene: body.scene as SceneId } : { type: 'unconnected', what: 'casa' };
+      else if (target?.kind === 'tv' && typeof body.key === 'string' && ['on', 'off', 'volumeUp', 'volumeDown', 'mute', 'play', 'pause', 'home', 'ps5', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4', 'youtube', 'netflix'].includes(body.key)) order = { type: 'tv', key: body.key as Extract<HomeOrder, { type: 'tv' }>['key'], times: body.key.startsWith('volume') ? 2 : 1 };
+      else if (target && (body.cmd === 'on' || body.cmd === 'off')) order = { type: 'devices', names: [target.name], actions: [{ deviceId: target.id, cmd: body.cmd }] };
+      else if (target && body.cmd === 'stepTemp' && (body.value === 1 || body.value === -1)) order = { type: 'devices', names: [target.name], actions: [{ deviceId: target.id, cmd: 'stepTemp', value: body.value }] };
+      if (!order) { json(response, 400, { ok: false, error: 'Orden no válida.' }); return; }
+      json(response, 200, { ok: true, message: (await runHomeOrder(order)).message });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TuyaError') json(response, 502, { ok: false, error: error.message });
+      else json(response, authErrorStatus(error), authErrorBody(error));
+    }
+    return;
+  }
+
   if (request.method === 'GET' && url.pathname === '/api/founder/home-summary') {
     try {
       const { principal } = requireFounderAuthority(request);
