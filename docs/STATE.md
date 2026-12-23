@@ -5,6 +5,19 @@
 También se cortaban los botones de la cabecera cuando aparecía «Aprobar»: ahora bajan a su propia fila.
 **QA:** `npm test` 1049 correctas; `tablet:browser` 21/21, con contraste y recorte medidos y un corte real de sesión durante la conexión.
 
+## 23-dic-2026 · Janus lee fotos, PDF y documentos, y reconoce la cara de su dueño
+
+Orden Founder (23-12): nada de «guardado pero no leído» ni «reconocimiento pendiente»; terminarlo.
+**Leer** (`packages/modules/file-reader`, `packages/adapters/src/pdf-text.ts`, `apps/runtime/file-reader-runtime.ts`, `POST /api/attachments/:id/read`): lo que se envía con «+» se lee al enviarlo; en Archivos hay «Leer» y se puede preguntar. Por voz o texto: «lee la última foto», «¿qué dice el PDF …?», y durante diez minutos «¿y cuándo vence?». Word, Excel, PowerPoint, texto y PDF con texto se abren en la tablet; fotos y PDF escaneados los mira la IA conectada. Sin IA enseña el texto y dice qué falta conectar.
+**Seguro:** el contenido viaja cercado como datos; nada escrito dentro de un archivo crea una orden. El PDF se abre en un hilo aparte con límite de tiempo, páginas y memoria. Un proyecto «solo modelo propio» y el modo sin conexión se respetan. Foto grande o de iPhone: el navegador hace una copia JPEG de 2000 px (`PUT …/view`); el original no cambia.
+**Cara** (`packages/modules/face-id` 1.1.0, `apps/pwa/face-tablet.js`, `face-tablet-worker.js`, `/api/identity/face/me`): ☰ → «Reconocer mi cara», una vez y con permiso expreso. Después, al abrir la app, una mirada breve y «Hola, Jean. Te he reconocido». Se calcula en el propio navegador con la misma CSP que los gestos; al Core llegan 128 números, nunca una foto, y solo queda una plantilla cifrada. «Olvidar mi cara» la borra. La llave de la bóveda se crea sola.
+**Qué no hace:** no abre sesión ni autoriza (una foto podría engañar a la cámara); pagar, dar acceso, borrar o abrir la puerta siguen con el Face ID del aparato. A otra persona no se la nombra ni se la guarda. Sin permiso de cámara previo, al abrir no se pide.
+**Umbral medido:** 20 caras, 190 parejas; personas distintas de una misma foto llegan a 0,924 de coseno, así que el límite habitual de la librería las confundiría. Se exige 0,945 con tres tomas promediadas. No está calibrado con la cara del Founder: si no le reconoce, «Volver a aprender mi cara».
+**QA:** `tests/file-reader.test.ts`, `tests/face-tablet.test.ts`, `redes-pagos.cjs`. Chromium con cámara simulada y los modelos reales (fuera del repo): alta, otra luz, otra persona, dos personas y cámara soltada. Caché PWA v58.
+**Dependencias:** `unpdf` 3.1.0 (MIT). `@vladmandic/face-api` 1.7.15 (MIT, archivado en 2025) se descarga verificado a la tablet, unos 13 MB, no entra en Git; la licencia de los pesos aparte de la del paquete está por confirmar.
+**No comprobado:** lectura con la cuenta de IA real, cámara y velocidad en la Samsung, y fotos HEIC de verdad.
+**Límites:** sin borrado de archivos (tope 500 MB). Office antiguo (.doc, .xls, .ppt) no se lee. HEIC solo se prepara en un navegador que sepa abrirlo (Safari sí).
+
 ## 23-dic-2026 · Correo real con lista prioritaria, y Archivos para subir y bajar
 
 Orden Founder (23-12): ver sus cuatro buzones, el seguimiento de los correos prioritarios y poder subir y descargar archivos.
@@ -15,7 +28,7 @@ Orden Founder (23-12): ver sus cuatro buzones, el seguimiento de los correos pri
 **Archivos** (`src/archivos.js`, `GET /api/attachments`): el mismo almacén del «+»; lista, subida y descarga. El «+» sube ahora el original y lo manda aparte de la orden.
 **Coherencia:** «Prioridades» enseña los correos reales en cuanto hay un buzón (la muestra desaparece); se retira `vendor/mail-hub.js`. Esta rama contiene el PR #107 (Redes, Pagos, voces). Caché PWA v57. Dependencia nueva: `postal-mime` (MIT-0, sin dependencias).
 **No comprobado:** buzones reales de Google y iCloud, y la descarga en la Samsung.
-**Límites:** JANUS guarda fotos y PDF, pero todavía no lee su contenido. No hay borrado de archivos. Microsoft/Outlook no está cubierto.
+**Límites:** No hay borrado de archivos. Microsoft/Outlook no está cubierto.
 **Solo el Founder:** crear una contraseña de app en cada cuenta y pegarla en Conexiones.
 
 ## 23-dic-2026 · Redes, Pagos, reparto sin huecos y voces a la vista

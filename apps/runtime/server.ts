@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -52,6 +52,8 @@ import { GoogleWorkspaceAdapter } from '../../packages/adapters/src/google-works
 import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
 import { MailRuntime } from './mail-runtime.js';
+import { FileReaderRuntime } from './file-reader-runtime.js';
+import { userTextOutsideAttachmentBlock } from '../../packages/orchestrator/src/attachment-block.js';
 import { MetaInsightsAdapter } from '../../packages/adapters/src/meta-insights-adapter.js';
 import { ThreadsInsightsAdapter } from '../../packages/adapters/src/threads-insights-adapter.js';
 import { YouTubeInsightsAdapter } from '../../packages/adapters/src/youtube-insights-adapter.js';
@@ -316,7 +318,7 @@ import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gatewa
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
 import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
-import { VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
+import { FACE_TABLET_FILES, VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, faceTabletAssetsDir, verifyVisionTabletAssets, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
 import { BusinessKnowledgeToolAdapter } from '../../packages/adapters/src/business-knowledge-tool-adapter.js';
@@ -327,6 +329,7 @@ import {
   classifyScan,
   describeAttachmentsForMessage,
   isAttachmentId,
+  MAX_VIEW_BYTES,
   stripAttachmentMarkers,
   type AttachmentSource,
 } from '../../packages/modules/chat-attachments/src/index.js';
@@ -342,7 +345,8 @@ import { InfinityInterpreterToolAdapter } from '../../packages/adapters/src/infi
 import { createSpeakerRecognition, type SpeakerRecognitionRuntime } from '../../packages/adapters/src/speaker-recognition-adapter.js';
 import { policyForSpeaker, restrictBlueprintTools } from '../../packages/core/src/speaker-policy.js';
 import { fuseIdentityHints } from '../../packages/core/src/identity-fusion.js';
-import { createFaceRecognition, type FaceHint, type FaceRecognitionRuntime } from '../../packages/adapters/src/face-recognition-adapter.js';
+import { createFaceRecognition, deviceFaceSamples, hintFromFaceIdentification, type FaceHint, type FaceRecognitionRuntime } from '../../packages/adapters/src/face-recognition-adapter.js';
+import { EnrollmentRejectedError } from '../../packages/modules/face-id/src/index.js';
 import { safeSpokenRunSummary } from '../../packages/voice/src/run-response.js';
 import { VoiceStreamServer } from '../../packages/voice/src/websocket-transport.js';
 import { VoiceAuthority, VoiceAuthorityError } from '../../packages/security/src/voice-authority.js';
@@ -372,14 +376,13 @@ const voiceCacheDir = process.env.JANUS_VOICE_CACHE_DIR ?? join(dirname(dbPath),
 // Gestos en la tablet: activos verificados por scripts/tablet/provision-vision.ts, fuera de Git (~/janus-data/vision-assets).
 const visionTabletAssets = visionTabletAssetsDir(process.env, dbPath);
 /** Prepara los gestos desde la propia dashboard (mismo aprovisionador verificado; sin escribir nada en Termux). Uno a la vez. */
-let visionPreparing: Promise<{ ok: boolean; error?: string }> | undefined;
-function prepareVisionTablet(): Promise<{ ok: boolean; error?: string }> {
-  visionPreparing ??= new Promise<{ ok: boolean; error?: string }>((resolvePrepare) => {
-    execFile(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../../scripts/tablet/provision-vision.ts', import.meta.url)), '--dir', visionTabletAssets],
+const visionPreparing: Partial<Record<'gestures' | 'face', Promise<{ ok: boolean; error?: string }>>> = {};
+function prepareVisionTablet(kit: 'gestures' | 'face' = 'gestures'): Promise<{ ok: boolean; error?: string }> {
+  return visionPreparing[kit] ??= new Promise<{ ok: boolean; error?: string }>((resolvePrepare) => {
+    execFile(process.execPath, ['--import', 'tsx', fileURLToPath(new URL('../../scripts/tablet/provision-vision.ts', import.meta.url)), '--kit', kit, '--dir', visionTabletAssets],
       { cwd: fileURLToPath(new URL('../../', import.meta.url)), timeout: 10 * 60_000 },
       (error, _stdout, stderr) => resolvePrepare(error ? { ok: false, error: stderr.trim().split('\n').pop()?.slice(0, 200) || 'No se pudo preparar' } : { ok: true }));
-  }).finally(() => { visionPreparing = undefined; });
-  return visionPreparing;
+  }).finally(() => { delete visionPreparing[kit]; });
 }
 const VOICE_CACHE_MAX_FILES = 400;
 // Adjuntos del chat («+»): junto a la base de datos (en la tablet: ~/janus-data/attachments). Tope total de espacio configurable.
@@ -859,6 +862,28 @@ if (process.env.JANUS_FACE_ID_ENABLED === 'true') {
   }
 }
 const householdStrict = process.env.JANUS_HOUSEHOLD_STRICT === 'true';
+// Cara del Founder calculada en su propia tablet: sin servicio aparte. La llave de su bóveda se crea sola y queda con las demás claves.
+const deviceFaceVaultPath = process.env.JANUS_FACE_VAULT_PATH ?? join(dbPath === ':memory:' || dbPath === '' ? attachmentsDir : dirname(dbPath), 'face-vault.enc.json');
+let deviceFaceOpening: Promise<FaceRecognitionRuntime | undefined> | undefined;
+function deviceFace(create = false): Promise<FaceRecognitionRuntime | undefined> {
+  if (faceRecognition) return Promise.resolve(faceRecognition);
+  const open = async (): Promise<FaceRecognitionRuntime | undefined> => {
+    if (faceRecognition) return faceRecognition;
+    let vaultKey = await credentialBroker.accessToken('face-vault').catch(() => undefined);
+    if (!vaultKey) {
+      if (!create) return undefined;
+      vaultKey = randomBytes(32).toString('base64');
+      await storeOwnerToken('face-vault', vaultKey);
+      // Sin su llave, una bóveda anterior ya no la puede abrir nadie: se empieza de nuevo.
+      rmSync(deviceFaceVaultPath, { force: true });
+    }
+    faceRecognition = createFaceRecognition({ vaultPath: deviceFaceVaultPath, vaultKey });
+    faceRecognitionState.state = 'available';
+    return faceRecognition;
+  };
+  deviceFaceOpening = (deviceFaceOpening ?? Promise.resolve(undefined)).then(open, open);
+  return deviceFaceOpening;
+}
 const FACE_PRESENCE_TTL_MS = 5 * 60 * 1000;
 const faceHints = new Map<string, { hint: FaceHint; at: number }>();
 function freshFaceHint(sessionId: string): FaceHint | undefined {
@@ -1175,6 +1200,12 @@ let runtimeBlueprint = resolveActiveRuntimeBlueprint(
 );
 
 const modelGateway = createConfiguredModelGateway();
+/** Adjuntos de una orden que acaba de entrar; los recoge su planificación. */
+const runFiles = new Map<string, string[]>();
+const fileReader = new FileReaderRuntime({
+  store: attachmentStore,
+  gateway: (localOnly) => (!localOnly && connectivity.state !== 'offline' ? modelGateway ?? null : modelGateway instanceof FallbackModelRouter ? modelGateway.only(['custom']) : configuredModelProviderIds[0] === 'custom' ? modelGateway ?? null : null),
+});
 const configuredTtsGateway = createConfiguredTtsGateway();
 const voiceGateway = createConfiguredVoiceGateway();
 
@@ -2507,6 +2538,7 @@ function createConfiguredModelGateway(): ModelGateway | undefined {
           providerName: config.id === 'custom' ? (process.env.JANUS_MODEL_PROVIDER?.trim() || undefined) : config.id,
           tokenProvider: () => credentialBroker.accessToken(service),
           supportsJsonMode: config.jsonMode,
+          supportsPdf: config.id === 'openai',
           ...(config.chatPath ? { chatPath: config.chatPath } : {}),
         });
     return { id: config.id, gateway };
@@ -3016,6 +3048,24 @@ function paymentSteps(command: string, runId: string, principal: AuthorityPrinci
       : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Los pagos solo los abro cuando me habla su dueño.' : payments.answer(intent);
     await emit('artifact.updated', reply, { preview: reply });
   } }];
+}
+
+/** Archivos: los que acaba de enviar con «+», o uno que señala («lee la última foto»). `files`: adjuntos de esta orden. */
+function fileSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined, files: readonly string[]): JanusStep[] | null {
+  if (principal?.role !== 'founder_director' || runLearners.has(runId)) return null;
+  const words = userTextOutsideAttachmentBlock(command), intent = files.length ? null : fileReader.intent(words, principal.id);
+  if (!files.length && !intent) return null;
+  const link = runProjects.get(runId), localOnly = Boolean(link && store.getProjectWorkspace(link.projectId)?.modelPolicy === 'local_only');
+  return [{ id: 'files', label: 'Leo tus archivos', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = await (intent ? fileReader.answer(intent, principal.id, words, localOnly) : fileReader.read(files, principal.id, words, { localOnly }).then(({ text }) => text)).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude leerlo ahora.'));
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
+}
+async function fileFollowUpSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): Promise<JanusStep[] | null> {
+  if (principal?.role !== 'founder_director' || runLearners.has(runId) || runProjects.has(runId) || deterministicPlan(command, { timeZone })) return null;
+  const reply = await fileReader.followUp(command, principal.id);
+  return reply ? [{ id: 'files', label: 'Leo tus archivos', run: async ({ emit }) => { await emit('artifact.updated', reply, { preview: reply }); } }] : null;
 }
 
 /** Correo por voz o texto: solo consultar y poner a alguien en la lista prioritaria. */
@@ -3724,7 +3774,7 @@ function startRun(
 
   const runId = runner.snapshot().runId;
   decisionRunId = runId;
-  const faceHint = freshFaceHint(sessionId);
+  const faceHint = freshFaceHint(sessionId) ?? (authorityContext?.principal ? freshFaceHint(`principal:${authorityContext.principal.id}`) : undefined);
   const fused = fuseIdentityHints([speaker, faceHint]);
   const speakerPolicy = policyForSpeaker(fused, { strict: householdStrict });
   const minorHint = [speaker, faceHint].find((hint) => hint?.decision === 'match' && hint.profile === 'minor');
@@ -3914,12 +3964,21 @@ function startRun(
       try {
         // Only high-confidence, non-sensitive corrections are applied; the rest wait for the human.
         const planningText = interpretation.interpretedText;
-        steps = paymentSteps(planningText, runId, authorityContext?.principal)
-          ?? socialSteps(planningText, runId, authorityContext?.principal)
-          ?? mailSteps(planningText, runId, authorityContext?.principal)
-          ?? reminderSteps(planningText, runId, authorityContext?.principal)
-          ?? homeSteps(planningText, runId, authorityContext?.principal)
-          ?? ecosystemSteps(planningText, runId, authorityContext?.principal)
+        const files = runFiles.get(runId) ?? [], who = authorityContext?.principal;
+        // Deciden las palabras del dueño; lo que diga un archivo por dentro nunca es una orden.
+        const said = userTextOutsideAttachmentBlock(planningText);
+        runFiles.delete(runId);
+        // Con archivos adjuntos: primero lo que se pide hacer con ellos (recordar, publicar, cambiar una web); si no, se leen.
+        steps = (files.length ? reminderSteps(said, runId, who) ?? socialSteps(said, runId, who) ?? ecosystemSteps(said, runId, who)
+          ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
+          ?? paymentSteps(said, runId, who)
+          ?? socialSteps(said, runId, who)
+          ?? mailSteps(said, runId, who)
+          ?? reminderSteps(said, runId, who)
+          ?? homeSteps(said, runId, who)
+          ?? ecosystemSteps(said, runId, who)
+          ?? fileSteps(said, runId, who, [])
+          ?? (await fileFollowUpSteps(said, runId, who))
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
       } catch (error) {
         const resolution = runBlockerResolutions.get(runId);
@@ -4367,12 +4426,13 @@ const server = createServer(async (request, response) => {
   // No se envían tokens a una landing ni a un Artifact ajenos al Núcleo.
   // Gestos de la tablet: el worker lleva su propia CSP (solo mismo origen; bloquea la telemetría externa de la librería)
   // y los activos se sirven SOLO desde la lista cerrada y verificada. Sin activos → 404 y la PWA lo explica.
-  if (url.pathname === '/vision-tablet-worker.js' || url.pathname.startsWith(VISION_TABLET_PREFIX)) {
+  const visionWorker = ['/vision-tablet-worker.js', '/face-tablet-worker.js'].find((path) => path === url.pathname);
+  if (visionWorker || url.pathname.startsWith(VISION_TABLET_PREFIX)) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       response.writeHead(405, { allow: 'GET, HEAD' }); response.end(); return;
     }
-    const asset = url.pathname === '/vision-tablet-worker.js'
-      ? { path: join(root, 'vision-tablet-worker.js'), contentType: 'text/javascript; charset=utf-8' }
+    const asset = visionWorker
+      ? { path: join(root, visionWorker.slice(1)), contentType: 'text/javascript; charset=utf-8' }
       : resolveVisionTabletAsset(visionTabletAssets, url.pathname);
     if (!asset || !existsSync(asset.path)) { response.writeHead(404, { 'cache-control': 'no-store' }); response.end(); return; }
     response.writeHead(200, {
@@ -4380,8 +4440,8 @@ const server = createServer(async (request, response) => {
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
       // no-store: el modelo (8 MB) ya está en la tablet; no se duplica en la caché del service worker.
-      'cache-control': url.pathname === '/vision-tablet-worker.js' ? 'no-cache' : 'no-store',
-      ...(url.pathname === '/vision-tablet-worker.js' ? { 'content-security-policy': VISION_TABLET_WORKER_CSP } : {}),
+      'cache-control': visionWorker ? 'no-cache' : 'no-store',
+      ...(visionWorker ? { 'content-security-policy': VISION_TABLET_WORKER_CSP } : {}),
     });
     if (request.method === 'HEAD') response.end();
     else createReadStream(asset.path).pipe(response);
@@ -7826,7 +7886,7 @@ const server = createServer(async (request, response) => {
           else if (url.pathname === '/api/mail/disconnect') await mail.disconnect(String(body.id ?? ''));
           else if (url.pathname === '/api/mail/keep') {
             const file = await mail.file(String(body.id ?? ''), Number(body.n)), kept = attachmentStore.put({ bytes: file.bytes, claimedName: file.name, claimedType: file.type === 'application/octet-stream' ? '' : file.type, source: 'device-file', profile: 'founder-admin', principalId: principal.id });
-            if (!kept.ok) throw new Error(kept.message); extra = { kept: kept.attachment.name };
+            if (!kept.ok) throw new Error(kept.message); extra = { kept: kept.attachment.name, keptId: kept.attachment.id };
           } else throw new HttpRequestError(404, 'not found');
         } else throw new HttpRequestError(404, 'not found');
       } catch (error) { if (error instanceof HttpRequestError) throw error; throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo leer el correo.'); }
@@ -8352,7 +8412,7 @@ const server = createServer(async (request, response) => {
   if (request.method === 'POST' && url.pathname === '/api/vision/prepare') {
     try {
       requireFounderAuthority(request);
-      const result = await prepareVisionTablet();
+      const result = await prepareVisionTablet(url.searchParams.get('kit') === 'face' ? 'face' : 'gestures');
       json(response, result.ok ? 200 : 502, result);
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));
@@ -8733,10 +8793,44 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // La cara del Founder desde la cámara de su tablet: aquí llegan números, nunca fotos. Sirve para saludarle y usar su contexto;
+  // no abre sesión ni autoriza nada (eso sigue siendo la llave del aparato y su Face ID).
+  if (url.pathname === '/api/identity/face/me') {
+    try {
+      const { principal } = requireFounderAuthority(request), hintKey = `principal:${principal.id}`;
+      const body = request.method === 'POST' ? await readJson(request) : {};
+      if (request.method === 'POST' && body.samples !== undefined) {
+        const enrolling = body.accept === true, face = await deviceFace(enrolling);
+        if (!face) throw new HttpRequestError(409, 'Todavía no conozco tu cara.');
+        let samples: ReturnType<typeof deviceFaceSamples>;
+        try { samples = deviceFaceSamples(body.samples); } catch (error) { throw new HttpRequestError(400, error instanceof Error ? error.message : 'La toma no es válida.'); }
+        if (enrolling) {
+          const me = { id: principal.id, displayName: principal.displayName ?? 'Jean' };
+          await face.identifier.grantConsent({ subject: { ...me, role: 'primary_owner' }, grantedBy: { ...me, relation: 'self' }, purposes: ['personalization', 'context_routing'], statement: 'Acepto que JANUS reconozca mi cara con la cámara de este aparato para saludarme y usar mi contexto.' });
+          try { await face.identifier.enrollEmbeddings(principal.id, samples); } catch (error) {
+            if (error instanceof EnrollmentRejectedError) throw new HttpRequestError(422, 'Las tomas no salieron bien. Busca buena luz, ponte solo tú y repítelo.');
+            throw error;
+          }
+          json(response, 200, { ok: true, enrolled: true });
+          return;
+        }
+        const hint = hintFromFaceIdentification(await face.identifier.identifyEmbeddings(samples));
+        if (hint.decision === 'match') faceHints.set(hintKey, { hint, at: Date.now() }); else faceHints.delete(hintKey);
+        json(response, 200, { ok: true, decision: hint.decision, isMe: hint.decision === 'match' && hint.subjectId === principal.id, authorizes: false });
+        return;
+      }
+      if (request.method === 'DELETE') { faceHints.delete(hintKey); await (await deviceFace())?.identifier.forget(principal.id); }
+      else if (request.method !== 'GET') throw new HttpRequestError(405, 'method not allowed');
+      const mine = (await (await deviceFace())?.identifier.listSubjects())?.find((subject) => subject.subjectId === principal.id);
+      json(response, 200, { ok: true, enrolled: mine?.enrolled === true && mine.consentActive, installed: (await verifyVisionTabletAssets(faceTabletAssetsDir(visionTabletAssets), FACE_TABLET_FILES)).ok });
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
   if (request.method === 'POST' && url.pathname === '/api/identity/face') {
     try {
       requireAuthoritySession(request);
-      if (!faceRecognition) throw new HttpRequestError(503, 'Face recognition is not enabled on this runtime');
+      if (!faceRecognition?.identifier.readsPhotos) throw new HttpRequestError(503, 'Face recognition is not enabled on this runtime');
       const sessionId = (url.searchParams.get('sessionId') ?? '').trim();
       if (!sessionId || sessionId.length > 120) throw new HttpRequestError(400, 'sessionId is required');
       const chunks: Buffer[] = [];
@@ -8906,6 +9000,25 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // Leer un archivo («¿qué dice?») y, si es una foto grande o de iPhone, la copia reducida que prepara el navegador.
+  const readMatch = url.pathname.match(/^\/api\/attachments\/(att_[0-9a-f-]{36})\/(read|view)$/);
+  if (readMatch && request.method === (readMatch[2] === 'read' ? 'POST' : 'PUT')) {
+    try {
+      const { principal } = requireFounderAuthority(request), meta = attachmentStore.get(readMatch[1]!, principal.id);
+      if (!meta) throw new HttpRequestError(404, 'Ese archivo ya no existe.');
+      if (readMatch[2] === 'view') {
+        const chunks: Buffer[] = []; let size = 0;
+        for await (const chunk of request) { const buffer = Buffer.from(chunk); size += buffer.byteLength; if (size > MAX_VIEW_BYTES) throw new HttpRequestError(413, 'La copia de la foto es demasiado grande.'); chunks.push(buffer); }
+        try { attachmentStore.putView(meta, new Uint8Array(Buffer.concat(chunks))); } catch (error) { throw new HttpRequestError(415, error instanceof Error ? error.message : 'La copia no es válida.'); }
+        json(response, 200, { ok: true });
+      } else {
+        const body = await readJson(request), question = typeof body.question === 'string' ? body.question.slice(0, 1000) : '';
+        json(response, 200, { ok: true, ...(await fileReader.read([meta.id], principal.id, question)) });
+      }
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
   const attachmentMatch = url.pathname.match(/^\/api\/attachments\/(att_[0-9a-f-]{36})$/);
   if (request.method === 'GET' && attachmentMatch) {
     try {
@@ -9050,6 +9163,7 @@ const server = createServer(async (request, response) => {
         projectLink,
         typeof body.effort === 'string' ? body.effort : undefined,
       );
+      if (attachmentIds.length) runFiles.set(runId, attachmentIds);
       if (commandPrincipal?.role === 'operator') {
         store.appendOperatorRun({ runId, principalId: commandPrincipal.id, at: new Date().toISOString() });
       }

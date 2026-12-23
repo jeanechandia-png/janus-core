@@ -6,4 +6,5 @@ Pieza LEGO: identificar **qué miembro del hogar** aparece en una foto (conjunto
 - **Menores:** el consentimiento lo otorga un padre/tutor distinto del menor.
 - **Datos:** solo la plantilla (centroide) cifrada con AES-256-GCM; nunca fotos ni vectores individuales.
 - **Modelo:** reemplazable detrás de `FaceEmbedder`. El sidecar de ejemplo (InsightFace) NO se ha ejecutado aquí; umbrales sin calibrar; licencia de pesos POR CONFIRMAR.
+- **En el propio aparato (1.1.0):** `enrollEmbeddings` / `identifyEmbeddings` reciben los vectores ya calculados: la foto no llega al host. En JANUS los calcula `apps/pwa/face-tablet-worker.js`.
 - **Cámara:** el módulo solo analiza fotos que el host le entrega; no activa cámaras ni vigila.

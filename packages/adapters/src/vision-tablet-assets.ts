@@ -45,6 +45,30 @@ export const VISION_TABLET_REQUIRED = VISION_TABLET_FILES.filter((file) => file.
 
 export const VISION_TABLET_PREFIX = '/vision-assets/';
 
+// Reconocer la cara del dueño: segundo juego de activos, en su propia carpeta, para no tocar una instalación de gestos ya válida.
+// Huellas calculadas el 23-12-2026 sobre la descarga oficial de registry.npmjs.org. Código MIT; el proyecto original está archivado
+// y la licencia de los pesos no la hemos podido confirmar aparte de la del paquete que los distribuye.
+export const FACE_TABLET_PACKAGE = Object.freeze({
+  name: '@vladmandic/face-api',
+  version: '1.7.15',
+  license: 'MIT',
+  tarball: 'https://registry.npmjs.org/@vladmandic/face-api/-/face-api-1.7.15.tgz',
+  integrity: 'sha512-WDMmK3CfNLo8jylWqMoQgf4nIst3M0fzx1dnac96wv/dvMTN4DxC/Pq1DGtduDk1lktCamQ3MIDXFnvrdHTXDw==',
+});
+const faceModel = (name: string, manifest: string, weights: string): VisionTabletFile[] => [
+  { served: `face/${name}_model-weights_manifest.json`, packagePath: `package/model/${name}_model-weights_manifest.json`, sha256: manifest, contentType: 'application/json; charset=utf-8' },
+  { served: `face/${name}_model.bin`, packagePath: `package/model/${name}_model.bin`, sha256: weights, contentType: 'application/octet-stream' },
+];
+export const FACE_TABLET_FILES: readonly VisionTabletFile[] = Object.freeze([
+  { served: 'face/face-api.mjs', packagePath: 'package/dist/face-api.esm.js', sha256: '14f0e9813f6d9f14a9cdafb6543a74835ebb13085090e2942310a7a737f55d9a', contentType: 'text/javascript; charset=utf-8' },
+  ...faceModel('tiny_face_detector', '5d1af4849ac48d5b985f4a9b16010c512353ddd6fcc63d50fd0bc9e9e64296e5', 'b7503ce7df31039b1c43316a9b865cab6a70dd748cc602d3fa28b551503c3871'),
+  ...faceModel('face_landmark_68', 'ca4886639f86e99b39fed0c155f81b63317225773bd9616716e887b0153389c9', '4611ef65c87d836d03d684b30eec4d195d8b219fa1dd58fc58945831c6b9299b'),
+  ...faceModel('face_recognition', 'cbaffa501b0b9275a12b63357a6843e7e30c054e1c9151e1a5f879b26e32986b', 'b413e420d6840b2775fba32008db6f3cddb07d485967fb42cfcf379c16a8c589'),
+  { served: 'face/LICENSE', packagePath: 'package/LICENSE', sha256: '9a3442b79acaf4fbc7c2e07b7e2d8f84af9bb3871bf08a69d80304ab00640e9a', contentType: 'text/plain; charset=utf-8' },
+].map((file) => Object.freeze(file)));
+/** Carpeta hermana: preparar los gestos sustituye la suya entera y no debe llevarse esta por delante. */
+export const faceTabletAssetsDir = (assetsDir: string): string => `${assetsDir}-face`;
+
 /**
  * Política del worker: el reconocedor solo puede cargar código y datos del MISMO origen local.
  * Bloquea la telemetría que @mediapipe/tasks-vision envía a odml.pa.googleapis.com (sin opción de desactivarla en la API;
@@ -62,9 +86,9 @@ export function visionTabletAssetsDir(env: NodeJS.ProcessEnv, dbPath: string): s
 export function resolveVisionTabletAsset(assetsDir: string, pathname: string): { path: string; contentType: string } | null {
   if (!pathname.startsWith(VISION_TABLET_PREFIX)) return null;
   const served = pathname.slice(VISION_TABLET_PREFIX.length);
-  const file = VISION_TABLET_FILES.find((candidate) => candidate.served === served);
+  const face = FACE_TABLET_FILES.find((candidate) => candidate.served === served), file = face ?? VISION_TABLET_FILES.find((candidate) => candidate.served === served);
   if (!file) return null;
-  const path = join(assetsDir, ...file.served.split('/'));
+  const path = join(face ? faceTabletAssetsDir(assetsDir) : assetsDir, ...file.served.split('/'));
   if (!existsSync(path) || !statSync(path).isFile()) return null;
   return { path, contentType: file.contentType };
 }
@@ -77,10 +101,10 @@ export function sha256File(path: string): Promise<string> {
 }
 
 /** Comprueba la instalación local sin red. */
-export async function verifyVisionTabletAssets(assetsDir: string): Promise<{ ok: boolean; missing: string[]; mismatched: string[] }> {
+export async function verifyVisionTabletAssets(assetsDir: string, required: readonly VisionTabletFile[] = VISION_TABLET_REQUIRED): Promise<{ ok: boolean; missing: string[]; mismatched: string[] }> {
   const missing: string[] = [];
   const mismatched: string[] = [];
-  for (const file of VISION_TABLET_REQUIRED) {
+  for (const file of required) {
     const path = join(assetsDir, ...file.served.split('/'));
     if (!existsSync(path)) { missing.push(file.served); continue; }
     if ((await sha256File(path)) !== file.sha256) mismatched.push(file.served);

@@ -1,4 +1,4 @@
-import type { ModelGateway, ModelRequest, ModelResponse } from '../../gateways/src/contracts.js';
+import type { ModelGateway, ModelMedia, ModelRequest, ModelResponse } from '../../gateways/src/contracts.js';
 
 /**
  * Native Claude (Anthropic Messages API) adapter.
@@ -17,6 +17,15 @@ export interface AnthropicMessagesModelAdapterOptions {
 }
 
 type JsonRecord = Record<string, unknown>;
+type ContentBlock = { type: 'text'; text: string } | { type: 'image' | 'document'; source: { type: 'base64'; media_type: string; data: string } };
+
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+/** Verificado el 23-12-2026 en platform.claude.com/docs (vision y pdf-support): imagen o documento en base64, antes del texto. */
+function mediaBlock(media: ModelMedia): ContentBlock {
+  const pdf = media.mimeType === 'application/pdf';
+  if (!pdf && !IMAGE_TYPES.has(media.mimeType)) throw new Error(`Claude no admite archivos ${media.mimeType}`);
+  return { type: pdf ? 'document' : 'image', source: { type: 'base64', media_type: media.mimeType, data: Buffer.from(media.bytes).toString('base64') } };
+}
 
 export class AnthropicMessagesModelAdapter implements ModelGateway {
   private readonly model: string;
@@ -44,19 +53,24 @@ export class AnthropicMessagesModelAdapter implements ModelGateway {
     if (!key) throw new Error('Claude is not authenticated; provide the API key through the secure credential provider.');
 
     const system = request.messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n\n');
-    const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+    const messages: Array<{ role: 'user' | 'assistant'; content: string | ContentBlock[] }> = [];
     for (const message of request.messages) {
       if (message.role === 'system') continue;
       const role = message.role === 'assistant' ? 'assistant' : 'user';
       const last = messages[messages.length - 1];
       // The Messages API expects alternating turns; merge consecutive same-role turns.
-      if (last && last.role === role) last.content += '\n\n' + message.content;
+      if (message.media?.length || (last?.role === role && typeof last.content !== 'string')) {
+        const blocks: ContentBlock[] = [...(message.media ?? []).map(mediaBlock), { type: 'text', text: message.content }];
+        if (last && last.role === role) last.content = [...(typeof last.content === 'string' ? [{ type: 'text' as const, text: last.content }] : last.content), ...blocks];
+        else messages.push({ role, content: blocks });
+      } else if (last && last.role === role) last.content += '\n\n' + message.content;
       else messages.push({ role, content: message.content });
     }
     if (messages.length === 0 || messages[0]!.role !== 'user') messages.unshift({ role: 'user', content: '(continue)' });
     if (request.responseFormat === 'json') {
       const last = messages[messages.length - 1]!;
-      if (last.role === 'user') last.content += '\n\nRespond with a single valid JSON object only.';
+      const ask = 'Respond with a single valid JSON object only.';
+      if (last.role === 'user') { if (typeof last.content === 'string') last.content += '\n\n' + ask; else last.content.push({ type: 'text', text: ask }); }
     }
 
     // Sin temperature/top_p/top_k: los modelos actuales los rechazan con un 400.
