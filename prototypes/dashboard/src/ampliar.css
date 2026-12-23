@@ -227,3 +227,6 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
 @media (max-width:640px){#view .av-body{grid-template-columns:minmax(0,1fr)}#view .av-see{position:static}#view .av-see .j3bot{height:220px}#view .av-win{padding:0 14px 16px}}
 /* Teléfono: cifras y pestañas internas pasan a otra línea, nunca se salen. */
 @media (max-width:47.5em){#view .vb .kp3{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))!important}#view .vb .cuh>.seg{display:flex;flex-wrap:wrap;max-width:100%;min-width:0}}
+/* Con la tarjeta de datos reales delante, cada fila toma la altura de su contenido: nada se monta. */
+@media (min-width:47.51em) and (min-height:31.26em){#view .vb:has(>.cd [data-founder-live]){grid-template-rows:none;grid-auto-rows:max-content}}
+@media (min-width:47.51em) and (min-height:31.26em){#view .vb .cd>.lb{font-size:22px}}

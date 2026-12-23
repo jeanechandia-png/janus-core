@@ -158,5 +158,5 @@
 .janus-team-dialog .jtp-list small{display:block;font-size:16px;color:#e9e2d3}
 .janus-team-dialog .jtp-full{display:inline-flex;align-items:center;margin-top:16px}.janus-team-dialog .jtp-full[hidden]{display:none}
 .jh-shell .janus-access-menu>summary{width:50px;height:50px;color:#fff!important;border-color:#6ce1ff;font-weight:900;text-shadow:0 1px 2px #0009;background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76)!important;box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 4px 0 #020d31,0 6px 11px #0006}
-.jh-shell .janus-team-panel.b3d{flex-direction:row;align-items:center;gap:8px;min-block-size:50px;padding:6px 14px}
+.jh-shell .janus-team-panel.b3d{flex-direction:row;align-items:center;gap:8px;padding:6px 14px}
 .jh-shell .janus-team-panel.b3d .jtp-icon{width:34px;height:34px;margin:0}

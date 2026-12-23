@@ -4,10 +4,19 @@
 
 **Corregido:** el chat de A/B volvía solo al primer mensaje en cada redibujado; la portada se desplazaba hacia un lateral vacío (brillo decorativo del fondo); el panel «Recordatorios» entiende la frase completa («recuérdame en tres minutos…») y esa frase manda sobre las casillas; «Hola» recibe un saludo en vez del aviso de herramienta inexistente. Regresión en `prototypes/dashboard/tests/chat-scroll.cjs` (CI, A y B). Caché PWA v48.
 
-**Estado: guardado en la rama, SIN integrar en `main`; trabajo detenido por el Founder.** Comprobado en Chromium (A y B): el salto del chat se reproduce en `25b94e1` y no con el cambio. Suite Core 989 PASS / 1 SKIP antes del cambio de CSS. SIN comprobar: desplazamiento lateral, `layout.cjs`/`skin.cjs` y medidas de teléfono, tablet y computadora (pedidas por el Founder).
+**Estado: integración en `main` ordenada por el Founder el 23-12** (la tablet se actualiza sola desde `main`).
+
+**Ampliación del mismo día (A, B y `/kendra`):**
+- Chat: abre siempre en el último mensaje; solo el dedo del usuario mueve la lectura (`tests/chat-scroll.cjs`).
+- Tarjetas: al tocarlas se abren en una ventana grande con el detalle; Atrás y «Cerrar» vuelven a la pestaña. Sin desplazamiento lateral ni cajas con desplazamiento propio (`src/ampliar.js`, `src/ampliar.css`).
+- «Estado de Janus» muestra solo el robot y su estado; las formas, ánimos, ojos y modelos GLB están en la ventana «Cambiar aspecto» (`src/avatar.js`). No se eliminó ninguna opción.
+- «Mi equipo» abre una ventana con cada persona y su estado (`apps/pwa/team-panel.js`); el enlace a `/work/team` aparece solo si la plantilla laboral está instalada.
+- Iconos 3D del mismo material en A, B y Kendra (`lego/janus-gold`), botones 3D y contraste revisado. SOS de Kendra pasa a la cabecera en tablet.
+- Voz: Melanie es la predeterminada y la voz del Founder la alternativa masculina, también en recordatorios; sin clave configurada se usa la del dispositivo. Alta en la tablet: `scripts/tablet/connect-voice.mjs` (la clave la escribe el Founder en Termux; los identificadores de voz no se publican).
+- Prueba nueva de medidas: `prototypes/dashboard/tests/pantallas.cjs` recorre todas las pestañas en seis tamaños (teléfono, tablet y computadora, vertical y horizontal), incluida en CI.
 
 **Pendiente en la Samsung:** aviso de prueba con la app cerrada, emparejar `/kendra`, gestos y voz. La conversación libre necesita un modelo configurado; en esa tablet no hay ninguno.
-**Siguiente:** publicación del ecosistema desde JANUS (sin empezar).
+**Siguiente (órdenes del 23-12):** 1) control del hogar: LSC Smart Connect de Action (luces, calefacción, ventilador, terraza, cámaras), televisor y barra Samsung, PlayStation 5, altavoces Harman Kardon y JBL, dron Potensic Atom 2; reutilizar `packages/modules/home-scenes` y conectar `homeExecutor` en `apps/runtime/server.ts`. 2) sincronizar JANUS con el ecosistema (chatboxes, landings) y publicar por voz o texto.
 
 ## 22-dic-2026 · Recordatorios del Founder, gestos sin Termux y respuesta visible en A/B · PR #98
 

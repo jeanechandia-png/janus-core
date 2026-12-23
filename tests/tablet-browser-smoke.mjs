@@ -154,6 +154,7 @@ try {
     await page.goto(origin + '/dashboard/' + skin);
     const card = page.locator('[data-home-card="clima"]');
     await card.waitFor();
+    await card.locator('.jh-icon').evaluate(img => img.decode?.().catch(() => {}));
     assert.ok(await card.locator('.jh-icon').evaluate(img =>
       img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
@@ -254,7 +255,8 @@ try {
       return parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
     }), id + ': pestañas con cuerpo y grosor legibles');
     const card = page.locator('#view > .vb .cd').first();
-    assert.equal(await card.evaluate(el => getComputedStyle(el).overflowY), 'auto');
+    // Sin cajas con desplazamiento propio (orden del titular): la tarjeta muestra todo su contenido y se abre en grande al tocarla.
+    assert.deepEqual(await card.evaluate(el => [el.scrollHeight <= el.clientHeight + 2, el.scrollWidth <= el.clientWidth + 2, !!el.querySelector('.amp-b')]), [true, true, true], skin + '/' + id + ': tarjeta completa y ampliable');
     const heading = card.locator('.lb').first();
     const paragraph = page.locator('#view > .vb ' + reading[id]).first();
     for (const [locator, size, weight] of [[heading,22,700],[paragraph,18,600]]) {
@@ -270,7 +272,7 @@ try {
     await header.locator('[data-go=""]').click();
     await page.locator('[data-layout="approved-option-2"]').waitFor();
   }
-  ok('pestañas interiores: cabecera, tamaño, panel desplazable y gesto táctil sin inclinación');
+  ok('pestañas interiores: cabecera, tamaño, tarjeta completa y ampliable y gesto táctil sin inclinación');
   for (const skin of ['a','b']) for (const id of ['casa','ingresos','alcance','contenido']) {
     await page.goto(origin + '/dashboard/' + skin + '#' + id);
     const panel = page.locator('#view > .vb-' + id);
