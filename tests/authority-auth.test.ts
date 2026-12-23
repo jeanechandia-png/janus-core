@@ -216,3 +216,25 @@ test('browser WebCrypto (IEEE P1363) signatures are accepted; DER keeps working;
   const forged = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, other.privateKey, new TextEncoder().encode(second.signingPayload)));
   assert.throws(() => auth.verifyChallenge({ challengeId: second.id, principalId: 'founder', signature: Buffer.from(forged).toString('base64url') }), AuthorityAuthenticationError);
 });
+
+test('founder session slides while in use and closes only after inactivity', () => {
+  const store = new MemoryCredentialStore();
+  const keys = p256KeyPair();
+  let clock = Date.parse('2026-12-23T20:00:00.000Z');
+  const auth = new LocalAuthorityAuthService(store, { now: () => new Date(clock), sessionTtlMs: 15 * 60_000 });
+  auth.ensureFounderCredential(keys.publicKey);
+  const challenge = auth.issueChallenge('founder');
+  const session = auth.verifyChallenge({
+    challengeId: challenge.id,
+    principalId: 'founder',
+    signature: signature(challenge.signingPayload, keys.privateKey),
+  });
+  // Usado cada 10 minutos durante dos horas: sigue abierta.
+  for (let minute = 10; minute <= 120; minute += 10) {
+    clock += 10 * 60_000;
+    assert.equal(auth.authenticateSession(session.token)?.id, 'founder', `minuto ${minute}`);
+  }
+  // 16 minutos sin uso: se cierra.
+  clock += 16 * 60_000;
+  assert.equal(auth.authenticateSession(session.token), undefined);
+});

@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--desktop", action="store_true")
     parser.add_argument("--click", action="store_true")
     parser.add_argument("--zoom", action="store_true")
+    parser.add_argument("--media", action="store_true")
     parser.add_argument("--voice", action="store_true")
     parser.add_argument("--face-id", action="store_true")
     args = parser.parse_args()
@@ -162,6 +163,16 @@ def main():
                         with pointer_lock:
                             if not closed.is_set():
                                 mouse.hotkey("command" if sys.platform == "darwin" else "ctrl", "=" if cmd["direction"] == "in" else "-")
+                    continue
+                if kind == "media":
+                    # Teclas multimedia del sistema (lista cerrada); exige --media y una sola cara delante.
+                    key = cmd.get("key")
+                    if args.media and key in ("playpause", "stop", "nexttrack", "prevtrack", "volumeup", "volumedown"):
+                        release()
+                        with pointer_lock:
+                            if not closed.is_set():
+                                mouse.press(key)
+                                last_input = time.monotonic()
                     continue
                 if hand is None:
                     release()

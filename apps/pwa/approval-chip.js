@@ -1,5 +1,6 @@
 import { currentLanguage } from './language-buttons.js';
-import { authHeaders, sessionToken } from './founder-session.js';
+import { sessionToken } from './founder-session.js';
+import { approvalDecisionHeaders } from './founder-face.js';
 
 /**
  * «Aprobar» en la cabecera de la dashboard del CEO: aparece SOLO cuando hay acciones esperando su decisión.
@@ -15,7 +16,7 @@ export function describeApproval(item, nowMs = Date.now(), language='es') {
   const nl=language==='nl';
   const risk=nl?{low:'laag',medium:'gemiddeld',high:'hoog',critical:'kritiek'}:RISK;
   const minutes = Math.max(0, Math.round((Date.parse(item.expiresAt) - nowMs) / 60000));
-  return [item.operation ? String(item.operation) : null, item.target ? `${nl?'bij':'en'} ${item.target}` : null, item.reason || null, `${nl?'risico':'riesgo'} ${risk[item.risk] ?? item.risk ?? '—'}`, item.reversible === false ? (nl?'onomkeerbaar':'irreversible') : null, `${nl?'verloopt over':'caduca en'} ${minutes} min`].filter(Boolean).join(' · ');
+  return [item.operation ? String(item.operation) : null, item.target ? `${nl?'bij':'en'} ${item.target}` : null, item.reason || null, `${nl?'risico':'riesgo'} ${risk[item.risk] ?? item.risk ?? '—'}`, item.reversible === false ? (nl?'onomkeerbaar':'irreversible') : null, item.faceAction ? (nl?'vraagt Face ID':'pide Face ID') : null, `${nl?'verloopt over':'caduca en'} ${minutes} min`].filter(Boolean).join(' · ');
 }
 
 export function mountApprovalChip() {
@@ -60,7 +61,12 @@ export function mountApprovalChip() {
     if (!sessionToken() || !verified || !pending.some(item=>item.id===id)) { await refresh(); return; }
     for (const button of actions.querySelectorAll('button')) button.disabled = true;
     try {
-      const response = await fetch(`/api/approvals/${encodeURIComponent(id)}/decision`, { method: 'POST', headers: { ...authHeaders(), 'content-type': 'application/json' }, body: JSON.stringify({ approved }) });
+      // Lo delicado (dinero, acceso, borrar, puerta) pide el Face ID del aparato antes de aprobar.
+      const item = pending.find(entry => entry.id === id);
+      let headers;
+      try { headers = await approvalDecisionHeaders(item, approved); }
+      catch (faceError) { error = `Face ID no confirmado: ${faceError?.message ?? faceError}`; await refresh(); return; }
+      const response = await fetch(`/api/approvals/${encodeURIComponent(id)}/decision`, { method: 'POST', headers, body: JSON.stringify({ approved }) });
       // 409 = ya se decidió (en otro dispositivo) o caducó: se refresca la lista, no es un fallo.
       error = response.ok || response.status === 409 ? '' : `No se pudo registrar la decisión (${response.status}).`;
     } catch { error = 'Sin conexión con JANUS: la decisión no se registró.'; }

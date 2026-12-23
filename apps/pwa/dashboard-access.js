@@ -2,7 +2,7 @@ import { mountAppInstall } from './app-install.js';
 import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { authFailure, authHeaders, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
+import { authFailure, authHeaders, autoEntryAllowed, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
 import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
@@ -167,7 +167,7 @@ gestures.addEventListener('click', async () => {
       },
     };
     gestureSession = await startTabletVision({
-      status: mirror, cursor: gestureCursor, headers: authHeaders(), lang: () => currentLanguage('founder'),
+      status: mirror, cursor: gestureCursor, headers: authHeaders(), authHeaders, lang: () => currentLanguage('founder'),
       onStop: () => {
         gestureSession = null; gestures.setAttribute('aria-pressed', 'false');
         gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 4000);
@@ -233,7 +233,7 @@ function paintFounderEntry() {
   const greeting = document.querySelector('[data-founder-welcome]');
   if (greeting) {
     greeting.hidden = !valid;
-    const line = valid ? founderCopy('Hola, Jan. ¿Cómo estás?', 'Hallo, Jan. Hoe gaat het?') : '';
+    const line = valid ? founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?') : '';
     if (greeting.textContent !== line) greeting.textContent = line;
   }
   const link = linkNodes.get('signIn');
@@ -259,17 +259,32 @@ async function checkFounderEntry() {
     if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
       founderVerifiedToken = token; paintFounderEntry();
     } else if (response.status === 401 || response.status === 403 || response.ok) {
-      forgetSession(token); founderVerifiedToken = null; founderSessionChanged();
+      forgetSession(token); founderVerifiedToken = null; founderSessionChanged(); void autoEnterFounder();
     } else { founderCheckedToken = null; paintFounderEntry(); }
   } catch { if (sessionToken() === token) founderCheckedToken = null; paintFounderEntry(); }
 }
-document.addEventListener('click', async event => {
+document.addEventListener('click', event => {
   const trigger = event.target.closest?.('[data-founder-inline]');
   if (!trigger) return;
   event.preventDefault();
+  autoEntryBlocked = false;
+  void enterFounder(false);
+});
+// Entrada automática (orden del Founder, 23-12-2026): «Es mi dashboard, es mi asistente». Si este aparato
+// ya tiene su llave registrada, JANUS entra solo al abrir, al volver a la app y cuando la sesión caduca.
+// La llave privada no sale del navegador; si falta o no coincide, se avisa y no se reintenta en bucle.
+let autoEntryBlocked = false;
+async function autoEnterFounder() {
+  if (founderAuthBusy || autoEntryBlocked || document.hidden || coreWait || !autoEntryAllowed()) return;
+  if (founderVerifiedToken && founderVerifiedToken === sessionToken()) return;
+  if (sessionToken()) return;
+  if (!await loadDeviceKey()) return;
+  await enterFounder(true);
+}
+async function enterFounder(silent) {
   if (founderAuthBusy) return;
   founderAuthBusy = true; showFounderSetup = false;
-  founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
+  if (!silent) founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
   paintFounderEntry();
   try {
     const key = await loadDeviceKey();
@@ -285,6 +300,7 @@ document.addEventListener('click', async event => {
     founderSessionChanged();
   } catch (error) {
     const cause = authFailure(error);
+    if (cause !== 'off') autoEntryBlocked = true;
     showFounderSetup = cause === 'unregistered';
     if (cause === 'off') waitForCore(true);
     else founderNotice = cause === 'unregistered'
@@ -297,7 +313,7 @@ document.addEventListener('click', async event => {
     if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
     paintFounderEntry();
   }
-});
+}
 // Janus apagado no es un problema de la llave: se dice tal cual y, al volver, se termina la entrada que se pidió.
 let coreWait = 0, enterWhenBack = false;
 function waitForCore(enter = false) {
@@ -314,16 +330,18 @@ function waitForCore(enter = false) {
     founderNotice = ''; status.textContent = '';
     const resume = enterWhenBack; enterWhenBack = false;
     paintFounderEntry();
-    if (resume) linkNodes.get('signIn').click();
-    else founderSessionChanged();
+    if (resume) void enterFounder(true);
+    else { founderSessionChanged(); void autoEnterFounder(); }
   }, 3000);
 }
 async function noticeIfCoreIsOff() { if (!document.hidden && !coreWait && !await coreAnswers()) waitForCore(); }
 document.addEventListener('janus:language-changed', paintFounderEntry);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  founderCheckedToken = null; void checkFounderEntry(); void noticeIfCoreIsOff();
+  founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); void noticeIfCoreIsOff();
 });
+// Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
+setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
@@ -346,7 +364,7 @@ if (app) {
   new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); mountFounderNexo(); }).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
-  void checkFounderEntry();
+  void checkFounderEntry().then(autoEnterFounder);
   void noticeIfCoreIsOff();
 }
 
