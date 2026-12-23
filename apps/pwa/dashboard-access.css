@@ -109,8 +109,8 @@
 .janus-vision-cursor[hidden]{display:none}
 .janus-vision-cursor[data-state="over"]{background:rgba(74,163,255,.22);border-color:#ffd57a}
 .janus-vision-cursor[data-state="press"]{background:rgba(74,163,255,.45)}
-.janus-vision-status{position:fixed;inset:auto auto 18px 50%;margin:0;border:0;inline-size:max-content;transition:opacity .4s;transform:translateX(-50%);z-index:2147483645;max-inline-size:min(92vw,760px);padding:10px 18px;border-radius:14px;background:rgba(12,18,32,.88);color:#fff;font:600 18px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
-.janus-vision-status.is-quiet{opacity:.28}
+.janus-vision-status{position:fixed;inset:auto auto 18px 50%;margin:0;inline-size:max-content;transition:opacity .4s;transform:translateX(-50%);z-index:2147483645;max-inline-size:min(92vw,760px);padding:10px 18px;border-radius:14px;background:#0b1220;border:2px solid #7fb2ff;color:#fff;font:600 18px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none}
+.janus-vision-status.is-quiet{opacity:0}
 .janus-vision-status[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.janus-vision-cursor{transition:none}}
 

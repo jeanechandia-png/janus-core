@@ -157,7 +157,7 @@ gestures.addEventListener('click', async () => {
     clearTimeout(gestureHide);
     gestureStatus.hidden = false;
     // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
-    // Pasados unos segundos se atenúa: con los gestos en marcha no debe tapar la pantalla.
+    // Pasados unos segundos desaparece: no debe tapar ningún dato. El estado sigue en el menú.
     const mirror = {
       element: gestureStatus,
       set textContent(text) {
@@ -233,7 +233,7 @@ function paintFounderEntry() {
   const greeting = document.querySelector('[data-founder-welcome]');
   if (greeting) {
     greeting.hidden = !valid;
-    const line = valid ? founderCopy('Hola, Jan. ¿Cómo estás?', 'Hallo, Jan. Hoe gaat het?') : '';
+    const line = valid ? founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?') : '';
     if (greeting.textContent !== line) greeting.textContent = line;
   }
   const link = linkNodes.get('signIn');

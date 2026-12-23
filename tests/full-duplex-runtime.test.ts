@@ -123,7 +123,7 @@ test('runtime full-duplex path carries PCM through local STT, run execution, saf
 
     assert.equal(ttsRequests.length, 1);
     assert.deepEqual(ttsRequests[0], {
-      text: 'Listo. El Core entendió la orden, pero todavía no existe una herramienta real autorizada para ejecutarla.',
+      text: 'Eso todavía no sé hacerlo. Puedo llevar tu agenda, revisar y cambiar tus webs y manejar tu casa cuando esté conectada. Para hablar de cualquier tema, conecta «Conversación libre» en el menú, Conexiones.',
       voiceId: 'janus-e2e',
       language: 'Auto',
     });

@@ -49,6 +49,8 @@ import {
   publishedDeploymentObservationFromOutput,
 } from '../../packages/core/src/published-release.js';
 import { GoogleWorkspaceAdapter } from '../../packages/adapters/src/google-workspace-adapter.js';
+import { SocialRuntime } from './social-runtime.js';
+import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
 import { MetaInsightsAdapter } from '../../packages/adapters/src/meta-insights-adapter.js';
 import { ThreadsInsightsAdapter } from '../../packages/adapters/src/threads-insights-adapter.js';
 import { YouTubeInsightsAdapter } from '../../packages/adapters/src/youtube-insights-adapter.js';
@@ -1526,7 +1528,7 @@ const calendars = new CalendarHub({
   ...(dbPath === ':memory:' ? {} : { statePath: join(dirname(dbPath), 'iphone-reminders.json') }),
   secret: (source) => credentialBroker.accessToken(`${source}-calendar`),
   configured: (source) => credentialConfigured(`${source}-calendar`),
-  reminders: () => store.listWorkAgendaItems('founder').filter((item) => item.kind === 'reminder').map(agendaOpen),
+  reminders: () => store.listWorkAgendaItems('founder').filter((item) => item.kind === 'reminder' && !isCalendarPaymentReminder(item.id)).map(agendaOpen),
 });
 const syncCalendars = () => { void calendars.refresh().then(() => calendars.sync()); };
 setTimeout(syncCalendars, 3_000).unref();
@@ -1542,6 +1544,18 @@ const calendarLines = (days: number) => {
   return calendars.events(today, addLocalDays(today, days)).filter((item) => !item.routine && item.end > Date.now()).slice(0, 40)
     .map(({ title, date, time, endTime, source }) => ({ title, date, time: time ?? null, endTime: endTime ?? null, source }));
 };
+// Pagos y consumos del Founder: guardados cifrados, con aviso dos días antes y un día antes en su agenda.
+const payments = new PaymentsRuntime({
+  load: () => { const saved = store.getBooksSetting('payments'); return saved ? openPrivateText(saved, privateTextKey) : null; },
+  save: (value) => store.setBooksSetting('payments', sealPrivateText(value, privateTextKey)),
+  today: () => localDateTime(new Date().toISOString(), timeZone).date, timeZone,
+  calendarEvents: (from, to) => calendars.events(from, to),
+  agenda: { list: () => store.listWorkAgendaItems('founder').map(agendaOpen), upsert: (item) => store.upsertWorkAgendaItem(agendaSeal(item)), remove: (id) => { store.deleteWorkAgendaItem(id, 'founder'); }, changed: () => calendarChanged() },
+  elevenLabsKey: () => credentialBroker.accessToken('elevenlabs'),
+});
+const sweepPayments = () => { try { payments.refreshReminders(); } catch (error) { console.warn(`Payments: ${error instanceof Error ? error.message.slice(0, 160) : 'error'}`); } };
+setTimeout(sweepPayments, 10_000).unref();
+setInterval(sweepPayments, 10 * 60_000).unref();
 const CALENDAR_NAMES = { google: 'Google', iphone: 'iPhone' } as const;
 
 async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
@@ -2897,11 +2911,15 @@ function appendGovernanceDecision(input: {
   });
 }
 
+/** Lo que Janus todavía no sabe hacer, dicho en claro y con lo que sí puede. */
+const UNSUPPORTED_REPLY = 'Eso todavía no sé hacerlo. Puedo llevar tu agenda, revisar y cambiar tus webs y manejar tu casa cuando esté conectada.'
+  + (configuredModelProviderIds.length ? '' : ' Para hablar de cualquier tema, conecta «Conversación libre» en ☰ → Conexiones.');
+
 function demoSteps(command: string): JanusStep[] {
   // Saludo sin modelo de conversación: respuesta fija y cierta, no un error de herramientas.
   if (/^[¿¡\s]*(?:hola|buenas|buenos d[ií]as|buenas (?:tardes|noches))(?:[\s,]+janus)?[\s!.?]*$/i.test(command)) {
     const preview = 'Hola. Estoy en marcha. Puedo llevar tu agenda: prueba «recuérdame mañana a las 9 llamar al gestor» o «¿qué recordatorios tengo?».';
-    return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview }); } }];
+    return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview, direct: true }); } }];
   }
   return [
     {
@@ -2923,8 +2941,9 @@ function demoSteps(command: string): JanusStep[] {
       label: 'Mostrar estado',
       run: async ({ emit, checkpoint }) => {
         await checkpoint();
-        await emit('artifact.updated', 'Janus necesita un adaptador para ejecutar esta tarea', {
-          preview: 'El Core entendió la orden, pero todavía no existe una herramienta real autorizada para ejecutarla.',
+        await emit('artifact.updated', 'Todavía no sé hacer esta tarea', {
+          preview: UNSUPPORTED_REPLY,
+          direct: true,
         });
       },
     },
@@ -2959,6 +2978,30 @@ function reminderSteps(command: string, runId: string, principal: AuthorityPrinc
       await emit('artifact.updated', reply, { preview: reply });
     },
   }];
+}
+
+function paymentSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const intent = payments.intent(command);
+  if (!intent) return null;
+  return [{ id: 'payments', label: 'Tus pagos', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    if (principal && intent.type === 'list') await freshCalendars();
+    const reply = !principal ? 'Para ver tus pagos necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Los pagos solo los abro cuando me habla su dueño.' : payments.answer(intent);
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
+}
+
+function socialSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const intent = social.intent(command);
+  if (!intent) return null;
+  return [{ id: 'social', label: 'Tus redes', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    let reply = 'Para ver tus redes necesito que te identifiques primero en este dispositivo.';
+    if (principal && (principal.role !== 'founder_director' || runLearners.has(runId))) reply = 'Las redes solo las abro cuando me habla su dueño.';
+    else if (principal) { await social.refresh(); try { reply = social.answer(intent); } catch (error) { reply = error instanceof Error ? error.message : 'No pude hacerlo ahora.'; } }
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
 }
 
 function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }, withCalendars = false): string {
@@ -3030,6 +3073,27 @@ function homeSteps(command: string, runId: string, principal: AuthorityPrincipal
 }
 
 // El ecosistema: productos reales del titular, su estado y los cambios que pide por voz, texto o pantalla.
+const authorizeFounderOrder = (operation: string, principal: AuthorityPrincipal): string => {
+  const decision = evaluateAuthority(principal, { id: `authority_instruction_${randomUUID()}`, principalId: principal.id, source: 'authenticated_human', authenticated: true, instruction: operation, requestedAt: new Date().toISOString() }, operation);
+  if (!decision.allowed) throw new Error('Eso solo lo hago cuando me lo pide su dueño.');
+  return decision.auditHash;
+};
+const storeOwnerToken = async (service: string, token: string, expiresAt?: string): Promise<void> => {
+  if (!credentialVault) throw new Error('Falta la configuración de Janus en este dispositivo.');
+  if (service === THREADS_SERVICE) await storeThreadsToken(credentialVault, { accessToken: token, ...(expiresAt ? { expiresAt } : {}) }); else await credentialVault.put({ service, kind: 'long-lived-token', accessToken: token });
+  await refreshVaultCache();
+  if (service === 'github' || service === 'hostinger' || service === 'vercel') capabilities.setState(service, 'available');
+};
+// Redes del Founder: cuentas guardadas cifradas; publicar siempre en dos pasos y con su confirmación.
+const social = new SocialRuntime({
+  load: () => { const saved = store.getBooksSetting('social'); return saved ? openPrivateText(saved, privateTextKey) : null; },
+  save: (value) => store.setBooksSetting('social', sealPrivateText(value, privateTextKey)),
+  today: () => localDateTime(new Date().toISOString(), timeZone).date,
+  library: () => (existsSync(founderReferenceLibraryPath) ? buildFounderSocialSourceRegistry(loadFounderReferenceLibrary()).sources.map((item) => ({ id: item.referenceId, label: item.label, url: item.sourceUrl, tags: item.tags })) : []),
+  token: (service) => credentialBroker.accessToken(service), storeToken: storeOwnerToken, exchangeThreads: (shortLivedToken, clientSecret) => exchangeThreadsToken({ shortLivedToken, clientSecret }), authorize: authorizeFounderOrder, graphVersion: metaGraphApiVersion,
+});
+const socialView = () => social.view({ meta: credentialConfigured('meta-pages'), threads: credentialConfigured(THREADS_SERVICE) });
+
 const ecosystem = new EcosystemRuntime({
   configPath: process.env.JANUS_ECOSYSTEM_CONFIG?.trim() || fileURLToPath(new URL('../../config/ecosystem.json', import.meta.url)),
   ...(dbPath === ':memory:' ? {} : { historyPath: join(dirname(dbPath), 'ecosystem-changes.json') }),
@@ -3042,17 +3106,9 @@ const ecosystem = new EcosystemRuntime({
   tvReady: () => homeHub.things().some((thing) => thing.adapter === 'samsung-tv'),
   calendarReady: (source) => credentialConfigured(`${source}-calendar`),
   calendarConnected: (source) => { calendars.forget(source); void calendars.refresh(true).then(() => calendars.sync()); },
-  storeToken: async (service, token) => {
-    if (!credentialVault) throw new Error('Falta la configuración de Janus en este dispositivo.');
-    await credentialVault.put({ service, kind: 'long-lived-token', accessToken: token });
-    await refreshVaultCache();
-    if (service === 'github' || service === 'hostinger' || service === 'vercel') capabilities.setState(service, 'available');
-  },
-  authorize: (operation, principal) => {
-    const decision = evaluateAuthority(principal, { id: `authority_instruction_${randomUUID()}`, principalId: principal.id, source: 'authenticated_human', authenticated: true, instruction: operation, requestedAt: new Date().toISOString() }, operation);
-    if (!decision.allowed) throw new Error('Eso solo lo hago cuando me lo pide su dueño.');
-    return decision.auditHash;
-  },
+  storeToken: storeOwnerToken,
+  connectSocial: (id, key, secret) => (id === 'meta' ? social.connectMeta(key) : social.connectThreads(key, secret)),
+  authorize: authorizeFounderOrder,
   requestApproval: (input) => approvalQueue.request(input).outcome,
 });
 
@@ -3817,7 +3873,9 @@ function startRun(
       try {
         // Only high-confidence, non-sensitive corrections are applied; the rest wait for the human.
         const planningText = interpretation.interpretedText;
-        steps = reminderSteps(planningText, runId, authorityContext?.principal)
+        steps = paymentSteps(planningText, runId, authorityContext?.principal)
+          ?? socialSteps(planningText, runId, authorityContext?.principal)
+          ?? reminderSteps(planningText, runId, authorityContext?.principal)
           ?? homeSteps(planningText, runId, authorityContext?.principal)
           ?? ecosystemSteps(planningText, runId, authorityContext?.principal)
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
@@ -6607,6 +6665,7 @@ const server = createServer(async (request, response) => {
         Date.now() - Date.parse(item.generatedAt) >= -60_000 && Date.now() - Date.parse(item.generatedAt) <= 5 * 60_000);
       json(response,200,{ok:true,generatedAt:new Date().toISOString(),today,
         agenda:{source:'janus-work-agenda',items:agenda,calendars:calendarView()},
+        payments:payments.soon(),
         approvals:{pending:approvalQueue.pending().length},
         feeds:{connected:live.length,total:products.length,newRequests:live.length ? live.reduce((sum,item)=>sum+item.newRequests,0) : null},
         revenue:{source:'company-books',currency:'EUR',from,to:today,minor:revenueMinor,entries:entries.length,verified}});
@@ -7679,6 +7738,43 @@ const server = createServer(async (request, response) => {
         return;
       }
       throw new HttpRequestError(404, 'not found');
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
+  // ── Pagos y consumos (solo Founder) ─────────────────────────────────────────────────────────────────────
+  if (url.pathname === '/api/payments' || url.pathname.startsWith('/api/payments/')) {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      if (principal.role !== 'founder_director') throw new HttpRequestError(403, 'founder only');
+      if (request.method === 'GET' && url.pathname === '/api/payments') {
+        await Promise.all([freshCalendars(), payments.refreshUsage(url.searchParams.get('refresh') === '1')]);
+      } else if (request.method === 'POST' && (url.pathname === '/api/payments' || url.pathname === '/api/payments/paid')) {
+        const body = await readJson(request);
+        try { if (url.pathname.endsWith('/paid')) payments.paid(String(body.id ?? '')); else payments.save(body); } catch (error) { throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo guardar.'); }
+      } else throw new HttpRequestError(404, 'not found');
+      json(response, 200, { ok: true, ...payments.view(), sealedAtRest: !!privateTextKey });
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
+  // ── Redes sociales (solo Founder). Publicar exige un borrador ya enseñado y su confirmación ─────────────
+  if (url.pathname === '/api/social' || url.pathname.startsWith('/api/social/')) {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      if (principal.role !== 'founder_director') throw new HttpRequestError(403, 'founder only');
+      let extra: Record<string, unknown> = {};
+      if (request.method === 'GET' && url.pathname === '/api/social') await social.refresh(url.searchParams.get('refresh') === '1');
+      else if (request.method === 'POST' && ['/api/social/accounts', '/api/social/draft', '/api/social/discard', '/api/social/publish'].includes(url.pathname)) {
+        const body = await readJson(request);
+        try {
+          if (url.pathname.endsWith('/accounts')) social.save(body);
+          else if (url.pathname.endsWith('/draft')) { await social.refresh(); social.prepare(body); }
+          else if (url.pathname.endsWith('/discard')) social.discard();
+          else { if (body.confirm !== true) throw new Error('Falta tu confirmación.'); extra = await social.publish(String(body.id ?? ''), principal); }
+        } catch (error) { throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo guardar.'); }
+      } else throw new HttpRequestError(404, 'not found');
+      json(response, 200, { ok: true, ...socialView(), ...extra, sealedAtRest: !!privateTextKey });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
     return;
   }

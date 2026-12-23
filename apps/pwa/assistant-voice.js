@@ -87,6 +87,17 @@ export function mountAssistantVoiceControls(host) {
   addEventListener('pagehide', stopAssistantVoice);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopAssistantVoice(); });
   window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter };
+  // Sin la clave de voz Janus hablaría con la voz del aparato: la portada lo dice y ofrece conectarla.
+  const check = async () => {
+    if (!sessionToken()) return;
+    try {
+      const response = await fetch('/api/voice/profiles', { headers: authHeaders(), cache: 'no-store' }); if (!response.ok) return;
+      const state = await response.json(), ready = Boolean(state.ttsConfigured && state.profiles?.every(item => item.configured));
+      if (window.JanusAssistantVoice.ready === ready) return;
+      window.JanusAssistantVoice.ready = ready; document.dispatchEvent(new CustomEvent('janus:voice-ready'));
+    } catch { /* sin red: se comprueba en la próxima entrada */ }
+  };
+  document.addEventListener('janus:founder-session-changed', check); void check();
   refresh();
   return { refresh };
 }

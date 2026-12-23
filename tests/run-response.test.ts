@@ -118,3 +118,10 @@ test('un veredicto anterior no bloquea un artefacto posterior y no expone result
   assert.equal(speech, 'Listo. Consulta nueva con revisión.');
   assert.doesNotMatch(speech ?? '', /SECRETO/);
 });
+
+test('un saludo o un «todavía no sé hacerlo» se dice tal cual, sin «Listo» y sin símbolos de pantalla', () => {
+  const speech = safeSpokenRunSummary(snapshot('completed'), [
+    event(1, 'artifact.updated', { preview: 'Eso todavía no sé hacerlo. Conecta «Conversación libre» en ☰ → Conexiones.', direct: true }),
+  ]);
+  assert.equal(speech, 'Eso todavía no sé hacerlo. Conecta «Conversación libre» en el menú, Conexiones.');
+});
