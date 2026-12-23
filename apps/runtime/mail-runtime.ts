@@ -28,7 +28,7 @@ export interface MailRuntimeOptions {
 }
 interface Box extends ImapAccount { id: string; address: string; provider: MailProviderId }
 interface Saved { rules: PriorityRule[]; done: Record<string, string>; notified: Record<string, string>; reminded: Record<string, string>; primed: string[] }
-interface Feed { items: MailItem[]; tried: number; readAt: string | null; problem: string | null }
+interface Feed { items: MailItem[]; /** Sin leer de verdad en los últimos 30 días, aunque no quepan todos en la lista. */ unread: number; tried: number; readAt: string | null; problem: string | null }
 interface OpenedFile { name: string; type: string; bytes: Uint8Array }
 interface Opened { id: string; key: string; subject: string; from: MailItem['from']; to: string; at: string; text: string; files: OpenedFile[]; web: string | null }
 export interface MailView {
@@ -37,7 +37,7 @@ export interface MailView {
   priority: PriorityItem[]; inbox: Array<MailItem & { priority: boolean }>; rules: PriorityRule[]; followUpDays: number;
 }
 
-const DAY = 86_400_000, FRESH_MS = 2 * 60_000, RECENT_DAYS = 30, RECENT_MAX = 60, PRIORITY_DAYS = 90, PRIORITY_MAX = 25, OPEN_MAX = 30 * 1024 * 1024, KEEP_MS = 180 * DAY;
+const DAY = 86_400_000, FRESH_MS = 2 * 60_000, RECENT_DAYS = 30, RECENT_MAX = 150, PRIORITY_DAYS = 90, PRIORITY_MAX = 25, OPEN_MAX = 30 * 1024 * 1024, KEEP_MS = 180 * DAY;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 24);
 const accountId = (address: string) => `mail_${hash(address).slice(0, 12)}`;
 
@@ -111,31 +111,35 @@ export class MailRuntime {
       for (const id of this.feeds.keys()) if (!boxes.some((box) => box.id === id)) this.feeds.delete(id);
       await Promise.all(boxes.map(async (box) => {
         const old = this.feeds.get(box.id); if (!force && old && this.now() - old.tried < FRESH_MS) return;
-        try { this.feeds.set(box.id, { items: await withMailbox(box, (session) => this.list(session, box, rules), this.options.connect), tried: this.now(), readAt: new Date(this.now()).toISOString(), problem: null }); }
-        catch (error) { this.feeds.set(box.id, { items: old?.items ?? [], readAt: old?.readAt ?? null, tried: this.now(), problem: error instanceof ImapRefused ? 'La clave ya no vale: vuelve a conectarlo.' : 'Ahora no se puede leer. Esto es lo último que leí.' }); }
+        try { this.feeds.set(box.id, { ...await withMailbox(box, (session) => this.list(session, box, rules), this.options.connect), tried: this.now(), readAt: new Date(this.now()).toISOString(), problem: null }); }
+        catch (error) { this.feeds.set(box.id, { items: old?.items ?? [], unread: old?.unread ?? 0, readAt: old?.readAt ?? null, tried: this.now(), problem: error instanceof ImapRefused ? 'La clave ya no vale: vuelve a conectarlo.' : 'Ahora no se puede leer. Esto es lo último que leí.' }); }
       }));
     })().finally(() => { this.reading = null; });
     await this.reading;
   }
-  private async list(session: ImapBox, box: Box, rules: readonly PriorityRule[]): Promise<MailItem[]> {
-    const uids = new Set((await session.search(`SINCE ${imapDate(this.now() - RECENT_DAYS * DAY)}`)).slice(-RECENT_MAX)), since = `SINCE ${imapDate(this.now() - PRIORITY_DAYS * DAY)}`;
+  private async list(session: ImapBox, box: Box, rules: readonly PriorityRule[]): Promise<{ items: MailItem[]; unread: number }> {
+    const recent = `SINCE ${imapDate(this.now() - RECENT_DAYS * DAY)}`, uids = new Set((await session.search(recent)).slice(-RECENT_MAX)), unread = (await session.search(`UNSEEN ${recent}`)).length, since = `SINCE ${imapDate(this.now() - PRIORITY_DAYS * DAY)}`;
     for (const rule of rules) {
+      if (/[^\x20-\x7e]/.test(rule.value)) continue; // el buzón no busca símbolos como «€»: se mira solo en lo reciente
       const value = imapQuote(rule.kind === 'domain' ? `@${rule.value}` : rule.value);
       for (const uid of (await session.search(rule.kind === 'words' ? `${since} OR FROM ${value} SUBJECT ${value}` : `${since} FROM ${value}`)).slice(-PRIORITY_MAX)) uids.add(uid);
     }
-    return await Promise.all((await session.headers([...uids])).map(async (row): Promise<MailItem> => {
+    const items = await Promise.all((await session.headers([...uids])).map(async (row): Promise<MailItem> => {
       const mail = await PostalMime.parse(row.header), address = (mail.from?.address ?? '').toLowerCase();
       return { id: `${box.id}.${session.validity}.${row.uid}`, key: hash(mail.messageId ?? `${box.id}|${row.at}|${mail.subject ?? ''}`), account: box.id, from: { name: tidyText(mail.from?.name || address, 120), address },
         subject: tidyText(mail.subject ?? '', 300).replace(/\s+/g, ' '), at: row.at, unread: !row.flags.includes('\\seen'), answered: row.flags.includes('\\answered'), attachments: row.attachments };
     }));
+    return { items, unread };
   }
   private all(): MailItem[] { return unifiedInbox([...this.feeds.values()].flatMap((feed) => feed.items)); }
   private priority(state = this.state()): PriorityItem[] { return followUp(this.all(), state.rules, state.done, this.boxesNow.map((box) => box.address), this.now()); }
 
+  private since(): string { return new Date(this.now() - RECENT_DAYS * DAY).toISOString(); }
+
   view(): MailView {
-    const state = this.state(), since = new Date(this.now() - RECENT_DAYS * DAY).toISOString();
+    const state = this.state(), since = this.since();
     return {
-      accounts: this.boxesNow.map((box) => { const feed = this.feeds.get(box.id); return { id: box.id, address: box.address, provider: MAIL_PROVIDERS[box.provider].name, unread: feed?.items.filter((item) => item.unread && item.at >= since).length ?? 0, problem: feed?.problem ?? null, readAt: feed?.readAt ?? null }; }),
+      accounts: this.boxesNow.map((box) => { const feed = this.feeds.get(box.id); return { id: box.id, address: box.address, provider: MAIL_PROVIDERS[box.provider].name, unread: feed?.unread ?? 0, problem: feed?.problem ?? null, readAt: feed?.readAt ?? null }; }),
       missing: this.options.known().filter((item) => !this.boxesNow.some((box) => box.address === item.address.toLowerCase())).map(({ address, label }) => ({ address, label })),
       priority: this.priority(state).filter((item, index) => item.state !== 'done' || index < 40), inbox: this.all().filter((item) => item.at >= since).slice(0, 120).map((item) => ({ ...item, priority: isPriority(item, state.rules) })),
       rules: state.rules, followUpDays: FOLLOW_UP_DAYS,
@@ -212,8 +216,10 @@ export class MailRuntime {
       if (!view.rules.length) return `Tu lista prioritaria está vacía. Dime, por ejemplo: «avísame de los correos de ana@empresa.com».${tail}`;
       return (open.length ? `${open.length === 1 ? 'Un correo prioritario' : `${open.length} correos prioritarios`} por atender:\n${open.slice(0, 8).map((item) => line(item, item.state === 'new' ? ' (nuevo)' : item.days ? ` (sin responder desde hace ${item.days} ${item.days === 1 ? 'día' : 'días'})` : ' (sin responder)')).join('\n')}` : 'No tienes correos prioritarios por atender.') + tail;
     }
-    const unread = view.inbox.filter((item) => item.unread), first = [...unread.filter((item) => item.priority), ...unread.filter((item) => !item.priority)];
-    return (unread.length ? `${unread.length === 1 ? 'Un correo sin leer' : `${unread.length} correos sin leer`} de los últimos ${RECENT_DAYS} días:\n${first.slice(0, 8).map((item) => line(item, item.priority ? ' (prioritario)' : '')).join('\n')}${unread.length > 8 ? `\n…y ${unread.length - 8} más.` : ''}` : 'No tienes correos sin leer.') + tail;
+    // Los que no caben en la lista también cuentan.
+    const since = this.since(), hidden = [...this.feeds.values()].reduce((sum, feed) => sum + Math.max(0, feed.unread - feed.items.filter((item) => item.unread && item.at >= since).length), 0);
+    const unread = this.all().filter((item) => item.unread && item.at >= since).map((item) => ({ ...item, priority: isPriority(item, view.rules) })), total = unread.length + hidden, first = [...unread.filter((item) => item.priority), ...unread.filter((item) => !item.priority)];
+    return (total ? `${total === 1 ? 'Un correo sin leer' : `${total} correos sin leer`} de los últimos ${RECENT_DAYS} días:\n${first.slice(0, 8).map((item) => line(item, item.priority ? ' (prioritario)' : '')).join('\n')}${total > 8 ? `\n…y ${total - 8} más.` : ''}` : 'No tienes correos sin leer.') + tail;
   }
 
   // ── Casos prioritarios: el mismo buzón, sin otra autorización ──

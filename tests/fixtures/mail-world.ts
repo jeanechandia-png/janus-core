@@ -29,11 +29,11 @@ export async function fakeMailbox(accounts: Record<string, { password: string; m
         if (!mails) { done('BAD entra primero'); continue; }
         if (text === 'CAPABILITY') { socket.write('* CAPABILITY IMAP4rev1 X-GM-EXT-1\r\n'); done(); continue; }
         if (text === 'EXAMINE INBOX') { examined = true; socket.write(`* ${mails.length} EXISTS\r\n* OK [UIDVALIDITY ${state.validity}] ok\r\n`); done('OK [READ-ONLY] hecho'); continue; }
-        const search = text!.match(/^UID SEARCH SINCE (\S+)(?: (OR )?FROM "([^"]*)"(?: SUBJECT "([^"]*)")?)?$/), fetch = text!.match(/^UID FETCH ([\d,]+) \((.*)\)$/);
+        const search = text!.match(/^UID SEARCH (?:UNSEEN )?SINCE (\S+)(?: (OR )?FROM "([^"]*)"(?: SUBJECT "([^"]*)")?)?$/), fetch = text!.match(/^UID FETCH ([\d,]+) \((.*)\)$/);
         if (!examined || (!search && !fetch)) { done('BAD orden no permitida'); continue; }
         if (search) {
           const header = (raw: string, name: string) => raw.match(new RegExp(`^${name}: (.*)$`, 'm'))![1]!.toLowerCase(), needle = search[3]?.toLowerCase();
-          const hit = mails.filter((mail) => mail.at >= day(search[1]!) && (needle === undefined || header(mail.raw, 'From').includes(needle) || (search[2] && header(mail.raw, 'Subject').includes(search[4]!.toLowerCase()))));
+          const hit = mails.filter((mail) => mail.at >= day(search[1]!) && (!text!.includes('UNSEEN') || !mail.flags.includes('\\Seen')) && (needle === undefined || header(mail.raw, 'From').includes(needle) || (search[2] && header(mail.raw, 'Subject').includes(search[4]!.toLowerCase()))));
           socket.write(`* SEARCH${hit.map((mail) => ` ${mail.uid}`).join('')}\r\n`); done(); continue;
         }
         for (const mail of mails.filter((item) => fetch![1]!.split(',').includes(String(item.uid)))) {

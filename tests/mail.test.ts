@@ -78,6 +78,15 @@ test('buzones: conecta, lee, avisa, abre y baja archivos sin cambiar nada en el 
     await runtime.disconnect(view.accounts[0]!.id); assert.deepEqual(runtime.view().accounts.map((box) => box.address), ['dueno@icloud.com']); assert.ok(!secret.includes('abcdefgh'));
   } finally { await world.close(); }
 });
+test('un buzón con mucho movimiento cuenta todo lo no leído, y una palabra con símbolos no lo bloquea', async () => {
+  const now = Date.parse('2026-12-23T12:00:00Z'), world = await fakeMailbox({ 'mucho@gmail.com': { password: 'abcdefghijklmnop', mails: Array.from({ length: 400 }, (_, i) => mailOf(i + 1, `R${i} <r${i}@lista.example>`, i === 399 ? 'Oferta 5€' : `Aviso ${i}`, (400 - i) / 20, { now })) } });
+  let saved: string | null = null, secret = '';
+  const runtime = new MailRuntime({ load: () => saved, save: (value) => { saved = value; }, secret: async () => secret || undefined, storeSecret: async (value) => { secret = value; }, known: () => [], notify: async () => undefined, connect: () => connect(world.port, '127.0.0.1'), now: () => now });
+  try {
+    await runtime.connect('mucho@gmail.com', 'abcdefghijklmnop', ''); await runtime.addRule('oferta 5€'); const view = runtime.view();
+    assert.deepEqual([view.accounts[0]!.unread, view.accounts[0]!.problem, view.inbox.length, view.priority.length], [400, null, 120, 1]); assert.match(await runtime.answer({ type: 'list', scope: 'new' }), /^400 correos sin leer[\s\S]*…y 392 más\.$/);
+  } finally { await world.close(); }
+});
 test('una respuesta cortada no deja la lectura colgada', async () => {
   const world = await fakeMailbox({}); world.state.down = true;
   try { await assert.rejects(withMailbox({ host: 'x', port: 1, user: 'u', password: 'p' }, async () => undefined, () => connect(world.port, '127.0.0.1'))); } finally { await world.close(); }
