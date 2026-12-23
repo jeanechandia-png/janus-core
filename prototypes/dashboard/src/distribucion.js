@@ -60,7 +60,7 @@ function fitView() {
   const wideSel = FIT_WIDE[id], lastSel = FIT_LAST[id], widest = cols.indexOf(Math.max(...cols));
   items.forEach((e) => {
     if (!e.matches('.cd')) { (cards.length && !e.matches('.kp2,.cutop,.topbar') ? ends : tops).push({ e }); return; }
-    if (e.matches('.rp-form,.rp-one')) { tops.push({ e, card: true }); return; } // se está escribiendo ahí: arriba y a todo lo ancho
+    if (e.matches('.rp-form,.rp-one,.rp-wide')) { tops.push({ e, card: true }); return; } // formulario abierto o lista larga: arriba y a todo lo ancho
     const wide = wideSel && e.matches(wideSel);
     if (wide && N === 2) { (lastSel && e.matches(lastSel) ? ends : tops).push({ e, card: true }); return; }
     const x = spot.get(e) || 0; let col = 0, acc = 0;

@@ -94,7 +94,7 @@ function vRedes(M, X, sub) {
   void REDES.load(false);
   const D = REDES.data; if (!D) return rpEmpty('redes', sub, M, '👥', rt('Redes'), REDES, 'Las redes son privadas: entra con «Identificarme» para verlas.');
   const unsure = D.open.some((a) => a.state === 'unconfirmed');
-  const mine = panel('', '👥', rt('Tus cuentas'), String(D.open.length), D.open.map(redRow).join('') + (unsure ? '<div class="note mono">' + esc(rt('Dime cuáles se cerraron: toca «Está cerrada» y pasan aparte. No se borra nada.')) + '</div>' : '') +
+  const mine = panel(D.open.length > 3 ? 'rp-wide' : '', '👥', rt('Tus cuentas'), String(D.open.length), '<div class="rp-list">' + D.open.map(redRow).join('') + '</div>' + (unsure ? '<div class="note mono">' + esc(rt('Dime cuáles se cerraron: toca «Está cerrada» y pasan aparte. No se borra nada.')) + '</div>' : '') +
     '<div class="rdb"><span class="btn"' + act('redNew') + '>＋ ' + esc(rt('Añadir cuenta')) + '</span><span class="btn"' + act('redRefresh') + '>↻ ' + esc(rt('Actualizar')) + '</span></div>' + D.problems.map((p) => '<div class="note mono rdw">⚠ ' + esc(p) + '</div>').join('') + (REDES.form ? '' : rpSay(REDES)));
   const closed = D.closed.length ? panel('', '🔒', rt('Cuentas cerradas'), String(D.closed.length), D.closed.map(redRow).join('')) : '';
   const posts = D.channels.flatMap((c) => c.posts.map((p) => Object.assign({ c }, p))).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 10);

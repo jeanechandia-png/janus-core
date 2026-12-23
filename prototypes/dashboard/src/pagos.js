@@ -22,10 +22,11 @@ function vPagos(M, X, sub) {
   void PAGOS.load(false);
   const D = PAGOS.data; if (!D) return rpEmpty('pagos', sub, M, '🧾', rt('Pagos'), PAGOS, 'Los pagos son privados: entra con «Identificarme» para verlos.');
   const dated = D.items.filter((p) => p.active && p.next), undated = D.items.filter((p) => p.active && !p.next), old = D.items.filter((p) => !p.active);
-  const next = panel('', '🧾', rt('Próximos pagos'), D.totals.map((t) => pagMoney(t.minor, t.currency)).join(' + ') + (D.totals.length ? ' ' + rt('por mes') : ''), dated.map(pagRow).join('') + (old.length ? old.map(pagRow).join('') : '') +
+  const long = undated.length > 4;
+  const next = panel(long ? 'rp-wide' : '', '🧾', rt('Próximos pagos'), D.totals.map((t) => pagMoney(t.minor, t.currency)).join(' + ') + (D.totals.length ? ' ' + rt('por mes') : ''), '<div class="rp-list">' + dated.concat(long ? undated : [], old).map(pagRow).join('') + '</div>' + (long ? '<div class="rdt">' + esc(rt('Toca un pago para poner la fecha o el importe.')) + '</div>' : '') +
     '<div class="note mono">🔔 ' + esc(rt('Janus te avisa dos días antes y un día antes, a las 9:00.')) + '</div><div class="rdb"><span class="btn"' + act('pagNew') + '>＋ ' + esc(rt('Añadir')) + '</span><span class="btn"' + act('pagRefresh') + '>↻ ' + esc(rt('Actualizar')) + '</span></div>' + (PAGOS.form ? '' : rpSay(PAGOS)));
-  const miss = undated.length ? panel('', '🗓', rt('Falta la fecha'), String(undated.length), '<div class="rdt">' + esc(rt('Toca un pago para poner la fecha o el importe.')) + '</div>' + undated.map(pagRow).join('')) : '';
-  const meters = D.items.filter((p) => p.active && (p.usage || p.usageUrl)), use = panel('', '📊', rt('Consumo'), '', meters.map(pagUse).join('') + (meters.some((p) => !p.live) ? '<div class="note mono">' + esc(rt('Aquí el consumo no se puede leer solo: míralo en su página o apúntalo.')) + '</div>' : ''));
+  const miss = undated.length && !long ? panel('', '🗓', rt('Falta la fecha'), String(undated.length), '<div class="rdt">' + esc(rt('Toca un pago para poner la fecha o el importe.')) + '</div>' + undated.map(pagRow).join('')) : '';
+  const meters = D.items.filter((p) => p.active && (p.usage || p.usageUrl)), use = panel(long ? 'rp-wide' : '', '📊', rt('Consumo'), '', '<div class="rp-list">' + meters.map(pagUse).join('') + '</div>' + (meters.some((p) => !p.live) ? '<div class="note mono">' + esc(rt('Aquí el consumo no se puede leer solo: míralo en su página o apúntalo.')) + '</div>' : ''));
   return frame('pagos', sub, M, (PAGOS.form ? pagForm(D) : '') + next + miss + use);
 }
 VIEWS.pagos = vPagos;
