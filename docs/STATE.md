@@ -1,3 +1,13 @@
+## 23-dic-2026 · Google Calendar y el calendario del iPhone
+
+Orden Founder (23-12): JANUS debe ver su Google Calendar y ser compatible con el iPhone.
+
+**Hecho:** ☰ → «Conexiones» incluye «Google Calendar» (dirección secreta iCal, solo lectura) y «Calendario del iPhone» (iCloud por CalDAV, con contraseña de app). Las citas salen en «Mi día», en «Recordatorios» (7 días) y por voz o texto: «¿qué tengo mañana?», «¿qué tengo el jueves?», «¿cuándo es mi próxima cita?». Los recordatorios del Founder se copian a un calendario propio de iCloud, «JANUS», con alarma: el iPhone avisa aunque la tablet esté apagada.
+**Reglas:** `packages/adapters/src/calendar-hub.ts` escribe solo en «JANUS» y nunca cambia los demás calendarios. Las citas viven en memoria; en disco solo quedan identificadores y huellas (`iphone-reminders.json`). Las claves van a la bóveda y no salen de los servidores de Google o Apple. Dependencia nueva: `ical.js` (MPL-2.0, sin dependencias propias).
+**QA:** Core real con iCloud y Google simulados (claves malas y buenas, zonas horarias, repeticiones, sin conexión, alta y baja de avisos) y pantallas medidas en cinco tamaños, A y B. El arranque con candado antiguo se reprodujo con una instalación anterior: la versión de `main` lo resuelve.
+**No comprobado:** las cuentas reales de Apple y Google, y la alarma en el iPhone del Founder.
+**Pendiente:** abrir JANUS en el propio iPhone (necesita HTTPS, ver `docs/tablet-node.md`). Google tarda en refrescar su dirección iCal: una cita nueva puede no verse al momento.
+
 ## 23-dic-2026 · Entrar en la tablet cuando JANUS está apagado
 
 **Caso real (fotos del Founder, 20:15):** «Identificarme» decía «No he podido verificar este dispositivo» y «Vincular este dispositivo» estaba siempre a la vista. Causa probable, por el icono de Termux ausente: Android había cerrado Termux y Chrome mostraba la copia guardada. Reproducido con el Core apagado; falta el registro de la tablet para confirmarlo.

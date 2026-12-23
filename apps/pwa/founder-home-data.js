@@ -8,6 +8,9 @@ export function homeCardLines(data, language='es') {
   if (!data?.ok) return {dia:[unavailable],prioridades:[unavailable],ingresos:[unavailable],clientes:[unavailable]};
   const items=Array.isArray(data.agenda?.items)?data.agenda.items:[];
   const agenda=items.map(item=>[item.time,item.text].filter(Boolean).join(' · '));
+  const names={google:'Google',iphone:'iPhone'}, linked=(data.agenda?.calendars?.connected||[]).filter(key=>names[key]), stale=(data.agenda?.calendars?.stale||[]).filter(key=>names[key]);
+  const agendaNote=!linked.length?t('Agenda propia de JANUS · conecta Google y el iPhone en ☰ → Conexiones','Eigen JANUS-agenda · verbind Google en de iPhone via ☰ → Verbindingen')
+    :stale.length?t('Sin actualizar ahora: ','Nu niet bijgewerkt: ')+stale.map(key=>names[key]).join(', '):['JANUS',...linked.map(key=>names[key])].join(' · ');
   const feeds=data.feeds, approvals=data.approvals;
   const priorities=[];
   if(Number.isSafeInteger(approvals?.pending)) priorities.push(t('Aprobaciones: ','Goedkeuringen: ')+approvals.pending);
@@ -18,7 +21,7 @@ export function homeCardLines(data, language='es') {
     ? [new Intl.NumberFormat(nl?'nl-NL':'es-NL',{style:'currency',currency:'EUR'}).format(rev.minor/100),
        t('Ventas registradas con justificante · ','Geboekte omzet met bewijs · ')+rev.from+' – '+rev.to]
     : [unavailable,t('Contabilidad EUR: sin asientos verificados suficientes','EUR-boekhouding: onvoldoende geverifieerde boekingen')];
-  return {dia:[...(agenda.length?agenda:[t('Sin citas pendientes en JANUS','Geen openstaande afspraken in JANUS')]),t('Agenda propia de JANUS · no incluye Calendar externo','Eigen JANUS-agenda · zonder externe Calendar')],prioridades:priorities,ingresos:revenue,clientes:[Number.isSafeInteger(feeds?.newRequests)?t('Solicitudes nuevas: ','Nieuwe aanvragen: ')+feeds.newRequests+' ('+feeds.connected+'/'+feeds.total+')':unavailable,t('Solicitudes no equivalen a clientes confirmados','Aanvragen zijn geen bevestigde klanten')]};
+  return {dia:[...(agenda.length?agenda:[linked.length?t('Nada más para hoy','Niets meer voor vandaag'):t('Sin citas pendientes en JANUS','Geen openstaande afspraken in JANUS')]),agendaNote],prioridades:priorities,ingresos:revenue,clientes:[Number.isSafeInteger(feeds?.newRequests)?t('Solicitudes nuevas: ','Nieuwe aanvragen: ')+feeds.newRequests+' ('+feeds.connected+'/'+feeds.total+')':unavailable,t('Solicitudes no equivalen a clientes confirmados','Aanvragen zijn geen bevestigde klanten')]};
 }
 export function mountFounderHomeData() {
   let data=null, token='', generation=0, pending=false, checkedAt=0;

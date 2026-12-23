@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { fakeCloud, soon } from './fixtures/calendar-world.js';
 
 test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin sesión o sin aprobar no cambia nada', { timeout: 90_000 }, async () => {
   const scratch = mkdtempSync(join(tmpdir(), 'janus-eco-core-')), database = join(scratch, 'test.db'), config = join(scratch, 'eco.json'), envFile = join(scratch, 'janus.env');
@@ -17,10 +18,10 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
   const probe = createServer(); await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
   const port = (probe.address() as AddressInfo).port; await new Promise((resolve) => probe.close(resolve));
   const founder = generateKeyPairSync('ec', { namedCurve: 'prime256v1', publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
-  const base = `http://127.0.0.1:${port}`;
+  const base = `http://127.0.0.1:${port}`, cloud = await fakeCloud();
   const child: ChildProcess = spawn(process.execPath, ['--import', 'tsx', '--import', './tests/fixtures/ecosystem-preload.ts', 'apps/runtime/server.ts'], { stdio: 'ignore', env: { ...process.env, PORT: String(port), JANUS_DB: database, JANUS_FOUNDER_PUBLIC_KEY_PEM: founder.publicKey, JANUS_TIME_ZONE: 'Europe/Amsterdam',
     JANUS_CREDENTIAL_VAULT_KEY: randomBytes(32).toString('base64'), JANUS_ECOSYSTEM_CONFIG: config, JANUS_ENV_FILE: envFile, JANUS_SECRETS_DIR: scratch, HOME: scratch, JANUS_DATA_DIR: scratch, GITHUB_TOKEN: '', HOSTINGER_API_TOKEN: '', VERCEL_TOKEN: '', ELEVENLABS_API_KEY: '',
-    JANUS_MODEL_BASE_URL: '', JANUS_MODEL_NAME: '', JANUS_STT_BASE_URL: '', JANUS_TTS_BASE_URL: '', JANUS_KID_CHAT_MODEL: 'off', JANUS_KID_WEATHER: 'off' } });
+    JANUS_MODEL_BASE_URL: '', JANUS_MODEL_NAME: '', JANUS_STT_BASE_URL: '', JANUS_TTS_BASE_URL: '', JANUS_KID_CHAT_MODEL: 'off', JANUS_KID_WEATHER: 'off', JANUS_TEST_CALENDARS: cloud.root } });
   const call = async (route: string, token = '', body?: unknown) => {
     const response = await fetch(base + route, { method: body === undefined ? 'GET' : 'POST', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json() as any };
@@ -62,12 +63,29 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', host: '8.8.8.8' })).body.error, /red de casa/); assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', input: '9' })).body.error, /del 1 al 4/);
     assert.equal((await call('/api/ecosystem/connections', '', { id: 'tv' })).status, 401);
 
+    // Google y el iPhone: se comprueban, se leen y los recordatorios llegan al iPhone con su alarma; al completarlos, se quitan.
+    const until = async (check: () => boolean) => { for (let turn = 0; turn < 100 && !check(); turn += 1) await new Promise((resolve) => setTimeout(resolve, 50)); assert.ok(check()); };
+    const feed = 'https://calendar.google.com/calendar/ical/demo/private-fixture/basic.ics';
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'google', key: 'https://example.com/basic.ics' })).body.error, /no es la dirección secreta/);
+    assert.equal((await call('/api/ecosystem/connections', token, { id: 'google', key: feed })).body.message, 'Google Calendar conectado.');
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'iphone', account: 'yo@example.com', key: 'MiClaveNormal123' })).body.error, /no es una contraseña de app/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'iphone', account: 'yo@example.com', key: 'zzzz zzzz zzzz zzzz' })).body.error, /Apple no aceptó/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'iphone', account: 'yo@example.com', key: 'abcd efgh ijkl mnop' })).body.message, /iPhone conectado: 1 calendario/);
+    assert.match((await say('¿Cuándo es mi próxima cita?', token)).last!, /Tu próxima cita: Demo con cliente, mañana a las 1[34]:00/);
+    const week = (await say('¿qué tengo esta semana?', token)).last!; assert.match(week, /Demo con cliente/); assert.match(week, /10:00: Peluquería & café/);
+    assert.match((await say('¿Cuándo es mi próxima cita?')).last!, /identifiques/);
+    assert.match((await say('Recuérdame mañana a las 9 llamar al gestor', token)).last!, /También te avisará el iPhone/);
+    await until(() => cloud.files.size === 1); assert.match([...cloud.files.values()][0]!, /SUMMARY:Llamar al gestor[\s\S]*BEGIN:VALARM/);
+    const mine = (await call('/api/work/agenda?scope=own', token)).body; assert.deepEqual(mine.events.map((item: any) => [item.date, item.title, item.source]), [[soon(1), 'Demo con cliente', 'google'], [soon(2), 'Peluquería & café', 'iphone']]);
+    assert.deepEqual((await call('/api/founder/home-summary', token)).body.agenda.calendars, { connected: ['google', 'iphone'], stale: [] });
+    await say('marca como hecho el recordatorio de llamar al gestor', token); await until(() => cloud.files.size === 0);
+
     const refused = await say(change, token, false); assert.match(refused.last!, /no cambié nada/); assert.deepEqual(refused.asked, ['Demo: «Reserva ahora» → «Pide tu taxi» · 1 página']);
     assert.match((await say(change, token)).last!, /Hecho y comprobado en Internet: Demo ya dice «Pide tu taxi»/);
     const view = await call('/api/ecosystem', token); assert.equal(view.body.products[0].last.to, 'Pide tu taxi'); assert.deepEqual(view.body.connections.map((item: any) => [item.id, item.connected]).slice(1, 4), [['github', true], ['hostinger', true], ['vercel', true]]);
-    assert.ok(!/fixture_/.test(JSON.stringify(view.body)), 'ninguna clave vuelve a la pantalla');
+    assert.ok(!/fixture_|private-fixture|mnop|yo@example/.test(JSON.stringify(view.body)), 'ninguna clave vuelve a la pantalla');
     assert.match((await say('deshaz el último cambio de Demo', token)).last!, /ya dice «Reserva ahora»/);
   } finally {
-    const exited = new Promise((resolve) => child.once('exit', resolve)); child.kill('SIGTERM'); await exited; rmSync(scratch, { recursive: true, force: true });
+    const exited = new Promise((resolve) => child.once('exit', resolve)); child.kill('SIGTERM'); await exited; cloud.close(); rmSync(scratch, { recursive: true, force: true });
   }
 });

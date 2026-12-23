@@ -74,6 +74,13 @@ test('consultar y completar', () => {
   assert.deepEqual(parseReminderIntent('marca como hecho el recordatorio de llamar al gestor', at), { type: 'complete', query: 'llamar al gestor' });
 });
 
+test('un día concreto; y, con calendarios conectados, «mi calendario» y «mis citas»', () => {
+  const linked = { ...at, calendar: true };
+  for (const [text, date] of [['¿Qué tengo el jueves?', '2026-12-24'], ['¿Qué tengo el martes?', '2026-12-29'], ['qué tengo pasado mañana', '2026-12-24'], ['¿Qué citas tengo el 14 de enero?', '2027-01-14'], ['¿Qué tengo el día 2?', '2027-01-02']] as const) assert.deepEqual(parseReminderIntent(text, linked), { type: 'list', range: 'day', date }, text);
+  for (const [text, range] of [['Qué tengo hoy en el calendario', 'today'], ['¿Qué citas tengo mañana?', 'tomorrow'], ['Janus, mira mi agenda de esta semana', 'week'], ['mis citas', 'week'], ['¿Cuándo es mi próxima cita?', 'next'], ['muéstrame mi calendario', 'week']] as const) assert.deepEqual(parseReminderIntent(text, linked), { type: 'list', range }, text);
+  for (const text of ['Muéstrame la agenda de Kendra', 'Qué dice el manual sobre la agenda de los barberos', 'Publica el calendario editorial', 'Lee mis correos de hoy']) assert.equal(parseReminderIntent(text, linked), null, text);
+});
+
 test('no secuestra otras órdenes', () => {
   for (const text of ['Recuérdame qué dijimos ayer de la landing', 'Recuérdame cuál es el precio del chatbot', 'Qué tengo hoy en el calendario',
     'Avísame cuando termines', 'Agenda', 'Anota esta instrucción: responder siempre de usted', 'Publica la landing mañana', 'Dame una frase de Séneca', '']) {
