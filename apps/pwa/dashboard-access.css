@@ -213,3 +213,11 @@
 }
 /* «Vincular este dispositivo» solo aparece cuando de verdad hace falta: el estilo de botón anulaba su hidden. */
 [data-founder-setup][hidden]{display:none!important}
+/* Selector de voz del menú ☰: mismo contraste que el resto del menú en Obsidiana y Platino. */
+.janus-access-menu .janus-voice-pick:not([hidden]){display:grid;gap:7px;margin-top:4px;padding-top:9px;border-top:1px solid #8f9fca55}
+.janus-access-menu .janus-voice-pick>*{margin:0!important}
+.janus-access-menu .janus-voice-title{color:#c8d6f5;font-weight:700}
+.janus-access-menu .janus-voice-pick>select{box-sizing:border-box;inline-size:100%;min-block-size:46px;padding:8px 4px 8px 6px;border-radius:10px;border:2px solid #6ce1ff;background:#0a57cf;color:#fff;color-scheme:dark;font:inherit;font-weight:700}
+.janus-access-menu .janus-voice-pick option{background:#0c1220;color:#fff}
+.janus-access-menu .janus-voice-pick>[role=status]{color:#c8d6f5}
+.janus-access-menu .janus-voice-pick>[role=status]:empty{display:none}

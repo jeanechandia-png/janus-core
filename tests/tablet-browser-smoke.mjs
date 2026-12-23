@@ -192,6 +192,46 @@ try {
   await page.goto(origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('iconos grandes y brillo táctil sin interferir con scroll, navegación o movimiento reducido');
+  stage = 'voice picker contrast and reconnection';
+  for (const skin of ['b','a']) {
+    await page.goto(origin + '/dashboard/' + skin); await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+    await menu.locator('summary').click();
+    const picker = menu.locator('select[aria-label="Voz de Janus"]'); await picker.scrollIntoViewIfNeeded();
+    const look = await picker.evaluate(el => {
+      const css = getComputedStyle(el), rgb = value => value.match(/[\d.]+/g).map(Number), light = ([r,g,b]) => [r,g,b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126,.7152,.0722][i], 0);
+      const ink = light(rgb(css.color)), paper = rgb(css.backgroundColor), back = light(paper);
+      return { solid: (paper[3] ?? 1) === 1, ratio: (Math.max(ink, back) + .05) / (Math.min(ink, back) + .05), height: el.getBoundingClientRect().height, clipped: el.scrollWidth > el.clientWidth + 2 };
+    });
+    assert.ok(look.solid && look.ratio >= 4.5 && look.height >= 44 && !look.clipped, skin + ': selector de voz legible ' + JSON.stringify(look));
+    // Ningún botón de la cabecera corta su texto, con «Aprobar» a la vista o sin él.
+    for (const waiting of [true, false]) {
+      const cut = await page.evaluate(show => { document.querySelector('.jh-header .janus-approvals').hidden = !show;
+        return [...document.querySelectorAll('.jh-alerts > .jh-cta')].filter(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), c = b.getBoundingClientRect(); return b.offsetWidth && (t.right > c.right - 2 || t.left < c.left + 2); }).map(b => b.textContent); }, waiting);
+      assert.deepEqual(cut, [], `${skin}: cabecera sin cortar texto (Aprobar ${waiting ? 'visible' : 'oculto'})`);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/voz-${skin}-${waiting}.png` });
+    }
+    await menu.locator('summary').click();
+  }
+  {
+    // El Core se cae justo al pulsar «Conectar» y vuelve con las sesiones borradas: Janus espera, entra solo y repite.
+    const token = () => page.evaluate(() => sessionStorage.getItem('janus.founder.session'));
+    const before = await token(), sent = [];
+    const outage = async route => {
+      sent.push(route.request().headers().authorization);
+      if (sent.length > 1) return route.fulfill({ json: { ok:true, restarting:false, message:'Clave comprobada.' } });
+      await page.request.post(origin + '/api/auth/logout', { headers: { authorization: 'Bearer ' + before } });
+      return route.abort('connectionrefused');
+    };
+    await context.route('**/api/ecosystem/connections', outage);
+    await page.evaluate(() => { const go = document.createElement('button'); go.dataset.janusEcosystem = 'github'; go.id = 'abre-conexion'; document.body.append(go); go.click(); });
+    const link = page.locator('[data-link="github"]'); await link.locator('input[name=key]').fill('clave-de-muestra-123456');
+    await link.locator('button[type=submit]').click();
+    await link.locator('[data-note]').filter({ hasText:'Clave comprobada.' }).waitFor({ timeout:20000 });
+    assert.equal(sent.length, 2); assert.equal(sent[0], 'Bearer ' + before); assert.equal(sent[1], 'Bearer ' + await token()); assert.notEqual(await token(), before);
+    await context.unroute('**/api/ecosystem/connections', outage);
+    await page.getByRole('button', { name:'Cerrar', exact:true }).click(); await page.evaluate(() => document.getElementById('abre-conexion').remove());
+  }
+  ok('selector de voz legible en A y B; una conexión cortada espera, entra y se repite sola');
   stage = 'Founder speaks only on demand';
   assert.equal(await page.locator('[data-act="readLastResponse"]').count(), 0, 'sin respuesta real no se ofrecen créditos de voz');
   await page.evaluate(() => {

@@ -312,3 +312,8 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
   .jh-shell .jh-header>.jh-alerts .jh-symbol,.jh-shell .jh-header>.jh-alerts .jh-symbol .jh-icon{width:28px;height:28px;flex:none}
 }
 #view .vb-redes .rp-act .btn{padding-inline:10px}#view .vb-redes .rp-act{gap:5px}
+/* Con «Aprobar» a la vista ya no caben en una fila: los botones bajan a la suya, sin cortar texto. */
+@media (min-width:1240px) and (max-width:1560px){
+  .jh-shell .jh-header:has(.janus-approvals:not([hidden])){flex-wrap:wrap}
+  .jh-shell .jh-header:has(.janus-approvals:not([hidden]))>.jh-alerts{order:9;flex:1 1 100%}
+}

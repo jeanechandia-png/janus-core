@@ -1,3 +1,10 @@
+## 23-dic-2026 · Voces funcionando en la tablet; selector visible y reconexión sola
+
+**Confirmado por el Founder en su Samsung:** la voz oficial de Melanie y la suya clonada están conectadas y se oyen bien.
+**Corregido** (fallos vistos en sus fotos): el selector «Voz de Janus» del menú ☰ salía con letra oscura sobre fondo oscuro; ahora tiene título y contraste propio en A y B. Al conectar una clave con Janus reiniciándose salía «Failed to fetch»; ahora espera hasta 90 s, entra solo y repite. Solo se repite la conexión de claves, nunca una orden o publicación. Caché PWA v59 (la v58 es de la rama `claude/janus-ojos-20261223`).
+También se cortaban los botones de la cabecera cuando aparecía «Aprobar»: ahora bajan a su propia fila.
+**QA:** `npm test` 1049 correctas; `tablet:browser` 21/21, con contraste y recorte medidos y un corte real de sesión durante la conexión.
+
 ## 23-dic-2026 · Correo real con lista prioritaria, y Archivos para subir y bajar
 
 Orden Founder (23-12): ver sus cuatro buzones, el seguimiento de los correos prioritarios y poder subir y descargar archivos.

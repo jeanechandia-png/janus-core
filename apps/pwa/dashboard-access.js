@@ -340,6 +340,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); void noticeIfCoreIsOff();
 });
+// Janus se reinició (por ejemplo, al conectar las voces): la sesión anterior ya no vale y se vuelve a entrar sola.
+document.addEventListener('janus:core-restarted', () => { founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); });
 // Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 

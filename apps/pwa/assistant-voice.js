@@ -59,7 +59,8 @@ export async function speakOfficial(text, onState = () => {}) {
 
 // Mismo control en Controles y en el menú del dashboard. Ninguna generación al montar/cambiar perfil.
 export function mountAssistantVoiceControls(host) {
-  const box = document.createElement('div'); box.className = 'approvals-actions';
+  const box = document.createElement('div'); box.className = 'approvals-actions janus-voice-pick';
+  const title = document.createElement('span'); title.className = 'janus-voice-title'; title.textContent = 'Voz de Janus';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Voz de Janus');
   for (const [id, label] of [['melanie', 'Melanie · voz oficial'], ['janus', 'Jean · voz masculina']]) {
     const option = document.createElement('option'); option.value = id; option.textContent = label; select.append(option);
@@ -78,7 +79,7 @@ export function mountAssistantVoiceControls(host) {
     finally { test.disabled = false; }
   });
   stop.addEventListener('click', () => { stopAssistantVoice(); status.textContent = 'Voz detenida.'; });
-  box.append(select, test, stop, status); host.append(box);
+  box.append(title, select, test, stop, status); host.append(box);
   addEventListener('janus:voice-profile', refresh);
   addEventListener('janus:avatar-form', event => {
     if (event.detail?.form === 'nexo-masculino') selectAssistantVoice('janus');
