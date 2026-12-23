@@ -172,3 +172,38 @@
 .jcasa-cam::backdrop{background:rgba(2,6,14,.8)}
 .jcasa-cam video{display:block;width:100%;max-height:70vh;margin:12px 0;border-radius:14px;background:#000}
 .jcasa-cam .btn2{min-height:48px;padding:0 22px;border-radius:14px;border:1px solid #6fb2ff;background:linear-gradient(#2f7be0,#1149a4);color:#fff;font:700 17px Inter,system-ui,sans-serif}
+
+/* Mi ecosistema y Conexiones: una fila por producto, botones enteros, sin desplazamiento lateral. */
+.janus-eco-dialog{box-sizing:border-box;max-inline-size:min(860px,94vw)!important;inline-size:94vw;padding:20px!important;overflow:hidden!important;background:#14161d!important;font:600 18px/1.4 Inter,system-ui,sans-serif}
+.janus-eco-dialog[open]{display:flex;flex-direction:column;max-block-size:92dvh}
+.janus-eco-dialog header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.janus-eco-dialog h2{flex:1;min-inline-size:0;margin:0!important;font:800 24px/1.2 Inter,system-ui,sans-serif!important}
+.janus-eco-body{flex:1;min-block-size:0;overflow:hidden auto;overscroll-behavior:contain;padding-block-end:6px}
+.janus-eco-tabs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.janus-eco-dialog :is(button,.janus-eco-act a,.janus-eco-form>a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;margin:0;min-height:48px;padding:10px 16px;border-radius:14px;border:1px solid #6ce1ff;color:#fff;font:800 17px/1.2 Inter,system-ui,sans-serif;text-decoration:none;
+  background:linear-gradient(180deg,#3c4458,#242a3a 55%,#171b27);box-shadow:inset 0 2px 1px #ffffff52,inset 0 -4px 8px #0008,0 4px 0 #05070d,0 8px 14px #0007}
+.janus-eco-dialog :is(button.go,[role=tab][aria-selected=true]){background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76);box-shadow:inset 0 3px 2px #ffffffad,inset 0 -5px 9px #000b54b8,0 4px 0 #020d31,0 8px 14px #0007}
+.janus-eco-dialog :is(button,a,input):focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+.janus-eco-dialog button:disabled{opacity:.55;cursor:progress}
+.janus-eco-list{list-style:none;margin:0;padding:0 2px 6px;display:grid;gap:12px}
+.janus-eco-list li{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:14px;border-radius:16px;border:1px solid #ffffff2e;background:#ffffff0d}
+.janus-eco-list .jtp-icon{inline-size:48px;block-size:48px}
+.janus-eco-tx{flex:1 1 11em;min-inline-size:0;overflow-wrap:anywhere}
+.janus-eco-tx strong{display:block;font:800 19px/1.3 Inter,system-ui,sans-serif}
+.janus-eco-tx small{display:block;font-size:16px;color:#e9e2d3}
+.janus-eco-tx small.ok{color:#8df0b4}.janus-eco-tx small.bad{color:#ffb3a8}
+.janus-eco-act{display:flex;flex-wrap:wrap;gap:10px}
+.janus-eco-form{flex:1 1 100%;display:grid;gap:12px;justify-items:start}
+.janus-eco-form p{margin:0}
+.janus-eco-form label{display:grid;gap:6px;inline-size:100%;font-size:16px}
+.janus-eco-form input{box-sizing:border-box;inline-size:100%;min-block-size:50px;padding:10px 12px;border-radius:12px;border:1px solid #8f9fca;background:#0c1220;color:#fff;color-scheme:dark;font:600 18px/1.3 Inter,system-ui,sans-serif}
+.janus-eco-note{flex:1 1 100%;margin:0;color:#ffe6ad;overflow-wrap:anywhere}
+.janus-eco-note:empty{display:none}
+.janus-eco-body>.janus-agenda-hint{margin:14px 2px 0;font-size:16px;opacity:1;color:#e9e2d3}
+@media(max-width:520px){.janus-eco-dialog{padding:14px!important}.janus-eco-act{inline-size:100%}.janus-eco-act>*{flex:1 1 auto}}
+/* El menú ☰ abierto queda siempre por delante de las tarjetas y entero en pantalla, también con el teléfono tumbado. */
+#dash .a2h:has(.janus-access-menu[open],.janus-approvals[open]){z-index:30}
+@media(max-height:640px){
+  .janus-access-links{display:grid;grid-template-columns:1fr 1fr;inline-size:min(88vw,440px);max-width:none;max-block-size:calc(100dvh - 160px);overflow:hidden auto;overscroll-behavior:contain}
+  .janus-access-links>:not(button,a){grid-column:1/-1}
+}

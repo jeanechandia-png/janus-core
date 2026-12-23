@@ -121,7 +121,10 @@ const JanusGateway = (() => {
         const payload = event.payload || {};
         const proposalId = payload.tool === 'knowledge' && (payload.proposalId || payload.result?.output?.proposalId);
         if (proposalId) window.dispatchEvent(new CustomEvent('janus:knowledge-proposal', { detail: { proposalId } }));
-        if (event.type === 'artifact.updated' && typeof payload.preview === 'string' && payload.preview.trim()) answer = payload.preview.slice(0, 4000);
+        if (event.type === 'artifact.updated' && typeof payload.preview === 'string' && payload.preview.trim()) {
+          answer = payload.preview.slice(0, 4000);
+          if (typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('janus:core-answer', { detail: { runId } }));
+        }
         const summary = String(event.payload?.preview || event.summary || '').slice(0, 1200);
         if (summary && summary !== lastPreview) {
           lastPreview = summary;
@@ -158,7 +161,8 @@ const JanusGateway = (() => {
       };
       poll = setInterval(inspect, 2500);
       void inspect();
-      timeout = setTimeout(() => done('JANUS CORE inició la tarea ' + runId + ' y continúa ejecutándola. Comprueba su resultado antes de considerarla completada.', 'running'), 90000);
+      // Con una pregunta o un avance ya en pantalla (p. ej. «toca Aprobar») se deja ese texto; el trabajo sigue en el Core.
+      timeout = setTimeout(() => done(answer || 'Sigo trabajando en ello. Te aviso en cuanto termine.', 'running'), 90000);
     });
   }
   const register = (id, p) => { providers[id] = p; if (!order.includes(id)) order.splice(order.length - 1, 0, id); };

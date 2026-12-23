@@ -42,6 +42,32 @@ async function workingModel(key, id, profile, fetchImpl) {
     : status === 402 || status === 429 ? 'La cuenta de voz no tiene saldo disponible en este momento.' : `La voz de ${who} no respondió (código ${status}).`);
 }
 
+/**
+ * Encuentra las dos voces en la propia cuenta: Melanie es la que ya usan sus asistentes; la de Jean, la clonada con su nombre.
+ * Nada se adivina: si hay duda, se dice cuál falta y no se guarda nada.
+ */
+export async function findVoices(key, fetchImpl = fetch) {
+  if (!/^[A-Za-z0-9_-]{20,200}$/.test(key ?? '')) throw new Error('La clave pegada no tiene el formato correcto.');
+  const get = async path => {
+    const response = await fetchImpl('https://api.elevenlabs.io' + path, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(20000) });
+    return response.ok ? response.json() : { failed: response.status };
+  };
+  const { voices = [], failed } = await get('/v1/voices');
+  if (failed) throw new Error('La clave no es válida o no tiene permiso para leer tus voces.');
+  const cloned = voices.filter(voice => voice.category === 'cloned'), mine = cloned.filter(voice => /^jean\b/i.test(voice.name ?? ''));
+  const jean = (mine.length ? mine : cloned).length === 1 ? (mine.length ? mine : cloned)[0].voice_id : null;
+  const { agents = [] } = await get('/v1/convai/agents?page_size=100').catch(() => ({}));
+  const used = new Map();
+  for (const agent of agents.filter(item => /melanie/i.test(item.name ?? '')).slice(0, 8)) {
+    const id = (await get(`/v1/convai/agents/${encodeURIComponent(agent.agent_id)}`).catch(() => ({}))).conversation_config?.tts?.voice_id;
+    if (id) used.set(id, (used.get(id) ?? 0) + 1);
+  }
+  const named = voices.filter(voice => /^melanie\b/i.test(voice.name ?? ''));
+  const melanie = [...used].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (named.length === 1 ? named[0].voice_id : null);
+  if (!melanie || !jean) throw new Error(`No encontré ${!melanie && !jean ? 'las voces de Melanie y de Jean' : !melanie ? 'la voz de Melanie' : 'la voz clonada de Jean'} en esa cuenta.`);
+  return { melanie, jean };
+}
+
 export async function connectVoice({ key, melanie, jean, env = process.env, fetchImpl = fetch }) {
   if (!ID.test(melanie ?? '') || !ID.test(jean ?? '')) throw new Error('Faltan los identificadores de las dos voces.');
   if (!/^[A-Za-z0-9_-]{20,200}$/.test(key ?? '')) throw new Error('La clave pegada no tiene el formato correcto.');
@@ -75,8 +101,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   try {
     const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
     const options = { melanie: arg('--melanie'), jean: arg('--jean') };
-    if (!options.melanie || !options.jean) throw new Error('Uso: connect-voice.mjs --melanie ID --jean ID');
-    await connectVoice({ ...options, key: await askHidden('Pega tu clave de ElevenLabs y pulsa Intro (no se verá): ') });
+    const key = await askHidden('Pega tu clave de ElevenLabs y pulsa Intro (no se verá): ');
+    await connectVoice({ ...(options.melanie && options.jean ? options : await findVoices(key)), key });
     console.log('Voces conectadas y comprobadas: Melanie (oficial) y Jean.');
   } catch (error) {
     console.error('No se conectaron las voces. ' + (error.name === 'TimeoutError' || error instanceof TypeError ? 'No hubo respuesta por Internet.' : error.message));

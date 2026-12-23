@@ -55,4 +55,4 @@ La voz clonada de Jean en ElevenLabs sirve **hoy** como voz de Janus (solo Janus
 
 Melanie es la voz predeterminada de JANUS y la voz del Founder la alternativa masculina; ambas se usan en respuestas, resúmenes y recordatorios. Las voces de Kendra y del Ángel Guardián siguen siendo locales.
 
-En Termux, desde la carpeta de JANUS: `node scripts/tablet/connect-voice.mjs --melanie ID --jean ID`. El programa pide la clave de ElevenLabs sin mostrarla, prueba cada voz y guarda todo en archivos privados del aparato. Ni la clave ni los identificadores se publican. Sin clave, JANUS habla con la voz del dispositivo.
+Lo más sencillo: ☰ → «Conexiones» → «Voces», y pegar la clave; JANUS encuentra las dos voces. Alternativa en Termux, desde la carpeta de JANUS: `node scripts/tablet/connect-voice.mjs` (con `--melanie ID --jean ID` para elegirlas a mano). El programa pide la clave de ElevenLabs sin mostrarla, prueba cada voz y guarda todo en archivos privados del aparato. Ni la clave ni los identificadores se publican. Sin clave, JANUS habla con la voz del dispositivo.

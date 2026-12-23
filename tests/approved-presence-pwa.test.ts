@@ -52,7 +52,7 @@ test('Three glTF preinstalado offline antes de JavaScript de cada app', () => {
     '/approved-3d/janus-creature-slot.js']) {
     assert.ok(sw.includes(path), 'no cachea ' + path);
   }
-  assert.match(sw, /janus-shell-v50/);
+  assert.match(sw, /janus-shell-v51/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/, 'API privada no cacheada');
 });
 

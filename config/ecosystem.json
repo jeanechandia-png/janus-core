@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "products": [
+    { "id": "web", "name": "InfinitySeed Group", "icon": "🌐", "kind": "Web principal", "aliases": ["infinity seed group", "infinityseed group", "infinity seed", "infinityseed", "web principal", "pagina principal", "mi web", "la web"],
+      "url": "https://www.infinityseed.group/", "repo": "jeanechandia-png/infinityseed-group-website", "branch": "feature/v8-premium-continuity-20261012", "publish": { "type": "hostinger", "domain": "infinityseed.group" } },
+    { "id": "chatbox", "name": "Infinity ChatBox", "icon": "🤖", "kind": "Producto", "aliases": ["infinity chatbox", "infinity chat box", "chatbox", "chat box"],
+      "url": "https://infinitychatbox.nl/", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "claude/catalogo-20261215-chatbox", "paths": ["app/", "lib/", "components/", "config/"], "publish": { "type": "manual", "note": "ChatBox se publica desde Netlify y cada publicación gasta 15 créditos." } },
+    { "id": "iba", "name": "Infinity Business Assistant", "icon": "🧠", "kind": "Producto", "aliases": ["infinity business assistant", "business assistant", "iba"],
+      "url": "https://www.infinitybusinessassistant.nl/", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "claude/catalogo-20261215-iba", "paths": ["app/", "lib/", "components/", "config/"], "publish": { "type": "vercel", "project": "infinity-business-assistant" } },
+    { "id": "rutago", "name": "RutaGo", "icon": "📍", "kind": "Producto", "aliases": ["ruta go", "rutago", "ruta gol", "rutagol"],
+      "url": "https://rutago.infinityseed.group/", "repo": "jeanechandia-png/mobility-platform", "branch": "main", "publish": { "type": "hostinger", "domain": "rutago.infinityseed.group" } },
+    { "id": "apg", "name": "APG Taxi Barcelona", "icon": "🚗", "kind": "Cliente", "aliases": ["apg taxi barcelona", "apg taxi", "apg", "a p g"],
+      "url": "https://apg.infinityseed.group/", "repo": "jeanechandia-png/apg-taxi-landing", "branch": "main", "publish": { "type": "hostinger", "domain": "apg.infinityseed.group" } },
+    { "id": "3kings", "name": "3 Kings Barbershop", "icon": "✂", "kind": "Cliente", "aliases": ["3 kings barbershop", "3 kings", "three kings", "tres kings", "3kings"],
+      "url": "https://barberias--infinity-chatbox.netlify.app/3-kings", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "fix/chatbox-visual-parity-20260927", "paths": ["app/3-kings/", "app/studio-components/", "config/pilots/3-kings"], "sharedPaths": ["app/studio-components/"], "publish": { "type": "manual", "note": "3 Kings se publica desde Netlify." } },
+    { "id": "jp", "name": "JP CLIPRZ", "icon": "✂", "kind": "Cliente", "aliases": ["jp cliprz", "jp clipers", "jp clippers", "jp cliperz", "jp", "j p"],
+      "url": "https://jpcliprz.infinityseed.group/", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "fix/chatbox-visual-parity-20260927", "paths": ["app/jp-cliprz/", "app/studio-components/", "config/pilots/jp-cliprz"], "sharedPaths": ["app/studio-components/"], "publish": { "type": "hostinger", "domain": "jpcliprz.infinityseed.group" } },
+    { "id": "ralegal", "name": "RA Legal Solutions", "icon": "⚖", "kind": "Cliente", "aliases": ["ra legal solutions", "ra legal", "r a legal", "erre a legal"],
+      "url": "https://ra-legal.infinityseed.group/", "publish": { "type": "manual", "note": "RA Legal se edita desde ChatGPT Sites, que no permite cambios desde fuera." } }
+  ]
+}
