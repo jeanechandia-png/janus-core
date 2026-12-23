@@ -122,6 +122,8 @@
 .janus-agenda-list li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.07);font-size:16px}
 .janus-agenda-list li>div{flex:1;min-inline-size:0;display:grid;gap:2px;overflow-wrap:anywhere}
 .janus-agenda-list small{opacity:.8;font-size:14px}
+.janus-agenda-outside h3{margin:0 0 8px;font-size:16px}
+.janus-agenda-outside .janus-agenda-list{max-block-size:30vh}
 .janus-agenda-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
 .janus-agenda-form label{display:grid;gap:4px;font-size:14px}
 .janus-agenda-form label:first-child{grid-column:1/-1}

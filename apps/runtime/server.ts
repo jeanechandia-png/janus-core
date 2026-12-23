@@ -179,6 +179,7 @@ import {
   publicOperatorInvite,
 } from '../../packages/core/src/operator-invite.js';
 import { parseEcosystemOrder } from '../../packages/core/src/ecosystem.js';
+import { CalendarHub } from '../../packages/adapters/src/calendar-hub.js';
 import { EcosystemRuntime, supervised } from './ecosystem-runtime.js';
 import { nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
 import { buildPushRequest, loadVapidKeys, localDateTime, validatePushSubscription } from '../../packages/core/src/web-push.js';
@@ -1518,6 +1519,30 @@ function rollRepeatingReminders(): void {
 const addLocalDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 rollRepeatingReminders();
 setInterval(rollRepeatingReminders, 60_000).unref();
+
+// Calendarios del Founder (Google e iPhone). Las citas viven solo en memoria; los recordatorios se copian al iPhone con su alarma.
+const calendars = new CalendarHub({
+  zone: timeZone ?? 'Europe/Amsterdam',
+  ...(dbPath === ':memory:' ? {} : { statePath: join(dirname(dbPath), 'iphone-reminders.json') }),
+  secret: (source) => credentialBroker.accessToken(`${source}-calendar`),
+  configured: (source) => credentialConfigured(`${source}-calendar`),
+  reminders: () => store.listWorkAgendaItems('founder').filter((item) => item.kind === 'reminder').map(agendaOpen),
+});
+const syncCalendars = () => { void calendars.refresh().then(() => calendars.sync()); };
+setTimeout(syncCalendars, 3_000).unref();
+setInterval(syncCalendars, 60_000).unref();
+/** Tras crear, cambiar o quitar un recordatorio: el iPhone se pone al día enseguida. */
+const calendarChanged = () => { setTimeout(() => void calendars.sync(), 300).unref(); };
+/** Una respuesta no espera más de unos segundos por Internet: si tarda, vale lo último leído. */
+const freshCalendars = () => Promise.race([calendars.refresh(), new Promise<void>((resolve) => { setTimeout(resolve, 6_000).unref(); })]);
+const calendarView = () => ({ connected: calendars.sources(), stale: calendars.stale() });
+/** Citas que aún no han terminado, de hoy a `days` días. Lo que se repite a diario no llena la lista. */
+const calendarLines = (days: number) => {
+  const today = localDateTime(new Date().toISOString(), timeZone).date;
+  return calendars.events(today, addLocalDays(today, days)).filter((item) => !item.routine && item.end > Date.now()).slice(0, 40)
+    .map(({ title, date, time, endTime, source }) => ({ title, date, time: time ?? null, endTime: endTime ?? null, source }));
+};
+const CALENDAR_NAMES = { google: 'Google', iphone: 'iPhone' } as const;
 
 async function sweepDueReminders(): Promise<{ due: number; sent: number }> {
   if (!pushKeys || pushSweepRunning) return { due: 0, sent: 0 };
@@ -2920,21 +2945,23 @@ function reminderWhen(date: string, time: string | undefined, today: string): st
  */
 function reminderSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
   const now = localDateTime(new Date().toISOString(), timeZone);
-  const intent = parseReminderIntent(command, { today: now.date, time: now.time });
+  const intent = parseReminderIntent(command, { today: now.date, time: now.time, calendar: calendars.sources().length > 0 && (!principal || principal.role === 'founder_director') });
   if (!intent || (intent.type === 'create' && isKnowledgeChangeRequest(command) && !/recu[eé]rd/i.test(command))) return null;
   return [{
     id: 'reminder', label: intent.type === 'list' ? 'Consultar tus recordatorios' : 'Tu agenda',
     run: async ({ emit, checkpoint }) => {
       await checkpoint();
+      const withCalendars = intent.type === 'list' && principal?.role === 'founder_director' && !runLearners.has(runId) && !/recordatorio/i.test(command) && calendars.sources().length > 0;
+      if (withCalendars) await freshCalendars();
       const reply = !principal ? 'Para usar tu agenda necesito que te identifiques primero en este dispositivo.'
         : runLearners.has(runId) ? 'Esa agenda es personal: solo la abro cuando me habla su dueño.'
-          : applyReminderIntent(intent, principal, now);
+          : applyReminderIntent(intent, principal, now, withCalendars);
       await emit('artifact.updated', reply, { preview: reply });
     },
   }];
 }
 
-function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }): string {
+function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }, withCalendars = false): string {
   requireAgendaOwner(principal);
   const pending = () => agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
     .filter((item) => item.kind === 'reminder' && !item.done);
@@ -2944,18 +2971,30 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
       : '¿Qué quieres que te recuerde? Dímelo completo, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».';
   }
   if (intent.type === 'list') {
-    const last = intent.range === 'today' ? now.date : intent.range === 'tomorrow' ? addLocalDays(now.date, 1) : intent.range === 'week' ? addLocalDays(now.date, 7) : '9999-12-31';
-    const items = pending().filter((item) => item.date <= last && (intent.range !== 'tomorrow' || item.date === last));
-    if (!items.length) return 'No tienes recordatorios pendientes' + ({ today: ' para hoy', tomorrow: ' para mañana', week: ' esta semana', all: '' })[intent.range] + ' en tu agenda de JANUS.';
-    return items.slice(0, 12).map((item) => `• ${item.date < now.date ? 'Atrasado, ' : ''}${reminderWhen(item.date, item.time, now.date)}: ${item.text}`).join('\n')
-      + (items.length > 12 ? `\n…y ${items.length - 12} más.` : '');
+    const range = intent.range, first = range === 'tomorrow' ? addLocalDays(now.date, 1) : intent.range === 'day' ? intent.date : now.date;
+    const last = range === 'week' ? addLocalDays(now.date, 7) : range === 'all' || range === 'next' ? '9999-12-31' : first;
+    const oneDay = range === 'today' || range === 'tomorrow' || range === 'day', stale = withCalendars ? calendars.stale() : [];
+    const events = withCalendars ? calendars.events(first, last).filter((item) => item.end > Date.now() && (oneDay || !item.routine)) : [];
+    const tail = stale.length ? `\nAhora no puedo actualizar ${stale.map((source) => CALENDAR_NAMES[source]).join(' ni ')}: esto es lo último que leí.` : '';
+    if (range === 'next') {
+      const next = events.find((item) => item.start > Date.now());
+      return (next ? `Tu próxima cita: ${next.title}, ${reminderWhen(next.date, next.time, now.date)}.` : 'No veo más citas en tus calendarios.') + tail;
+    }
+    const items = [
+      ...pending().filter((item) => item.date <= last && (range === 'today' || range === 'week' || range === 'all' || item.date === last)).map((item) => ({ date: item.date, time: item.time, text: item.text, late: item.date < now.date })),
+      ...events.map((item) => ({ date: item.date, time: item.time, text: item.title, late: false })),
+    ].sort((one, two) => `${one.date}${one.time ?? ''}`.localeCompare(`${two.date}${two.time ?? ''}`));
+    if (!items.length) return (withCalendars ? 'No tienes nada pendiente' : 'No tienes recordatorios pendientes') + (range === 'day' ? ` para ${reminderWhen(first, undefined, now.date)}` : { today: ' para hoy', tomorrow: ' para mañana', week: ' esta semana', all: '' }[range])
+      + (withCalendars ? ', ni en Janus ni en tus calendarios.' : ' en tu agenda de JANUS.') + tail;
+    return items.slice(0, 12).map((item) => `• ${item.late ? 'Atrasado, ' : ''}${reminderWhen(item.date, item.time, now.date)}: ${item.text}`).join('\n')
+      + (items.length > 12 ? `\n…y ${items.length - 12} más.` : '') + tail;
   }
   if (intent.type === 'complete') {
     const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const found = pending().filter((item) => plain(item.text).includes(plain(intent.query)));
     if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
     if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más detalle.`;
-    store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() }));
+    store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() })); calendarChanged();
     return `Hecho: «${found[0]!.text}».`;
   }
   const forKid = intent.audience !== 'self';
@@ -2967,14 +3006,15 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
     store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({
       id: `ag_${randomUUID()}`, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
       text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), done: false, createdAt: at, updatedAt: at,
-    })));
+    }))); calendarChanged();
   }
   if (forKid) handleKidRoute.addTutorAgendaItem({ title: intent.text.slice(0, 80), date: intent.date, time: intent.time, kind: 'recordatorio' });
   const where = { self: '', kid: ' en la agenda de Kendra', both: ' en tu agenda y en la de Kendra' }[intent.audience];
   const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : '';
   return `Apuntado${where}: «${intent.text}», ${repeat}${reminderWhen(intent.date, intent.time, now.date)}.`
     + (intent.assumedTime ? ' La hora la he supuesto; si no es esa, dímelo.' : '')
-    + (intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
+    + (intent.audience !== 'kid' && principal.role === 'founder_director' && calendars.sources().includes('iphone') ? ' También te avisará el iPhone.'
+      : intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
 }
 
 /** Casa del Founder por voz o texto. Solo su sesión: una voz reconocida como de otra persona no manda en la casa. */
@@ -3000,6 +3040,8 @@ const ecosystem = new EcosystemRuntime({
   modelReady: () => configuredModelProviderIds.length > 0,
   homeReady: () => homeHub.things().some((thing) => thing.adapter !== 'samsung-tv'),
   tvReady: () => homeHub.things().some((thing) => thing.adapter === 'samsung-tv'),
+  calendarReady: (source) => credentialConfigured(`${source}-calendar`),
+  calendarConnected: (source) => { calendars.forget(source); void calendars.refresh(true).then(() => calendars.sync()); },
   storeToken: async (service, token) => {
     if (!credentialVault) throw new Error('Falta la configuración de Janus en este dispositivo.');
     await credentialVault.put({ service, kind: 'long-lived-token', accessToken: token });
@@ -6551,8 +6593,10 @@ const server = createServer(async (request, response) => {
       const today = amsterdamToday();
       const from = new Date(Date.parse(today + 'T00:00:00Z') - 29 * 86400000).toISOString().slice(0,10);
       const agenda = agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
-        .filter(item => item.date === today && !item.done).slice(0,3)
-        .map(item => ({ time: item.time ?? null, text: item.text }));
+        .filter(item => item.date === today && !item.done)
+        .map(item => ({ time: item.time ?? null, text: item.text }))
+        .concat(calendarLines(0).map(item => ({ time: item.time, text: item.title })))
+        .sort((one, two) => (one.time ?? '').localeCompare(two.time ?? '')).slice(0,3);
       const entries = loadBooksEntries().filter(entry => entry.currency === 'EUR' && entry.date >= from && entry.date <= today);
       // A partial or unverified ledger must not appear as total business revenue.
       const verified = entries.length > 0 && entries.every(entry => entry.verified);
@@ -6562,7 +6606,7 @@ const server = createServer(async (request, response) => {
         Date.now() - Date.parse(item.lastSuccess) >= 0 && Date.now() - Date.parse(item.lastSuccess) <= 5 * 60_000 && item.generatedAt &&
         Date.now() - Date.parse(item.generatedAt) >= -60_000 && Date.now() - Date.parse(item.generatedAt) <= 5 * 60_000);
       json(response,200,{ok:true,generatedAt:new Date().toISOString(),today,
-        agenda:{source:'janus-work-agenda',items:agenda},
+        agenda:{source:'janus-work-agenda',items:agenda,calendars:calendarView()},
         approvals:{pending:approvalQueue.pending().length},
         feeds:{connected:live.length,total:products.length,newRequests:live.length ? live.reduce((sum,item)=>sum+item.newRequests,0) : null},
         revenue:{source:'company-books',currency:'EUR',from,to:today,minor:revenueMinor,entries:entries.length,verified}});
@@ -8152,7 +8196,8 @@ const server = createServer(async (request, response) => {
         json(response, 200, { ok: true, scope: 'work-only', items: agendaForFounder(store.listWorkAgendaItems(filter), filter) });
       } else {
         requireAgendaOwner(principal);
-        json(response, 200, { ok: true, scope: 'own', items: agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id) });
+        const own = principal.role === 'founder_director' && calendars.sources().length > 0 ? { calendars: calendarView(), events: calendarLines(7) } : {};
+        json(response, 200, { ok: true, scope: 'own', items: agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id), ...own });
       }
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));
@@ -8171,7 +8216,7 @@ const server = createServer(async (request, response) => {
       // Un elemento ajeno se trata como inexistente: ni se lee, ni se cambia, ni se confirma que existe.
       if (agendaItemMatch && (!existing || existing.principalId !== principal.id)) throw new HttpRequestError(404, 'agenda item not found');
       if (request.method === 'DELETE') {
-        store.deleteWorkAgendaItem(existing!.id, principal.id);
+        store.deleteWorkAgendaItem(existing!.id, principal.id); calendarChanged();
         json(response, 200, { ok: true, deleted: existing!.id });
         return;
       }
@@ -8216,7 +8261,7 @@ const server = createServer(async (request, response) => {
       } catch (error) {
         throw new HttpRequestError(400, error instanceof Error ? error.message : 'invalid agenda item');
       }
-      store.upsertWorkAgendaItem(agendaSeal(item));
+      store.upsertWorkAgendaItem(agendaSeal(item)); calendarChanged();
       json(response, existing ? 200 : 201, { ok: true, item });
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));

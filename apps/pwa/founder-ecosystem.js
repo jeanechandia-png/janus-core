@@ -16,10 +16,12 @@ const T = {
 const NL_LINKS = {
   voice: ['Stemmen', 'De officiële stem van Melanie en jouw gekloonde stem.'], github: ['GitHub', 'Wijzigingen bewaren in de code van elk product.'], hostinger: ['Hostinger', 'Publiceren op InfinitySeed Group, RutaGo, APG en JP CLIPRZ.'],
   vercel: ['Vercel', 'Publiceren op Infinity Business Assistant.'], model: ['Vrij gesprek', 'Alles kunnen vragen. Anthropic rekent per gebruik.'],
+  google: ['Google Calendar', 'Je Google-afspraken zien. Alleen lezen.', '', { key: 'Geheim adres' }],
+  iphone: ['Agenda van de iPhone', 'Je iCloud-afspraken zien en Janus-herinneringen op de iPhone krijgen, ook als de tablet uit staat.', '', { account: 'E-mail van je Apple-account', key: 'App-wachtwoord (16 letters)' }],
   home: ['Huis', 'Lampen, verwarming, ventilator en camera’s van Smart Connect.'], tv: ['Samsung-tv', 'De tv, de soundbar en de ingang van de PlayStation.', 'Tv zoeken', { input: 'HDMI van de PlayStation, 1 tot 4 (als je het weet)', host: 'IP-adres van de tv (alleen als hij niet gevonden wordt)' }],
 };
 // Los mismos objetos 3D del resto de la dashboard.
-const LINK_ICON = { voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', home: 'house', tv: 'clapperboard' };
+const LINK_ICON = { voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard' };
 const PRODUCT_ICON = { '🌐': 'globe', '🤖': 'bot', '🧠': 'brain', '📍': 'map-pin', '🚗': 'car', '✂': 'scissors', '⚖': 'scale' };
 const tr = () => T[currentLanguage('founder')] || T.es;
 

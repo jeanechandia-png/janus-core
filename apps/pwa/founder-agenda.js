@@ -13,6 +13,7 @@ const TEXT = {
     push: 'Activar avisos con la app cerrada', pushOn: 'Avisos activados en este dispositivo.', pushSent: 'Aviso de prueba enviado: debería aparecer ahora.',
     pushNotSent: 'Avisos activados, pero el de prueba no salió. Comprueba la conexión.', pushDenied: 'Las notificaciones están bloqueadas para JANUS en los ajustes del navegador.',
     pushOff: 'Este Janus todavía no tiene la clave de avisos.', pushNo: 'Este navegador no admite avisos con la app cerrada.', say: 'Recordatorio', later: 'En 10 minutos',
+    events: 'Tus calendarios · 7 días', noEvents: 'Sin citas en los próximos 7 días.', stale: 'Ahora no se puede actualizar: ', allDay: 'Todo el día',
     hint: 'También puedes decírselo a Janus: «recuérdame mañana a las 9 llamar al gestor».' },
   nl: { title: 'Herinneringen', what: 'Waaraan herinner ik je?', date: 'Dag', time: 'Tijd', repeat: 'Herhalen', once: 'Eén keer', daily: 'Elke dag', weekly: 'Elke week',
     kid: 'Ook voor Kendra', add: 'Toevoegen', close: 'Sluiten', empty: 'Je hebt geen openstaande herinneringen.', done: 'Klaar', remove: 'Verwijderen', late: 'Te laat',
@@ -21,6 +22,7 @@ const TEXT = {
     push: 'Meldingen met gesloten app inschakelen', pushOn: 'Meldingen staan aan op dit apparaat.', pushSent: 'Testmelding verzonden: die zou nu moeten verschijnen.',
     pushNotSent: 'Meldingen staan aan, maar de testmelding is niet verzonden. Controleer de verbinding.', pushDenied: 'Meldingen zijn voor JANUS geblokkeerd in de browserinstellingen.',
     pushOff: 'Deze Janus heeft nog geen meldingssleutel.', pushNo: 'Deze browser ondersteunt geen meldingen met gesloten app.', say: 'Herinnering', later: 'Over 10 minuten',
+    events: 'Je agenda’s · 7 dagen', noEvents: 'Geen afspraken in de komende 7 dagen.', stale: 'Kan nu niet worden bijgewerkt: ', allDay: 'Hele dag',
     hint: 'Je kunt het Janus ook zeggen (in het Spaans): “recuérdame mañana a las 9 llamar al gestor”.' },
 };
 const t = (key) => (TEXT[currentLanguage('founder')] || TEXT.es)[key];
@@ -69,14 +71,15 @@ async function enablePush() {
 
 /** Monta la lista y la vigilancia. Devuelve { open }. */
 export function mountFounderAgenda() {
-  let items = [], dialog = null, notice = '', busy = false;
+  let items = [], events = [], calendars = null, dialog = null, notice = '', busy = false;
   const alerts = el('div', { className: 'janus-agenda-alerts' });
   alerts.setAttribute('role', 'alert');
   document.body.append(alerts);
 
   async function load() {
-    if (!sessionToken()) { items = []; return; }
-    items = (await api('/api/work/agenda?scope=own')).items.filter((item) => item.kind === 'reminder');
+    if (!sessionToken()) { items = []; events = []; calendars = null; return; }
+    const data = await api('/api/work/agenda?scope=own');
+    items = data.items.filter((item) => item.kind === 'reminder'); events = data.events ?? []; calendars = data.calendars ?? null;
   }
   const changed = () => document.dispatchEvent(new CustomEvent('janus:founder-agenda-changed'));
   async function run(action) {
@@ -107,11 +110,21 @@ export function mountFounderAgenda() {
     });
   }
 
-  let list, status;
+  let list, status, outside;
+  const SOURCE = { google: 'Google', iphone: 'iPhone' };
+  /** Citas de Google y del iPhone: se ven aquí y se cambian en su propia app. */
+  function paintOutside() {
+    outside.hidden = !sessionToken() || !calendars?.connected?.length;
+    if (outside.hidden) { outside.replaceChildren(); return; }
+    const stale = calendars.stale.map((key) => SOURCE[key]).filter(Boolean);
+    outside.replaceChildren(el('h3', { textContent: t('events') }), ...(stale.length ? [el('p', { className: 'janus-agenda-status', textContent: t('stale') + stale.join(', ') })] : []),
+      el('ul', { className: 'janus-agenda-list' }, ...(events.length ? events.map((item) => el('li', {}, el('div', {}, el('strong', { textContent: item.title }),
+        el('small', { textContent: [dayLabel(item.date), item.time ? item.time + (item.endTime ? `–${item.endTime}` : '') : t('allDay'), SOURCE[item.source]].filter(Boolean).join(' · ') })))) : [el('li', { textContent: t('noEvents') })])));
+  }
   const paintNotice = () => { if (status) status.textContent = notice; };
   function paint() {
     if (!dialog) return;
-    paintNotice();
+    paintNotice(); paintOutside();
     const pending = items.filter((item) => !item.done);
     list.replaceChildren(...(!sessionToken() ? [el('li', { textContent: t('signin') })] : pending.length ? pending.map((item) => el('li', {},
       el('div', {}, el('strong', { textContent: item.text }), el('small', { textContent: [dayLabel(item.date), item.time, item.repeat && t(item.repeat)].filter(Boolean).join(' · ') })),
@@ -123,7 +136,7 @@ export function mountFounderAgenda() {
   async function open() {
     if (dialog) return;
     const now = localStamp(new Date(Date.now() + 3600000));
-    list = el('ul', { className: 'janus-agenda-list' });
+    list = el('ul', { className: 'janus-agenda-list' }); outside = el('section', { className: 'janus-agenda-outside', hidden: true });
     status = el('p', { className: 'janus-agenda-status' }); status.setAttribute('role', 'status');
     const field = (label, input) => el('label', {}, el('span', { textContent: label }), input);
     const repeat = el('select', { name: 'repeat' }, ...[['', 'once'], ['daily', 'daily'], ['weekly', 'weekly']].map(([value, key]) => el('option', { value, textContent: t(key) })));
@@ -134,7 +147,7 @@ export function mountFounderAgenda() {
       field(t('repeat'), repeat),
       el('label', { className: 'janus-agenda-kid' }, el('input', { name: 'kid', type: 'checkbox' }), el('span', { textContent: t('kid') })),
       el('button', { type: 'submit', textContent: t('add') }));
-    dialog = el('dialog', { className: 'janus-3d-dialog janus-agenda-dialog' }, el('h2', { textContent: t('title') }), list, form, status,
+    dialog = el('dialog', { className: 'janus-3d-dialog janus-agenda-dialog' }, el('h2', { textContent: t('title') }), list, outside, form, status,
       el('p', { className: 'janus-agenda-hint', textContent: t('hint') }),
       el('button', { type: 'button', textContent: t('push'), onclick: async (event) => {
         const button = event.currentTarget; button.disabled = true;
