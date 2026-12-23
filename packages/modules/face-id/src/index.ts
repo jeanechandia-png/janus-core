@@ -1,6 +1,6 @@
 export type {
   AuditEntry, ConsentGrantor, ConsentInput, ConsentPurpose, ConsentRecord, ConsentRelation, EnrollmentReport,
-  FaceEmbedder, FacePolicy, FaceSubject, IdentifyDecision, IdentifyResult, StoredSubject, StoredTemplate,
+  FaceEmbedder, FaceEmbedding, FacePolicy, FaceSubject, IdentifyDecision, IdentifyResult, StoredSubject, StoredTemplate,
   SubjectRole, SubjectSummary, VaultState,
 } from './types.js';
 export { ALLOWED_PURPOSES, CONSENT_POLICY_VERSION, activeConsent, createConsent } from './consent.js';

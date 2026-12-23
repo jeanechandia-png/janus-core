@@ -13,6 +13,9 @@ export interface FaceEmbedder {
   embed(image: Uint8Array): Promise<{ vector: Float32Array; modelId: string; faces: number; quality?: number }>;
 }
 
+/** Lo que ve el modelo en una foto o en una toma de cámara. El host puede calcularlo donde quiera (sidecar o el propio aparato). */
+export interface FaceEmbedding { vector: ArrayLike<number>; modelId: string; faces: number; quality?: number }
+
 export type SubjectRole = 'primary_owner' | 'household_adult' | 'household_minor';
 
 export interface FaceSubject {

@@ -7,6 +7,7 @@ import {
   bytesMatchDeclaredType,
   checkFile,
   imageDimensions,
+  sniffMime,
   type AttachmentProfileId,
   type AttachmentRef,
   type AttachmentSource,
@@ -43,6 +44,8 @@ export interface FileAttachmentStoreOptions {
   now?: () => Date;
 }
 
+/** Con base64 crece un tercio: así cabe en el límite por imagen de los proveedores. */
+export const MAX_VIEW_BYTES = 3_600_000;
 const ID_PATTERN = /^att_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TEXT_TYPES = new Set(['text/plain', 'text/csv', 'text/markdown', 'application/json']);
 
@@ -152,6 +155,25 @@ export class FileAttachmentStore {
     const bytes = new Uint8Array(readFileSync(path));
     // Defensa en profundidad: el contenido en disco debe seguir coincidiendo con su huella.
     return createHash('sha256').update(bytes).digest('hex') === attachment.sha256 ? bytes : undefined;
+  }
+
+  private viewPath(attachment: StoredAttachment): string { return join(this.blobs, `${attachment.sha256}.view`); }
+
+  /** Copia reducida en JPEG de una foto (la hace el navegador): es la que se le enseña al modelo. El original no se toca. */
+  putView(attachment: StoredAttachment, bytes: Uint8Array): void {
+    if (!attachment.type.startsWith('image/') || !/^[0-9a-f]{64}$/.test(attachment.sha256)) throw new Error('Solo las fotos tienen copia para leer.');
+    if (sniffMime(bytes) !== 'image/jpeg' || bytes.byteLength > MAX_VIEW_BYTES) throw new Error('La copia de la foto no es válida.');
+    const temp = `${this.viewPath(attachment)}.${randomUUID()}.tmp`;
+    writeFileSync(temp, bytes, { mode: 0o600 });
+    renameSync(temp, this.viewPath(attachment));
+  }
+
+  /** Lo que se le puede enseñar a un modelo: la copia o, si es ligera y de un formato común, el original. */
+  readView(attachment: StoredAttachment): { mimeType: string; bytes: Uint8Array } | undefined {
+    if (existsSync(this.viewPath(attachment))) return { mimeType: 'image/jpeg', bytes: new Uint8Array(readFileSync(this.viewPath(attachment))) };
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(attachment.type) || attachment.size > MAX_VIEW_BYTES || Math.max(attachment.width ?? 0, attachment.height ?? 0) > 8000) return undefined;
+    const bytes = this.readBytes(attachment);
+    return bytes && { mimeType: attachment.type, bytes };
   }
 
   /** Referencias para el mensaje, construidas SOLO con datos del servidor (el texto de archivos de texto, acotado). */

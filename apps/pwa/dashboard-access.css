@@ -213,3 +213,11 @@
 }
 /* «Vincular este dispositivo» solo aparece cuando de verdad hace falta: el estilo de botón anulaba su hidden. */
 [data-founder-setup][hidden]{display:none!important}
+.janus-face-dialog p{margin:0 0 10px;font:400 15px/1.5 system-ui;color:#e9e4dc}
+.janus-face-dialog button+button{margin-inline-start:8px}
+.janus-face-dialog .janus-face-status:empty{display:none}
+.janus-face-dialog .janus-face-status{color:#f0cf9a;font-weight:600}
+.janus-face-frame{inline-size:min(240px,60vw);aspect-ratio:1;margin:6px auto 14px;border-radius:50%;overflow:hidden;border:2px solid #d4aa74}
+.janus-face-frame[hidden]{display:none}
+.janus-face-frame video{inline-size:100%;block-size:100%;object-fit:cover;transform:scaleX(-1)}
+.janus-face-dialog progress{inline-size:100%;accent-color:#d4aa74}

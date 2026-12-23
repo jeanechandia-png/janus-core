@@ -1,6 +1,6 @@
 {
   "id": "face-id",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "capability-module",
   "summary": "Identificación facial de hogar en conjunto cerrado: consentimiento, bóveda cifrada, plantilla por persona. Comodidad, nunca autenticación.",
   "entry": "src/index.ts",
@@ -18,5 +18,5 @@
     "Closed set: it only compares against consented, enrolled household members and never names strangers.",
     "The embedder must be on loopback unless the host opts in explicitly."
   ],
-  "reuseNotes": "Import from src/index.ts and wrap with a thin adapter in each host product (Janus: packages/adapters/src/face-recognition-adapter.ts). Sibling of speaker-id; the two modules stay independent. Thresholds are model-dependent and uncalibrated: calibrate on the host."
+  "reuseNotes": "Import from src/index.ts and wrap with a thin adapter in each host product (Janus: packages/adapters/src/face-recognition-adapter.ts). Sibling of speaker-id; the two modules stay independent. Thresholds are model-dependent and uncalibrated: calibrate on the host. 1.1.0: enrollEmbeddings/identifyEmbeddings accept vectors computed on the device, and modelPolicies holds the thresholds of each model."
 }
