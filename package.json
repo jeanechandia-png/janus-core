@@ -37,6 +37,7 @@
     "vision:tablet:provision": "node --import tsx scripts/tablet/provision-vision.ts"
   },
   "dependencies": {
+    "ical.js": "^2.2.1",
     "ws": "^8.21.3"
   },
   "devDependencies": {
