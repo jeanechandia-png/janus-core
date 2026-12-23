@@ -3,11 +3,11 @@
 Orden Founder (23-12): «Es mi dashboard, es mi asistente, es mi casa»; que no le pida identificarse, Face ID del aparato solo para acciones delicadas, y gestos para reproducir, parar, pasar y subir volumen.
 **Causa del «Identificarme» constante:** la sesión caducaba a los 15 min fijos y vivía solo en memoria (cada cierre de Termux la borraba); la PWA esperaba un toque.
 **Hecho:**
-- Entrada automática: con la llave del aparato registrada, la PWA entra sola al abrir, al volver y cuando la sesión caduca (`apps/pwa/dashboard-access.js`, `apps/pwa/app.js`). Si la llave falta o no coincide, lo dice y no reintenta en bucle.
+- Entrada automática: con la llave del aparato registrada, la PWA entra sola al abrir, al volver y cuando la sesión caduca (`apps/pwa/dashboard-access.js`, `apps/pwa/app.js`). Si la llave falta o no coincide, lo dice y no reintenta en bucle. Si el Founder cierra la sesión a propósito, no vuelve a entrar sola en esa pestaña hasta que toque «Identificarme».
 - Sesión deslizante: se renueva con cada uso; solo 15 min sin uso la cierran (`packages/security/src/authority-auth.ts`). La app la mantiene viva cada 5 min mientras está a la vista.
 - Face ID del aparato (llave de acceso WebAuthn con verificación) al APROBAR lo delicado: dinero/créditos, accesos, escrituras de base de datos, borrados, puerta (`DEVICE_FACE_OPERATIONS` en `packages/core/src/authority.ts`, `/api/approvals/:id/decision`, `apps/pwa/founder-face.js`). Rechazar no lo pide. Las tres raíces (rotar llaves, desactivar auditoría, transferir autoridad) siguen exigiendo el puente nativo. La primera llave de acceso se puede crear desde el propio aparato de JANUS (loopback); `JANUS_ALLOW_PASSKEY_BOOTSTRAP=false` lo cierra.
 - Gestos multimedia opcionales en el MISMO motor (`media:true`): ✌ reproducir/pausa, puño stop (y pausa del control), palma rápida de lado siguiente/anterior, 👍/👎 volumen. Tablet: lo que suena dentro de Janus o, si nada, la tele Samsung (teclas nuevas stop/next/previous). Escritorio: `--media` con teclas multimedia del sistema.
-**QA:** tipos; `npm test` 1016/1016 (1 omitida); `dashboard:test` 39/39; pruebas nuevas de sesión deslizante, política de Face ID y gestos multimedia.
+**QA:** tipos; `npm test` 1016/1016 (1 omitida); `dashboard:test` 39/39; `tablet:browser` 20/20 en Chromium; pruebas nuevas de sesión deslizante, política de Face ID y gestos multimedia.
 **No comprobado:** Samsung real, Face ID real en Chrome Android, tele real, escritorio con cámara.
 **Pendiente (orden del Founder, mismo día):** correo de las 4 cuentas con lista prioritaria en A/B; subir y descargar archivos en A/B; reconocimiento facial por cámara (necesita un modelo que hoy no corre en la tablet).
 

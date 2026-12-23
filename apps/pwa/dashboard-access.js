@@ -2,7 +2,7 @@ import { mountAppInstall } from './app-install.js';
 import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { authFailure, authHeaders, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
+import { authFailure, authHeaders, autoEntryAllowed, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
 import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
@@ -275,7 +275,7 @@ document.addEventListener('click', event => {
 // La llave privada no sale del navegador; si falta o no coincide, se avisa y no se reintenta en bucle.
 let autoEntryBlocked = false;
 async function autoEnterFounder() {
-  if (founderAuthBusy || autoEntryBlocked || document.hidden || coreWait) return;
+  if (founderAuthBusy || autoEntryBlocked || document.hidden || coreWait || !autoEntryAllowed()) return;
   if (founderVerifiedToken && founderVerifiedToken === sessionToken()) return;
   if (sessionToken()) return;
   if (!await loadDeviceKey()) return;

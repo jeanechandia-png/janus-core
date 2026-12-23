@@ -116,8 +116,13 @@ try {
   assert.equal(authorityStatus.authority.activeSessions, 0);
   await page.goto(origin + '/dashboard/a', { waitUntil: 'domcontentloaded' });
   const founderTabCount = context.pages().length;
-  await page.locator('.jh-presence button[data-founder-inline]').click();
-  await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+  // Orden del Founder (23-12-2026): con la llave del aparato ya registrada, JANUS entra solo, sin tocar nada.
+  // El botón sigue siendo la vía manual si la entrada automática no llega.
+  const autoWelcome = await page.locator('[data-founder-welcome]').waitFor({state:'visible', timeout:8000}).then(() => true, () => false);
+  if (!autoWelcome) {
+    await page.locator('.jh-presence button[data-founder-inline]').click();
+    await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+  }
   assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jan. ¿Cómo estás?');
   assert.equal(page.url(), origin + '/dashboard/a');
   assert.equal(context.pages().length, founderTabCount);

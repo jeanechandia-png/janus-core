@@ -1,6 +1,6 @@
 import { mountAppInstall } from './app-install.js';
 import { mountGlowEmblem } from './glow-emblem.js';
-import { authHeaders, createDeviceKey, devicePublicKeyPem, forgetSession, loadDeviceKey, sessionToken, signIn, signOut } from './founder-session.js';
+import { authHeaders, autoEntryAllowed, createDeviceKey, devicePublicKeyPem, forgetSession, loadDeviceKey, sessionToken, signIn, signOut } from './founder-session.js';
 import { approvalDecisionHeaders } from './founder-face.js';
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 import { mountAssistantVoiceControls, selectedAssistantVoice } from './assistant-voice.js';
@@ -1120,7 +1120,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // tocar «Identificarme». Si llega con returnTo, se usa el mismo botón para conservar el destino pedido.
 let autoFounderTried = false;
 async function autoFounderEntry() {
-  if (sessionToken() || autoFounderTried || document.hidden) return;
+  if (sessionToken() || autoFounderTried || document.hidden || !autoEntryAllowed()) return;
   const key = await loadDeviceKey();
   if (!key || sessionToken()) return;
   autoFounderTried = true;
