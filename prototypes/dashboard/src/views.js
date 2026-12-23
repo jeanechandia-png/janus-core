@@ -242,6 +242,7 @@ const FOUNDER_NL = Object.freeze({
   "Añadir rápido": "Snel toevoegen",
   "solo en este dispositivo": "Alleen op dit apparaat",
   "Avisos y próximo": "Meldingen en volgende afspraak",
+  " evento": " afspraak",
   " eventos": " afspraken",
   " avisos": " meldingen",
   "Hoy": "Vandaag",
@@ -254,6 +255,7 @@ const FOUNDER_NL = Object.freeze({
   "semanal": "Wekelijks",
   "Vacaciones": "Vakantie",
   "Correos prioritarios": "Prioritaire e-mails",
+  " abierto": " open",
   " abiertos": " open",
   "Todos": "Alle",
   "Lo que dije que haría": "Mijn toezeggingen",
@@ -274,6 +276,7 @@ const FOUNDER_NL = Object.freeze({
   "Auditoría": "Audit",
   "Agentes": "Agenten",
   "Pull requests abiertos": "Open pull requests",
+  " borrador": " concept",
   " borradores": " concepten",
   " en verde": " geslaagd",
   "Por semana y fuente": "Per week en bron",
@@ -327,6 +330,7 @@ const FOUNDER_NL = Object.freeze({
   "Casos prioritarios": "Prioritaire dossiers",
   "Estado": "Status",
   "Historial": "Geschiedenis",
+  " entrada": " vermelding",
   " entradas": " vermeldingen",
   "Cuentas de la empresa": "Bedrijfsboekhouding",
   "Estado de resultados": "Winst-en-verliesrekening",
@@ -375,6 +379,8 @@ const FOUNDER_NL = Object.freeze({
   "Sin datos.": "Geen gegevens.",
   "Sin datos verificados": "Geen geverifieerde gegevens"
 });
+/* Singular y plural correctos: «1 evento», «2 eventos». */
+function nUno(n, uno, varios) { return n + ft(n === 1 ? uno : varios); }
 function ft(value) { try { return localStorage.getItem('janus.language.founder')==='nl' && Object.prototype.hasOwnProperty.call(FOUNDER_NL,value) ? FOUNDER_NL[value] : value; } catch (_) { return value; } }
 const UI = { clDay: null, clH: null, clMetric: 't', dDay: 0, dSel: null, kDay: 0, mFilter: 0, mSel: 'm0', fSel: null, iPer: 12, iSel: null, aPer: 30, bSel: null, cSort: 'views', cSel: 'r1', clCat: 'leads', clSel: 0, geo: [], geoMsg: '' };
 const TABS = [['clima', '🚴', 'Clima'], ['dia', '🗓', 'Mi día'], ['familia', '🌟', '__HIJA__'], ['prioridades', '🎯', 'Prioridades'], ['janus', '⚙', 'Janus'], ['ingresos', '💶', 'Ingresos'], ['alcance', '👁', 'Alcance'], ['chatbots', '🤖', 'Chatbots'], ['contenido', '🎬', 'Contenido'], ['clientes', '🤝', 'Clientes'], ['datos', '🛈', 'Datos']];
@@ -498,7 +504,7 @@ function vDia(M, X, sub) {
   list.filter((a) => /🚴|🤸|🏃/.test(a.e)).forEach((a) => { const wx = M.at(M.nowDay + UI.dDay, Math.floor(a.m / 60)); if (hourRisk(wx).lv === 2) conf.push('☔ ' + a.h + ' ' + esc(a.t) + ': ' + hourRisk(wx).why.join(' ')); });
   const add = '<div class="addf"><input type="time" value="18:00" data-f="evH"><input type="text" placeholder="Nuevo evento" maxlength="40" data-f="evT"><select data-f="evA"><option value="p">🏠</option><option value="f">👧</option><option value="e">🏢</option></select><span class="btn"' + act('evAdd') + '>＋</span></div>';
   return frame('dia', sub, M, '<div class="topbar">' + seg('dDay', UI.dDay, [[0, 'Hoy · ' + dateShort(M.today)], [1, 'Mañana · ' + dateShort(M.today + 1)]]) + '<span class="mono dim">' + esc(ft("Ámbitos separados: 🏠 personal y 👧 familia · 🏢 empresa")) + '</span></div>' +
-    panel('', '🏠', ft('Personal y familia'), P.length + ' eventos', tl(P)) + panel('', '🏢', ft('Empresa'), E.length + ' eventos', tl(E)) +
+    panel('', '🏠', ft('Personal y familia'), nUno(P.length, ' evento', ' eventos'), tl(P)) + panel('', '🏢', ft('Empresa'), nUno(E.length, ' evento', ' eventos'), tl(E)) +
     '<div class="col3">' + panel('amp-detail', '🔎', ft('Detalle'), '', det) + panel('', '＋', ft('Añadir rápido'), 'solo en este dispositivo', add) + panel('', '🚦', ft('Avisos y próximo'), conf.length + ' avisos', (conf.length ? '<div class="alst">' + conf.map((c) => '<div>' + c + '</div>').join('') + '</div>' : '<div class="dim">' + esc(ft("✔ Sin choques ni riesgos")) + '</div>') + '<div class="sb mono">' + (UI.dDay === 0 ? 'Mañana' : 'Hoy') + '</div>' + (UI.dDay === 0 ? X.agendaTomorrow : X.agenda).map((a) => '<div class="li2"><span class="bb s">' + a.e + '</span><span>' + esc(a.t) + '</span><b class="mono">' + a.h + ' · ' + (a.amb === 'e' ? '🏢' : a.amb === 'f' ? '👧' : '🏠') + '</b></div>').join('')) + '</div>');
 }
 
@@ -524,13 +530,13 @@ function vPrioridades(M, X, sub) {
   if (sub && sub[0] === 'm') UI.mSel = sub;
   if (sub && sub[0] === 'f') UI.fSel = sub;
   const ms = DATA.mails.filter((m) => !UI.mFilter || m.sev === UI.mFilter);
-  const list = panel('', '✉', ft('Correos prioritarios'), X.mailsOpen.length + ' abiertos', seg('mFilter', UI.mFilter, [[0, 'Todos'], [3, '🔴'], [2, '🟠'], [1, '🔵']]) + '<div class="mls">' + ms.map((m) => { const st = ST.mail[m.id] || {}; return '<div class="ml2' + (m.id === UI.mSel ? ' on' : '') + (st.done ? ' past' : '') + '"' + act('mSel', m.id, m.who) + '><span class="av mono">' + m.ini + '</span><div class="mid"><div class="who">' + esc(m.who) + (st.pin ? ' 📌' : '') + '</div><div class="sj">' + esc(m.sj) + '</div></div><div class="mono dim r2">' + m.age + '<br>' + pill(m.tag) + '</div><span class="sig s' + m.sev + '"><i></i><i></i><i></i></span></div>'; }).join('') + '</div>');
+  const list = panel('', '✉', ft('Correos prioritarios'), nUno(X.mailsOpen.length, ' abierto', ' abiertos'), seg('mFilter', UI.mFilter, [[0, 'Todos'], [3, '🔴'], [2, '🟠'], [1, '🔵']]) + '<div class="mls">' + ms.map((m) => { const st = ST.mail[m.id] || {}; return '<div class="ml2' + (m.id === UI.mSel ? ' on' : '') + (st.done ? ' past' : '') + '"' + act('mSel', m.id, m.who) + '><span class="av mono">' + m.ini + '</span><div class="mid"><div class="who">' + esc(m.who) + (st.pin ? ' 📌' : '') + '</div><div class="sj">' + esc(m.sj) + '</div></div><div class="mono dim r2">' + m.age + '<br>' + pill(m.tag) + '</div><span class="sig s' + m.sev + '"><i></i><i></i><i></i></span></div>'; }).join('') + '</div>');
   const m = DATA.mails.find((x) => x.id === UI.mSel) || DATA.mails[0], st = ST.mail[m.id] || {};
   const rd = panel('amp-detail', '📖', esc(m.who), m.age + ' · ' + ['', '🔵 baja', '🟠 media', '🔴 alta'][m.sev], '<div class="rdh"><span class="av mono big3">' + m.ini + '</span><div><b class="serif big2">' + esc(m.sj) + '</b><div class="mono dim">🏢 Empresa · ' + m.tag + '</div></div></div>' +
     '<div class="sumb"><span class="bb s">🧠</span><div><b>' + esc(ft("Resumen Janus")) + '</b><div>' + esc(m.sum) + '</div></div></div><div class="sumb"><span class="bb s">➡</span><div><b>' + esc(ft("Acción sugerida")) + '</b><div>' + esc(m.act) + '</div></div></div>' +
     '<div class="btns"><span class="btn"' + act('mail', m.id + '|done') + '>' + (st.done ? '↺ Reabrir' : '✔ Atendido') + '</span><span class="btn"' + act('mail', m.id + '|pin') + '>' + (st.pin ? '📌 Fijado' : '📌 Fijar') + '</span><span class="btn"' + act('mail', m.id + '|janus') + '>' + (st.janus ? '🤖 Delegado' : '🤖 Delegar a Janus') + '</span></div><div class="note mono">' + esc(ft("Vista previa: las acciones se guardan solo en este dispositivo; no envían correos.")) + '</div>');
   const F = X.follow;
-  const fol = panel('', '🎯', ft('Lo que dije que haría'), F.filter((f) => !f.done).length + ' abiertos', '<div class="fls">' + F.map((f) => '<div class="fl2' + (f.id === UI.fSel ? ' on' : '') + (f.done ? ' past' : '') + '">' + ring(f.done ? 100 : f.p, f.done ? '#5FD39A' : '#E8C37A', f.done ? '✔' : f.p + '%', 40) + '<div class="tx"><b>' + esc(f.x) + '</b><div class="stp">' + (f.steps || []).map((s2, i) => '<span class="' + ((i + 1) / (f.steps.length) * 100 <= f.p || f.done ? 'ok' : '') + '">' + esc(s2) + '</span>').join('') + '</div></div><span class="due mono' + (f.due === 'hoy' && !f.done ? ' hot' : '') + '">' + f.due + '</span><span class="mini mono"' + act('fp', f.id + '|-10', 'Menos') + '>−</span><span class="mini mono"' + act('fp', f.id + '|10', 'Más') + '>＋</span><span class="chk' + (f.done ? ' ok' : '') + '"' + act('fdone', f.id, 'Hecho') + '>✔</span></div>').join('') + '</div><div class="addf"><input type="text" placeholder="Nuevo compromiso" maxlength="40" data-f="fT"><select data-f="fD"><option>' + esc(ft("hoy")) + '</option><option>' + esc(ft("mañ")) + '</option><option>' + esc(ft("vie")) + '</option><option>' + esc(ft("lun")) + '</option></select><span class="btn"' + act('fAdd') + '>＋</span></div>');
+  const fol = panel('', '🎯', ft('Lo que dije que haría'), nUno(F.filter((f) => !f.done).length, ' abierto', ' abiertos'), '<div class="fls">' + F.map((f) => '<div class="fl2' + (f.id === UI.fSel ? ' on' : '') + (f.done ? ' past' : '') + '">' + ring(f.done ? 100 : f.p, f.done ? '#5FD39A' : '#E8C37A', f.done ? '✔' : f.p + '%', 40) + '<div class="tx"><b>' + esc(f.x) + '</b><div class="stp">' + (f.steps || []).map((s2, i) => '<span class="' + ((i + 1) / (f.steps.length) * 100 <= f.p || f.done ? 'ok' : '') + '">' + esc(s2) + '</span>').join('') + '</div></div><span class="due mono' + (f.due === 'hoy' && !f.done ? ' hot' : '') + '">' + f.due + '</span><span class="mini mono"' + act('fp', f.id + '|-10', 'Menos') + '>−</span><span class="mini mono"' + act('fp', f.id + '|10', 'Más') + '>＋</span><span class="chk' + (f.done ? ' ok' : '') + '"' + act('fdone', f.id, 'Hecho') + '>✔</span></div>').join('') + '</div><div class="addf"><input type="text" placeholder="Nuevo compromiso" maxlength="40" data-f="fT"><select data-f="fD"><option>' + esc(ft("hoy")) + '</option><option>' + esc(ft("mañ")) + '</option><option>' + esc(ft("vie")) + '</option><option>' + esc(ft("lun")) + '</option></select><span class="btn"' + act('fAdd') + '>＋</span></div>');
   const sv = [3, 2, 1].map((k) => [['', '🔵 Baja', '🟠 Media', '🔴 Alta'][k], DATA.mails.filter((x) => x.sev === k && !(ST.mail[x.id] || {}).done).length, ['', '#86B6FF', '#FFB454', '#FF6B5E'][k]]);
   const stats = panel('', '📊', ft('Bandeja'), 'abiertos por prioridad', hbars(sv, Math.max(1, ...sv.map((x) => x[1])), (v) => v) + '<div class="kv">' + [['⏳', 'Más antiguo', '3 d · Hosting'], ['🤖', 'Delegados a Janus', DATA.mails.filter((x) => (ST.mail[x.id] || {}).janus).length], ['📌', 'Fijados', DATA.mails.filter((x) => (ST.mail[x.id] || {}).pin).length]].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + r[2] + '</b></div>').join('') + '</div>');
   return frame('prioridades', sub, M, '<div class="col3">' + list + stats + '</div><div class="col3">' + rd + fol + '</div>');
@@ -542,7 +548,7 @@ function vJanus(M, X, sub) {
   const log = panel(sub === 'log' ? 'hl' : '', '✅', 'CI de janus-core', REAL.ciOk + '/' + REAL.ci.length + ' en verde', '<div class="lg2">' + REAL.ci.map((l) => '<div class="li2"><span class="mono dim">' + l[0].slice(5) + '</span><span class="bb s">🧪</span><span>' + esc(l[1]) + '</span><b class="mono okc">✔</b></div>').join('') + '</div><div class="note mono">' + esc(snapshotStatus()) + ' · GitHub Actions · fecha: ' + esc(REAL.syncedAt.replace('T', ' ')) + '</div>');
   const liveRuntime = !!document.querySelector('meta[name="janus-runtime"][content="core"]');
   const ap = liveRuntime ? panel(sub === 'aprob' ? 'hl' : '', '🔐', ft('Aprobaciones'), 'Cola del Core', '<p>' + esc(ft("Consulta y decide sobre las solicitudes reales.")) + '</p><button type="button" class="btn" data-live-approvals>' + esc(ft("Abrir aprobaciones")) + '</button>') : panel(sub === 'aprob' ? 'hl' : '', '🔐', ft('Aprobaciones'), X.apprOpen.length + ' pendientes · ejemplo', J.appr.map((a) => { const v = ST.appr[a.id]; return '<div class="apc"><span class="bb m">' + a.e + '</span><div><b>' + a.t + '</b><div class="dim mono">' + a.d + '</div></div>' + (v ? pill(v === 'ok' ? '✔ aprobada' : '✕ rechazada', v === 'ok' ? 'g' : 'r') + '<span class="mini mono"' + act('appr', a.id + '|', 'Deshacer') + '>↺</span>' : '<span class="btn"' + act('appr', a.id + '|ok') + '>✔</span><span class="btn r"' + act('appr', a.id + '|no') + '>✕</span>') + '</div>'; }).join('') + '<div class="note mono">' + esc(ft("Vista previa: aprobar aquí no ejecuta acciones reales.")) + '</div>');
-  const pr = panel(sub === 'prs' ? 'hl' : '', '🧩', ft('Pull requests abiertos'), REAL.prs.length + ' · ' + REAL.prs.filter((p) => p[2]).length + ' borradores', '<div class="lg2">' + REAL.prs.map((p) => '<a class="li2 lnk" href="https://github.com/jeanechandia-png/janus-core/pull/' + p[0] + '" target="_blank" rel="noopener"><b class="mono">#' + p[0] + '</b><span>' + esc(p[1]) + '</span>' + pill(p[2] ? 'borrador' : 'listo', p[2] ? '' : 'g') + '</a>').join('') + '</div><div class="note mono">' + esc(snapshotStatus()) + ' · GitHub · toca para abrir el PR</div>');
+  const pr = panel(sub === 'prs' ? 'hl' : '', '🧩', ft('Pull requests abiertos'), REAL.prs.length + ' · ' + nUno(REAL.prs.filter((p) => p[2]).length, ' borrador', ' borradores'), '<div class="lg2">' + REAL.prs.map((p) => '<a class="li2 lnk" href="https://github.com/jeanechandia-png/janus-core/pull/' + p[0] + '" target="_blank" rel="noopener"><b class="mono">#' + p[0] + '</b><span>' + esc(p[1]) + '</span>' + pill(p[2] ? 'borrador' : 'listo', p[2] ? '' : 'g') + '</a>').join('') + '</div><div class="note mono">' + esc(snapshotStatus()) + ' · GitHub · toca para abrir el PR</div>');
   const ig = panel('', '🔌', ft('Integraciones'), ft('estado actual sin comprobar'), (liveRuntime ? '<button type="button" class="btn" data-check-integrations>'+esc(ft('Comprobar conexiones'))+'</button><div data-integration-readiness role="status"></div>' : '') + '<div class="igr">' + J.integ.map((i) => { const st = ['por confirmar', '']; return '<div class="igc"><span class="bb s">' + i[1] + '</span><span>' + i[0] + '</span>' + pill(st[0], st[1]) + '</div>'; }).join('') + '</div>');
   const sec = panel('', '🛡', ft('Seguridad y memoria'), '', '<div class="kv">' + [['💾', 'Memoria', 'SQLite local'], ['☁', 'Respaldo', 'Drive (sync)'], ['🔐', 'Secretos', 'fuera de código'], ['✋', 'Acciones externas', 'requieren aprobación'], ['📜', 'Auditoría', 'activa']].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + r[2] + '</b></div>').join('') + '</div>');
   const ag = panel('', '🐝', ft('Agentes'), 'esfuerzo AUTO · ejemplo', [['🧭', 'Orquestador', 'activo', 'g'], ['🔎', 'Investigador', 'en espera', ''], ['💻', 'Programador', 'PR #42', ''], ['✅', 'Verificador', 'pruebas OK', 'g'], ['📝', 'Documentador', 'handoff listo', '']].map((a) => '<div class="li2"><span class="bb s">' + a[0] + '</span><span>' + a[1] + '</span>' + pill(a[2], a[3]) + '</div>').join(''));

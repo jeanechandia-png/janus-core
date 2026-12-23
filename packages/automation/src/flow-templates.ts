@@ -149,7 +149,7 @@ export const FLOW_TEMPLATES: readonly FlowTemplate[] = [
   {
     id: 'llegada-a-casa',
     name: 'Llegada a casa',
-    description: 'Al llegar: activa la escena de luces y avisa. Requiere conectar domótica (Tuya/LSC), que todavía no está disponible.',
+    description: 'Al llegar: activa la escena de luces y avisa. Requiere conectar tus equipos Smart Connect (Tuya) desde la tableta.',
     category: 'casa',
     requires: { tools: ['home-scenes.scene.activate'], endpoints: [] },
     build: () => wf('tpl-llegada-a-casa', 'Llegada a casa', ['plantilla', 'casa'], [
