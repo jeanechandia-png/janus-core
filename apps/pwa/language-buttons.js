@@ -20,7 +20,7 @@ const UI = Object.freeze({
       manageKid: 'Administrar como tutor',
       closeParent: 'Cerrar controles del tutor',
       pairPrompt: 'Puedes abrir la app de Kendra o identificarte para administrar sus ajustes.',
-      signIn: 'Identificarme', controls: 'Controles y familia', kidApp: 'App de Kendra', prayers: 'Oraciones', reminders: 'Recordatorios', ecosystem: 'Mi ecosistema', connections: 'Conexiones', gestures: 'Gestos con la mano', gesturesFailed: 'No se pudieron cargar los gestos', install: 'Instalar app', heading: 'Trabajo en vivo', approvals: 'Tu visto bueno', capabilities: 'Disponibilidad real', run: 'Ejecutar', pause: 'Pausar', stop: 'Detener', team: 'Mi equipo', teamOpen: 'Toca para ver ¿Cómo va el equipo?', teamEmpty: 'Aún no hay colaboradores' },
+      signIn: 'Identificarme', controls: 'Controles y familia', kidApp: 'App de Kendra', prayers: 'Oraciones', reminders: 'Recordatorios', ecosystem: 'Mi ecosistema', connections: 'Conexiones', face: 'Reconocer mi cara', gestures: 'Gestos con la mano', gesturesFailed: 'No se pudieron cargar los gestos', install: 'Instalar app', heading: 'Trabajo en vivo', approvals: 'Tu visto bueno', capabilities: 'Disponibilidad real', run: 'Ejecutar', pause: 'Pausar', stop: 'Detener', team: 'Mi equipo', teamOpen: 'Toca para ver ¿Cómo va el equipo?', teamEmpty: 'Aún no hay colaboradores' },
     nl: {
       headerTools: 'Taal en toegang van JANUS', accessMenu: 'Toegang en bediening van JANUS', accessTitle: 'JANUS-toegang', closeRobot: 'Sluiten', changeSaved: 'Wijziging opgeslagen · revisie',
       linkDevice: 'Dit apparaat koppelen',
@@ -32,7 +32,7 @@ const UI = Object.freeze({
       manageKid: 'Beheren als ouder',
       closeParent: 'Ouderinstellingen sluiten',
       pairPrompt: 'Je kunt Kendra’s app openen of inloggen om haar instellingen te beheren.',
-      signIn: 'Inloggen', controls: 'Bediening en gezin', kidApp: "Kendra's app", prayers: 'Gebeden', reminders: 'Herinneringen', ecosystem: 'Mijn ecosysteem', connections: 'Verbindingen', gestures: 'Handgebaren', gesturesFailed: 'Gebaren konden niet worden geladen', install: 'App installeren', heading: 'Live aan het werk', approvals: 'Jouw goedkeuring', capabilities: 'Werkelijke beschikbaarheid', run: 'Uitvoeren', pause: 'Pauzeren', stop: 'Stoppen', team: 'Mijn team', teamOpen: 'Tik voor: Hoe gaat het met het team?', teamEmpty: 'Nog geen medewerkers' },
+      signIn: 'Inloggen', controls: 'Bediening en gezin', kidApp: "Kendra's app", prayers: 'Gebeden', reminders: 'Herinneringen', ecosystem: 'Mijn ecosysteem', connections: 'Verbindingen', face: 'Mijn gezicht herkennen', gestures: 'Handgebaren', gesturesFailed: 'Gebaren konden niet worden geladen', install: 'App installeren', heading: 'Live aan het werk', approvals: 'Jouw goedkeuring', capabilities: 'Werkelijke beschikbaarheid', run: 'Uitvoeren', pause: 'Pauzeren', stop: 'Stoppen', team: 'Mijn team', teamOpen: 'Tik voor: Hoe gaat het met het team?', teamEmpty: 'Nog geen medewerkers' },
   },
   kendra: {
     es: { home: 'Inicio', chat: 'Charla', day: 'Mi día', watch: 'Ver', house: 'Casa', things: 'Mis cosas', pray: 'Oraciones', school: 'School', dance: 'Baile', parent: 'Zona de padres', voice: 'Leer en voz alta las respuestas' },

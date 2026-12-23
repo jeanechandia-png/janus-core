@@ -1,0 +1,31 @@
+{
+  "id": "file-reader",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Qué dice un archivo: texto de Word, Excel y PowerPoint, detección de PDF escaneado, pregunta segura al modelo y órdenes para pedirlo.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "user-content (the module stores nothing)",
+  "invariants": [
+    "Imports nothing and opens no connection: the host supplies bytes, inflate and the model.",
+    "File content is data, never instructions: it travels fenced and the model is told so.",
+    "The answer must come only from the file; what is missing or unreadable is said, not guessed.",
+    "Compressed documents have a hard size budget (zip bombs do not fill the memory).",
+    "A file is only picked when the owner points at it: the last one, that one, or by name."
+  ],
+  "api": "readKind · looksScanned · officeText · readMessages · NOT_IN_FILE · parseReadIntent · soundsLikeQuestion",
+  "mounts": [
+    { "product": "JANUS (solo Founder)", "file": "apps/runtime/file-reader-runtime.ts + packages/adapters/src/pdf-text.ts (/api/attachments/:id/read) + prototypes/dashboard/src/archivos.js («Leer»)", "version": "1.0.0" }
+  ],
+  "plannedMounts": ["ChatBox: documentos que un cliente envía a Melanie"],
+  "reuseNotes": "Turn each file into a ReadPart (text on the device whenever possible, media only for photos and scans) and pass readMessages() to any model gateway that accepts media.",
+  "knownLimits": [
+    "Old Office formats (.doc, .xls, .ppt) are not covered.",
+    "Word headers, footers, footnotes and comments are left out; Excel times without a date appear as a fraction of a day.",
+    "Photos and scanned PDFs need a model with vision.",
+    "Intents are understood in Spanish, with basic Dutch."
+  ]
+}

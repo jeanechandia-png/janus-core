@@ -2,7 +2,7 @@ import { activeConsent, createConsent } from './consent.js';
 import { assertImage } from './image.js';
 import type { EncryptedVault } from './vault.js';
 import type {
-  ConsentInput, ConsentRecord, EnrollmentReport, IdentifyResult, FaceEmbedder, FacePolicy, SubjectSummary,
+  ConsentInput, ConsentRecord, EnrollmentReport, IdentifyResult, FaceEmbedder, FaceEmbedding, FacePolicy, SubjectSummary,
 } from './types.js';
 
 /**
@@ -19,9 +19,12 @@ export const DEFAULT_FACE_POLICY: FacePolicy = Object.freeze({
 });
 
 export interface FaceIdentifierOptions {
-  embedder: FaceEmbedder;
+  /** Solo hace falta para fotos; con vectores ya calculados (enrollEmbeddings / identifyEmbeddings) no se usa. */
+  embedder?: FaceEmbedder;
   vault: EncryptedVault;
   policy?: Partial<FacePolicy>;
+  /** Umbrales propios de cada modelo: los valores de coseno no son comparables entre modelos. */
+  modelPolicies?: Readonly<Record<string, Partial<FacePolicy>>>;
   now?: () => Date;
 }
 
@@ -47,17 +50,32 @@ export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
+const centroidOf = (vectors: readonly number[][]): number[] => normalizeVector(vectors[0]!.map((_, d) => vectors.reduce((sum, vector) => sum + vector[d]!, 0) / vectors.length));
+
 export class FaceIdentifier {
-  private readonly embedder: FaceEmbedder;
+  private readonly embedder: FaceEmbedder | undefined;
   private readonly vault: EncryptedVault;
   private readonly policy: FacePolicy;
+  private readonly modelPolicies: Readonly<Record<string, Partial<FacePolicy>>>;
   private readonly now: () => Date;
 
   constructor(options: FaceIdentifierOptions) {
     this.embedder = options.embedder;
     this.vault = options.vault;
     this.policy = { ...DEFAULT_FACE_POLICY, ...options.policy };
+    this.modelPolicies = options.modelPolicies ?? {};
     this.now = options.now ?? (() => new Date());
+  }
+
+  /** ¿Puede analizar fotos por sí mismo? Sin modelo propio solo acepta vectores ya calculados. */
+  get readsPhotos(): boolean { return this.embedder !== undefined; }
+
+  private policyFor(modelId: string): FacePolicy { return { ...this.policy, ...(Object.hasOwn(this.modelPolicies, modelId) ? this.modelPolicies[modelId] : {}) }; }
+
+  private async embed(photo: Uint8Array): Promise<FaceEmbedding> {
+    assertImage(photo);
+    if (!this.embedder) throw new Error('No photo model is configured');
+    return this.embedder.embed(photo);
   }
 
   async grantConsent(input: ConsentInput): Promise<ConsentRecord> {
@@ -95,19 +113,27 @@ export class FaceIdentifier {
   }
 
   async enroll(subjectId: string, photos: readonly Uint8Array[]): Promise<EnrollmentReport> {
+    return this.enrollFrom(subjectId, photos.map((photo) => () => this.embed(photo)));
+  }
+
+  /** Alta con vectores calculados en el propio aparato: la foto no llega nunca al host. */
+  async enrollEmbeddings(subjectId: string, samples: readonly FaceEmbedding[]): Promise<EnrollmentReport> {
+    return this.enrollFrom(subjectId, samples.map((sample) => async () => sample));
+  }
+
+  private async enrollFrom(subjectId: string, samples: ReadonlyArray<() => Promise<FaceEmbedding>>): Promise<EnrollmentReport> {
     const state = await this.vault.read();
     const stored = state.subjects[subjectId];
     if (!stored || !activeConsent(stored.consents)) throw new EnrollmentRejectedError(`No active consent for subject ${subjectId}`);
-    if (photos.length < this.policy.minEnrollSamples) {
-      throw new EnrollmentRejectedError(`At least ${this.policy.minEnrollSamples} photos are required`, { received: photos.length });
-    }
     const vectors: number[][] = [];
-    let modelId = '';
-    for (const [index, photo] of photos.entries()) {
-      assertImage(photo);
-      const embedded = await this.embedder.embed(photo);
+    let modelId = '', policy = this.policy;
+    if (samples.length === 0) throw new EnrollmentRejectedError(`At least ${policy.minEnrollSamples} photos are required`, { received: 0 });
+    for (const [index, sample] of samples.entries()) {
+      const embedded = await sample();
+      policy = this.policyFor(embedded.modelId);
+      if (samples.length < policy.minEnrollSamples) throw new EnrollmentRejectedError(`At least ${policy.minEnrollSamples} photos are required`, { received: samples.length });
       if (embedded.faces !== 1) throw new EnrollmentRejectedError(`Photo ${index + 1} must contain exactly one face (found ${embedded.faces})`, { index, faces: embedded.faces });
-      if (embedded.quality !== undefined && embedded.quality < this.policy.minEnrollQuality) {
+      if (embedded.quality !== undefined && embedded.quality < policy.minEnrollQuality) {
         throw new EnrollmentRejectedError(`Photo ${index + 1} has too low quality (${embedded.quality}); use good light and look at the camera`, { index, quality: embedded.quality });
       }
       if (modelId && embedded.modelId !== modelId) throw new EnrollmentRejectedError('Embedding model changed during enrolment');
@@ -122,11 +148,11 @@ export class FaceIdentifier {
       }
     }
     const mean = pairs ? sum / pairs : 1;
-    if (min < this.policy.minEnrollConsistency) {
-      throw new EnrollmentRejectedError('Photos are not consistent with each other (different people, angle or light); take them again', { minPairSimilarity: min, required: this.policy.minEnrollConsistency });
+    if (min < policy.minEnrollConsistency) {
+      throw new EnrollmentRejectedError('Photos are not consistent with each other (different people, angle or light); take them again', { minPairSimilarity: min, required: policy.minEnrollConsistency });
     }
     const dim = vectors[0]!.length;
-    const centroid = normalizeVector(vectors[0]!.map((_, d) => vectors.reduce((acc, vector) => acc + vector[d]!, 0) / vectors.length));
+    const centroid = centroidOf(vectors);
     const enrolledAt = this.now().toISOString();
     await this.vault.update((draft) => {
       const target = draft.subjects[subjectId];
@@ -139,16 +165,25 @@ export class FaceIdentifier {
 
   /** Closed-set identification among consented household members. It never tries to name strangers. */
   async identify(image: Uint8Array): Promise<IdentifyResult> {
-    const base = { authorizes: false as const, assurance: 'convenience' as const };
     assertImage(image);
+    return this.identifyFrom(async () => [await this.embed(image)]);
+  }
+
+  /** Varias tomas seguidas de la misma persona: se promedian, y basta una con más de una cara para no nombrar a nadie. */
+  async identifyEmbeddings(samples: readonly FaceEmbedding[]): Promise<IdentifyResult> { return this.identifyFrom(async () => samples); }
+
+  private async identifyFrom(look: () => Promise<readonly FaceEmbedding[]>): Promise<IdentifyResult> {
+    const base = { authorizes: false as const, assurance: 'convenience' as const };
     const state = await this.vault.read();
     const enrolled = Object.values(state.subjects).filter((entry) => entry.template && activeConsent(entry.consents));
     if (enrolled.length === 0) return { ...base, decision: 'unknown', score: 0, margin: 0, candidates: [] };
 
-    const embedded = await this.embedder.embed(image);
+    const samples = await look(), modelId = samples[0]?.modelId ?? '', policy = this.policyFor(modelId);
+    const embedded = { modelId, faces: samples.length ? Math.max(...samples.map((sample) => sample.faces)) : 0 };
+    if (samples.some((sample) => sample.modelId !== modelId)) throw new Error('All samples must come from the same model');
     if (embedded.faces === 0) return { ...base, decision: 'no_face', score: 0, margin: 0, candidates: [], modelId: embedded.modelId };
     if (embedded.faces > 1) return { ...base, decision: 'multiple_faces', score: 0, margin: 0, candidates: [], modelId: embedded.modelId };
-    const vector = normalizeVector(embedded.vector);
+    const vector = centroidOf(samples.filter((sample) => sample.faces === 1).map((sample) => normalizeVector(sample.vector)));
     const candidates = enrolled
       .filter((entry) => entry.template!.modelId === embedded.modelId && entry.template!.dim === vector.length)
       .map((entry) => ({ entry, score: cosine(vector, entry.template!.centroid) }))
@@ -159,10 +194,10 @@ export class FaceIdentifier {
     const second = candidates[1];
     const margin = best.score - (second?.score ?? 0);
     const summary = candidates.map((candidate) => ({ subjectId: candidate.entry.subject.id, score: round(candidate.score) }));
-    if (best.score < this.policy.matchThreshold) {
+    if (best.score < policy.matchThreshold) {
       return { ...base, decision: 'unknown', score: round(best.score), margin: round(margin), candidates: summary, modelId: embedded.modelId };
     }
-    if (second && margin < this.policy.minMargin) {
+    if (second && margin < policy.minMargin) {
       return { ...base, decision: 'ambiguous', score: round(best.score), margin: round(margin), candidates: summary, modelId: embedded.modelId };
     }
     return {

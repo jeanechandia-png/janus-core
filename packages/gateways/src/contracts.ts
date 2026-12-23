@@ -1,6 +1,15 @@
+/** Una foto o un PDF que el modelo tiene que mirar. */
+export interface ModelMedia {
+  mimeType: string;
+  bytes: Uint8Array;
+  name?: string;
+}
+
 export interface ModelMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  /** Un adaptador que no sepa enviarlo debe fallar: nunca responder como si lo hubiera visto. */
+  media?: ModelMedia[];
 }
 
 export interface ModelRequest {

@@ -113,7 +113,7 @@ function askModel(P, list) {
   const parts = typeof attModelParts === 'function' ? attModelParts(list) : Promise.resolve({ messages: list.slice(-14).filter((m) => m.t).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.t })), images: [], asked: 0 });
   parts.then((pp) => JanusGateway.ask({ system: janusSystem(P), messages: pp.messages, images: pp.images, turn: pp.turn, inputMode: list[list.length - 1]?.v ? 'voice' : 'text' }).then((r) => { r.noImg = pp.asked && (r.imagesSent || 0) < pp.asked; return r; })).then((r) => {
     if (r.via === 'local' || !r.text) { list.push({ who: 'ja', t: 'No pude consultar al modelo' + (r.skipped && r.skipped[0] ? ' (' + r.skipped[0].error + ')' : '') + '. Esta es una respuesta de la vista previa: en la app real trabajaría sobre ' + P.n + ' (' + projNext(P) + ').', at: hhmm(), via: 'simulado' }); }
-    else list.push({ who: 'ja', t: r.text, at: hhmm(), via: r.label + (r.kept ? ' · 📎 ' + r.kept + (r.kept === 1 ? ' guardado en Archivos' : ' guardados en Archivos') + (r.unread ? ' (fotos y PDF: los guardo, todavía no los leo)' : '') : r.noImg ? ' · fotos no enviadas' : ''), fromCore: r.via === 'core' });
+    else list.push({ who: 'ja', t: r.text, at: hhmm(), via: r.label + (r.kept ? ' · 📎 ' + r.kept + (r.kept === 1 ? ' guardado en Archivos' : ' guardados en Archivos') : r.noImg ? ' · fotos no enviadas' : ''), fromCore: r.via === 'core' });
     UI.js = 'listo'; saveState(); refreshSala();
   }).catch((e) => { list.push({ who: 'ja', t: 'No pude consultar al modelo: ' + String((e && e.message) || e).slice(0, 120), at: hhmm(), via: 'error' }); UI.js = 'listo'; saveState(); refreshSala(); });
 }

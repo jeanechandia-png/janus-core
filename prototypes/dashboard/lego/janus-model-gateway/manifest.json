@@ -1,7 +1,7 @@
 {
   "piece": "janus-model-gateway",
   "name": "Pasarela de modelo: Janus manda, los modelos son adaptadores intercambiables",
-  "moduleVersion": "1.3.0",
+  "moduleVersion": "1.4.0",
   "origin": "Nuevo (2 nov 2026). Implementa en el prototipo el principio «JANUS CORE manda; Claude y otros modelos son adaptadores reemplazables».",
   "dependencies": [],
   "api": "JanusGateway.{register(id,{label,available(),ask({system,messages,onText,signal,images}),imageLimits?()}), ask(req) → {text,via,label,skipped[],imagesSent}, imageLimits() → {maxCount,maxInputBytes,mediaTypes}|null, live(), status(), setCoreUrl(url), toSampleInput(system,messages)} · orden por defecto: core → claude → local",
@@ -10,7 +10,7 @@
     "core": "Núcleo Janus real (POST /api/command con sesión del Fundador). PENDIENTE: no verificado ni activo; se activa con setCoreUrl(url) cuando exista el servidor y la sesión.",
     "local": "Respuesta simulada del anfitrión; siempre disponible."
   },
-  "changes": "1.3.0 (23 dic 2026): `turn` {text, items} OPCIONAL en ask(): el adaptador core sube los originales a /api/attachments y manda sus identificadores aparte de la orden; devuelve kept y unread.",
+  "changes": "1.4.0 (23 dic 2026): se retira `unread` de la respuesta: JANUS CORE ya lee fotos, PDF y documentos. 1.3.0 (23 dic 2026): `turn` {text, items} OPCIONAL en ask(): el adaptador core sube los originales a /api/attachments y manda sus identificadores aparte de la orden; devuelve kept y unread.",
   "behaviour": "Si un adaptador falla pasa al siguiente y lo anota en skipped; la conversación enviada empieza y termina en «user»; las acciones que actúan fuera (publicar, enviar, pagar…) piden aprobación y no llegan al modelo. Imágenes (v1.1): el adaptador claude las pasa a `sample` solo si `sample.limits().images` existe (el Artifact debe declarar capabilities {sample:{images:true}}); filtra por tipo y tamaño; si el modelo las rechaza (image_rejected/images_unavailable) reintenta SIN ellas y avisa al modelo de que no las ve; devuelve imagesSent para que el anfitrión lo diga. Las imágenes de turnos anteriores no se reenvían.",
   "mounts": [
     {

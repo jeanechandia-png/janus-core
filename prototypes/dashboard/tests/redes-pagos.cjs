@@ -16,7 +16,9 @@ let payments = { today: '2026-12-23', remindDays: [2, 1], totals: [{ currency: '
 const letter = (n, extra) => Object.assign({ id: 'mail_000000000001.7.' + n, key: 'k' + n, account: 'mail_000000000001', from: { name: 'Remitente de muestra ' + n, address: 'r' + n + '@cliente.example' }, subject: 'Asunto de muestra número ' + n, at: '2026-12-2' + (n % 3) + 'T10:00:00.000Z', unread: n < 4, answered: false, attachments: n === 1, priority: n < 3 }, extra);
 let mail = { accounts: [{ id: 'mail_000000000001', address: 'uno@example.com', provider: 'Google', unread: 3, problem: null }, { id: 'mail_000000000002', address: 'dos@example.com', provider: 'iCloud', unread: 0, problem: 'La clave ya no vale: vuelve a conectarlo.' }], missing: [{ address: 'tres@example.com', label: 'Empresa' }],
   priority: [letter(1, { state: 'new', days: 1 }), letter(2, { state: 'waiting', days: 4 })], inbox: Array.from({ length: 30 }, (_, i) => letter(i + 1)), rules: [{ id: 'domain:cliente.example', kind: 'domain', value: 'cliente.example' }], followUpDays: 2 };
-let files = { items: [{ id: 'att_1', name: 'contrato de muestra.pdf', type: 'application/pdf', size: 20480, createdAt: '2026-12-20T10:00:00Z' }, { id: 'att_2', name: 'foto.jpg', type: 'image/jpeg', size: 2048000, createdAt: '2026-12-19T10:00:00Z' }], usedBytes: 2068480, maxBytes: 524288000, maxFileBytes: 20971520 };
+let viewed = null;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+let files = { items: [{ id: 'att_1', name: 'contrato de muestra.pdf', type: 'application/pdf', size: 20480, createdAt: '2026-12-20T10:00:00Z' }, { id: 'att_2', name: 'foto.jpg', type: 'image/jpeg', size: 2048000, createdAt: '2026-12-19T10:00:00Z' }, { id: 'att_9', name: 'IMG_9.heic', type: 'image/heic', size: 9000000, createdAt: '2026-12-18T10:00:00Z' }], usedBytes: 2068480, maxBytes: 524288000, maxFileBytes: 20971520 };
 const short = { social, payments };
 /* Listas largas, como las reales: nada se estira dejando media tarjeta vacía. */
 const long = { social: { ...social, channels: [], open: Array.from({ length: 9 }, (_, i) => acc('n' + i, ['facebook', 'instagram', 'threads'][i % 3], 'Cuenta de muestra ' + i, 'unconfirmed')), closed: [] },
@@ -47,6 +49,9 @@ const measure = () => {
       if (u.pathname === '/panel.html') return r.fulfill({ contentType: 'text/html', body: HTML });
       if (!/^\/api\/(social|payments|mail|attachments)/.test(u.pathname)) return u.protocol === 'data:' ? r.continue() : r.fulfill({ status: 404, body: '{}' });
       if (u.pathname === '/api/attachments' && q.method() === 'POST') { const name = decodeURIComponent(q.headers()['x-attachment-name']); if (/exe$/.test(name)) return r.fulfill({ status: 415, contentType: 'application/json', body: '{"ok":false,"error":"Tipo no admitido."}' }); files = { ...files, items: [{ id: 'att_3', name, type: 'text/plain', size: 4, createdAt: '2026-12-23T10:00:00Z' }, ...files.items] }; return json({ ok: true, id: 'att_3' }); }
+      if (/^\/api\/attachments\/[^/]+\/read$/.test(u.pathname)) { const { question } = q.postDataJSON(); sent.push([u.pathname, { question }]); const photo = /att_9/.test(u.pathname) && !viewed; return json({ ok: true, needsView: photo ? ['att_9'] : [], text: photo ? 'falta la copia' : question ? 'Respuesta: ' + question : 'Es un contrato <b>de muestra</b>.' }); }
+      if (/^\/api\/attachments\/[^/]+\/view$/.test(u.pathname)) { viewed = q.postDataBuffer(); return json({ ok: true }); }
+      if (u.pathname === '/api/attachments/att_9') return r.fulfill({ contentType: 'image/png', body: PNG });
       if (/^\/api\/(attachments\/|mail\/file)/.test(u.pathname)) return r.fulfill({ contentType: 'application/octet-stream', body: 'hola' });
       const body = q.method() === 'POST' ? q.postDataJSON() : null; if (body) sent.push([u.pathname, body]);
       if (u.pathname === '/api/attachments') return json(files);
@@ -98,6 +103,9 @@ const measure = () => {
   await go(p, 'archivos'); await p.setInputFiles('[data-arc-pick]', [{ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') }, { name: 'malo.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') }]); await p.waitForTimeout(500);
   ok(/Subido: nota\.txt/.test(await text()) && /Tipo no admitido/.test(await text()) && !/malo\.exe/.test(await text()), 'subir varios: dice cuál entró y cuál no');
   const [got] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="arcGet"][data-arg="att_1"]')]); ok(got.suggestedFilename() === 'contrato de muestra.pdf', 'un archivo guardado se descarga con su nombre');
+  await p.click('[data-act="arcRead"][data-arg="att_1"]'); await p.waitForTimeout(400); ok(/Es un contrato <b>de muestra<\/b>\./.test(await p.locator('[data-arc-read]').innerText()), '«Leer» enseña lo que dice el archivo, como texto');
+  await p.fill('[data-rf="arcread.ask"]', '¿Cuándo vence?'); await p.click('[data-act="arcAsk"]'); await p.waitForTimeout(400); ok(/Respuesta: ¿Cuándo vence\?/.test(await p.locator('[data-arc-read]').innerText()), 'y responde preguntas sobre él');
+  await p.click('[data-act="arcRead"][data-arg="att_9"]'); await p.waitForTimeout(900); ok(viewed && viewed[0] === 0xff && viewed[1] === 0xd8 && /Es un contrato/.test(await p.locator('[data-arc-read]').innerText()), 'una foto grande se prepara sola en JPEG y se lee'); await p.click('[data-act="arcClose"]'); await p.waitForTimeout(150); ok(!await p.locator('[data-arc-read]').count(), 'cerrar la quita');
   ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs[0] : ''));
   await br.close(); console.log(bad ? bad + ' fallo(s)' : 'Redes, Pagos, Correo, Archivos y reparto: correcto'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

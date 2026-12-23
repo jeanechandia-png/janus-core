@@ -183,6 +183,24 @@ gestures.addEventListener('click', async () => {
   }
 });
 accessList.append(gestures);
+// «Mírame la cara» (orden del Founder, 23-12-2026): el alta se hace una vez aquí; después, una mirada breve al abrir la app.
+const faceEntry = document.createElement('button');
+faceEntry.type = 'button';
+faceEntry.textContent = uiLabel('founder', 'face', 'Reconocer mi cara');
+faceEntry.setAttribute('data-face-entry', '');
+faceEntry.addEventListener('click', async () => {
+  menu.open = false; gestureSession?.stop();
+  const { openFaceDialog } = await import('./face-tablet.js');
+  openFaceDialog({ headers: authHeaders, lang: () => currentLanguage('founder'), onKnown: seeFounder });
+});
+accessList.append(faceEntry);
+let founderSeen = false, faceLookedAt = 0, faceLooking = false;
+function seeFounder() { founderSeen = true; faceLookedAt = Date.now(); paintFounderEntry(); }
+async function lookForFounder() {
+  if (faceLooking || document.hidden || gestureSession || !sessionToken() || Date.now() - faceLookedAt < 10 * 60_000 || document.querySelector('.janus-face-dialog')) return;
+  faceLooking = true; faceLookedAt = Date.now();
+  try { const { lookAtOwner } = await import('./face-tablet.js'); if (await lookAtOwner({ headers: authHeaders })) seeFounder(); } catch { /* sin cámara o sin conexión: la entrada normal no cambia */ } finally { faceLooking = false; }
+}
 // El rostro de la portada aprobada abre la configuración original, sin duplicar el panel.
 document.addEventListener('click', (event) => { if (event.target.closest?.('[data-founder-robot]')) robot.click(); });
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
@@ -220,6 +238,8 @@ function refreshLabels() {
   accessList.setAttribute('aria-label', uiLabel('founder', 'accessTitle'));
   for (const [key, element] of linkNodes) element.textContent = uiLabel('founder', key);
   install.textContent = uiLabel('founder', 'install');
+  gestures.textContent = uiLabel('founder', 'gestures', 'Gestos con la mano');
+  faceEntry.textContent = uiLabel('founder', 'face', 'Reconocer mi cara');
 }
 mountLanguageButtons(languageControl, 'founder', { onChange: refreshLabels });
 refreshLabels();
@@ -233,7 +253,7 @@ function paintFounderEntry() {
   const greeting = document.querySelector('[data-founder-welcome]');
   if (greeting) {
     greeting.hidden = !valid;
-    const line = valid ? founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?') : '';
+    const line = !valid ? '' : founderSeen ? founderCopy('Hola, Jean. Te he reconocido. ¿Cómo estás?', 'Hallo, Jean. Ik herkende je. Hoe gaat het?') : founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?');
     if (greeting.textContent !== line) greeting.textContent = line;
   }
   const link = linkNodes.get('signIn');
@@ -257,7 +277,7 @@ async function checkFounderEntry() {
     const data = await response.json().catch(() => null);
     if (sessionToken() !== token) return;
     if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
-      founderVerifiedToken = token; paintFounderEntry();
+      founderVerifiedToken = token; paintFounderEntry(); void lookForFounder();
     } else if (response.status === 401 || response.status === 403 || response.ok) {
       forgetSession(token); founderVerifiedToken = null; founderSessionChanged(); void autoEnterFounder();
     } else { founderCheckedToken = null; paintFounderEntry(); }
@@ -297,7 +317,7 @@ async function enterFounder(silent) {
     founderVerifiedToken = session.token;
     founderCheckedToken = session.token;
     founderNotice = ''; menu.open = false;
-    founderSessionChanged();
+    founderSessionChanged(); void lookForFounder();
   } catch (error) {
     const cause = authFailure(error);
     if (cause !== 'off') autoEntryBlocked = true;
