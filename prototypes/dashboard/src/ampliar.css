@@ -236,3 +236,5 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
 @media (min-width:47.51em) and (min-height:31.26em){#view .vb.vb-casa:has([data-home-live]){grid-template-rows:none!important;grid-auto-rows:max-content}#view .vb.vb-casa>.cd,#view .vb.vb-casa>.cd>.pb{overflow:visible!important;max-height:none!important}}
 @media (min-width:47.51em) and (max-width:64em) and (orientation:portrait){#view .vh{flex-wrap:wrap;height:auto!important;min-height:0}#view .vh>.tabs{order:9;flex:1 0 100%!important}}
 #view .vb.vb-casa>.cd>.pb{justify-content:flex-start!important;align-content:start!important}#view .vb.vb-casa>.cd{align-content:start;justify-content:flex-start}
+/* Misma separación de letras en A y B: caben las mismas pestañas. */
+#view .vh .tabs .tb2,#view .vh .tabs .tb2 em{letter-spacing:.02em!important}
