@@ -1,3 +1,14 @@
+## 23-dic-2026 · JANUS activo en la Samsung del Founder y primeras correcciones de uso real
+
+**Comprobado en la tablet (fotos del Founder):** actualización automática `7db06ac` → `25b94e1`, copia verificada de la base, llave del propietario registrada por primera vez, sesión «Núcleo conectado» en `/dashboard/b`, acceso directo añadido a la pantalla de inicio y recordatorio por chat guardado con la hora correcta. Termux se cerró una vez sin error de JANUS en el registro; causa no determinada (la batería ya estaba en «No optimizado»). `termux-setup-storage` no obtuvo permiso: la llave se registró pegándola en `~/llave.pem`.
+
+**Corregido:** el chat de A/B volvía solo al primer mensaje en cada redibujado; la portada se desplazaba hacia un lateral vacío (brillo decorativo del fondo); el panel «Recordatorios» entiende la frase completa («recuérdame en tres minutos…») y esa frase manda sobre las casillas; «Hola» recibe un saludo en vez del aviso de herramienta inexistente. Regresión en `prototypes/dashboard/tests/chat-scroll.cjs` (CI, A y B). Caché PWA v48.
+
+**Estado: guardado en la rama, SIN integrar en `main`; trabajo detenido por el Founder.** Comprobado en Chromium (A y B): el salto del chat se reproduce en `25b94e1` y no con el cambio. Suite Core 989 PASS / 1 SKIP antes del cambio de CSS. SIN comprobar: desplazamiento lateral, `layout.cjs`/`skin.cjs` y medidas de teléfono, tablet y computadora (pedidas por el Founder).
+
+**Pendiente en la Samsung:** aviso de prueba con la app cerrada, emparejar `/kendra`, gestos y voz. La conversación libre necesita un modelo configurado; en esa tablet no hay ninguno.
+**Siguiente:** publicación del ecosistema desde JANUS (sin empezar).
+
 ## 22-dic-2026 · Recordatorios del Founder, gestos sin Termux y respuesta visible en A/B · PR #98
 
 Orden Founder (22-12): terminar los gestos, actualizar JANUS en la Samsung, dejar funcionales su dashboard y la de Kendra, que JANUS le recuerde lo suyo y las actividades conjuntas, y ejecutar sin detenerse. Se interpreta como autorización para integrar la PR #98 en `main`, única vía por la que la tablet se actualiza.

@@ -99,9 +99,10 @@ export function mountFounderAgenda() {
     if (kid && repeat) { notice = t('kidOnce'); paintNotice(); return; }
     const when = { date: String(data.get('date')), time: String(data.get('time')) };
     await run(async () => {
-      await api('/api/work/agenda', 'POST', { kind: 'reminder', visibility: 'private', text, ...when, ...(repeat ? { repeat } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+      // El Core entiende la frase completa («recuérdame en tres minutos…»): lo que vale es lo que devuelve guardado.
+      const { item } = await api('/api/work/agenda', 'POST', { kind: 'reminder', visibility: 'private', text, ...when, ...(repeat ? { repeat } : {}), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       form.reset();
-      if (kid) await api('/api/parent/kid/agenda', 'POST', { item: { title: text.slice(0, 80), ...when, kind: 'actividad' } }).catch(() => { notice = t('kidFail'); });
+      if (kid) await api('/api/parent/kid/agenda', 'POST', { item: { title: item.text.slice(0, 80), date: item.date, time: item.time, kind: 'actividad' } }).catch(() => { notice = t('kidFail'); });
     });
   }
 

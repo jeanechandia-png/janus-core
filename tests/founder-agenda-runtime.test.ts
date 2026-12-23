@@ -85,6 +85,16 @@ test('Founder: recordatorio hablado o escrito → agenda propia cifrada, conjunt
     assert.match(await ask('Marca como hecho el recordatorio de llamar al gestor', token), /Hecho: «Llamar al gestor»/);
     assert.doesNotMatch(await ask('mis recordatorios', token), /gestor/);
 
+    // Panel: la frase completa manda sobre las casillas; un texto normal conserva día y hora elegidos.
+    const later = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const phrase = await call('/api/work/agenda', token, { kind: 'reminder', text: 'Recuérdame mañana a las siete beber agua', date: later, time: '02:26' });
+    assert.deepEqual([phrase.body.item.text, phrase.body.item.time], ['Beber agua', '07:00']);
+    assert.notEqual(phrase.body.item.date, later);
+    const plain = await call('/api/work/agenda', token, { kind: 'reminder', text: 'Beber agua', date: later, time: '02:26' });
+    assert.deepEqual([plain.body.item.text, plain.body.item.date, plain.body.item.time], ['Beber agua', later, '02:26']);
+    for (const item of [phrase, plain]) await call('/api/work/agenda/' + item.body.item.id, token, undefined, 'DELETE');
+    assert.match(await ask('Hola', token), /Estoy en marcha/);
+
     // Panel: repetición; al pasar el día avanza sola a hoy y vuelve a estar pendiente.
     const past = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
     const created = await call('/api/work/agenda', token, { kind: 'reminder', visibility: 'private', text: 'Vitamina', date: past, time: '08:00', repeat: 'daily', timeZone: 'UTC' });

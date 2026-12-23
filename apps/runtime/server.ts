@@ -2867,6 +2867,11 @@ function appendGovernanceDecision(input: {
 }
 
 function demoSteps(command: string): JanusStep[] {
+  // Saludo sin modelo de conversación: respuesta fija y cierta, no un error de herramientas.
+  if (/^[¿¡\s]*(?:hola|buenas|buenos d[ií]as|buenas (?:tardes|noches))(?:[\s,]+janus)?[\s!.?]*$/i.test(command)) {
+    const preview = 'Hola. Estoy en marcha. Puedo llevar tu agenda: prueba «recuérdame mañana a las 9 llamar al gestor» o «¿qué recordatorios tengo?».';
+    return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview }); } }];
+  }
   return [
     {
       id: 'understand',
@@ -8030,6 +8035,12 @@ const server = createServer(async (request, response) => {
       }
       if (!existing && store.listWorkAgendaItems(principal.id).length >= WORK_AGENDA_MAX_ITEMS) {
         throw new HttpRequestError(409, 'agenda is full');
+      }
+      // En el panel también se puede escribir la frase completa: «recuérdame en tres minutos beber agua» manda sobre las casillas.
+      if (!existing && (text('kind') ?? 'reminder') === 'reminder' && /^\s*recu[eé]rd/i.test(text('text') ?? '')) {
+        const local = localDateTime(now, timeZone);
+        const phrase = parseReminderIntent(text('text')!, { today: local.date, time: local.time });
+        if (phrase?.type === 'create') Object.assign(body, { text: phrase.text, date: phrase.date, time: phrase.time, ...(phrase.repeat ? { repeat: phrase.repeat } : {}) });
       }
       const time = body.time === null ? '' : text('time') ?? existing?.time ?? '';
       const endTime = body.endTime === null ? '' : text('endTime') ?? existing?.endTime ?? '';

@@ -3,6 +3,22 @@
 const $root = document.getElementById('app');
 let ROUTE = { v: '', sub: '' };
 function parseHash() { const h = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')); const i = h.indexOf('/'); return i < 0 ? { v: h, sub: '' } : { v: h.slice(0, i), sub: h.slice(i + 1) }; }
+// La portada se redibuja sola (reloj, clima, sesión, avisos). El chat no puede volver al principio por eso:
+// sigue en el último mensaje, o donde el Founder lo dejó si estaba leyendo más arriba.
+const THREAD_SCROLL = { key: '', top: 0, end: true };
+function keepThreadScroll() {
+  const thr = document.getElementById('thr');
+  if (!thr) return;
+  const key = String(UI.pSel || '');
+  if (key !== THREAD_SCROLL.key) { THREAD_SCROLL.key = key; THREAD_SCROLL.end = true; }
+  thr.scrollTop = THREAD_SCROLL.end ? thr.scrollHeight : THREAD_SCROLL.top;
+}
+document.addEventListener('scroll', (ev) => {
+  const t = ev.target;
+  if (t.id !== 'thr' || !t.isConnected) return;
+  THREAD_SCROLL.top = t.scrollTop;
+  THREAD_SCROLL.end = t.scrollHeight - t.scrollTop - t.clientHeight < 40;
+}, true);
 function render() {
   const M = model(), X = derived(M);
   const dash = document.getElementById('dash'), view = document.getElementById('view');
@@ -41,6 +57,7 @@ function render() {
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
   if (typeof cpAfterRender === 'function') cpAfterRender();
   syncFounderMedal();
+  keepThreadScroll();
 }
 function rerender() { render(); }
 function centerTab() { const tb = document.querySelector('#view .tabs'), on = tb && tb.querySelector('.tb2.on'); if (on) { const a = tb.getBoundingClientRect(), b = on.getBoundingClientRect(); tb.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2); } }
