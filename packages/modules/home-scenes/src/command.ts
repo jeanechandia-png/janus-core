@@ -7,7 +7,7 @@ import { parseIntent, SCENES, type SceneId } from './index.js';
 export type ThingKind = 'light' | 'plug' | 'fan' | 'heater' | 'thermostat' | 'camera' | 'tv' | 'other';
 export interface Thing { id: string; name: string; room: string; kind: ThingKind; tags?: string[] }
 export interface ThingAction { deviceId: string; cmd: 'on' | 'off' | 'setTemp' | 'stepTemp' | 'brightness'; value?: number }
-export type TvKey = 'on' | 'off' | 'volumeUp' | 'volumeDown' | 'mute' | 'play' | 'pause' | 'home' | 'ps5' | 'hdmi1' | 'hdmi2' | 'hdmi3' | 'hdmi4' | 'youtube' | 'netflix';
+export type TvKey = 'on' | 'off' | 'volumeUp' | 'volumeDown' | 'mute' | 'play' | 'pause' | 'stop' | 'next' | 'previous' | 'home' | 'ps5' | 'hdmi1' | 'hdmi2' | 'hdmi3' | 'hdmi4' | 'youtube' | 'netflix';
 export type HomeOrder =
   | { type: 'scene'; scene: SceneId }
   | { type: 'devices'; actions: ThingAction[]; names: string[] }

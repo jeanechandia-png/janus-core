@@ -15,6 +15,9 @@ const DB_NAME = 'janus-founder';
 const STORE = 'keys';
 const KEY_ID = 'device-p256';
 const TOKEN_KEY = 'janus.founder.session';
+// Salida manual: si el Founder cierra la sesión a propósito, la entrada automática espera a que vuelva a tocar «Identificarme».
+const SIGNED_OUT_KEY = 'janus.founder.signed-out';
+export function autoEntryAllowed() { try { return sessionStorage.getItem(SIGNED_OUT_KEY) !== '1'; } catch { return true; } }
 let authGeneration = 0;
 
 export function base64url(bytes) {
@@ -139,6 +142,7 @@ export async function signIn(pair, principalId = 'founder') {
   if (!verifyResponse.ok) throw new Error(explainAuthError(verifyResponse.status, verifyBody.error ?? verifyBody.code));
   const session = await verifyIssuedSession(verifyBody.session, principalId);
   if (generation !== authGeneration) throw new Error('Inicio de sesión cancelado.');
+  try { sessionStorage.removeItem(SIGNED_OUT_KEY); } catch { /* storage unavailable */ }
   try { sessionStorage.setItem(TOKEN_KEY, session.token); } catch { throw new Error('El navegador no permite guardar la sesión. Habilita el almacenamiento para este sitio y vuelve a entrar.'); }
   return session;
 }
@@ -152,5 +156,6 @@ export async function signOut() {
   ++authGeneration;
   const headers = authHeaders();
   forgetSession(sessionToken());
+  try { sessionStorage.setItem(SIGNED_OUT_KEY, '1'); } catch { /* storage unavailable */ }
   if (headers.authorization) await fetch('/api/auth/logout', { method: 'POST', headers }).catch(() => {});
 }

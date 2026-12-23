@@ -1,5 +1,7 @@
 // Thin host boundary: vision intents cannot authorize JANUS actions or arbitrary commands.
-export function desktopCommand(intent,{desktop=false,click=false,zoom=false}={}){
+// Teclas multimedia estándar del sistema (las que entiende PyAutoGUI). Lista cerrada.
+const MEDIA_KEYS=Object.freeze({'media.toggle':'playpause','media.stop':'stop','media.next':'nexttrack','media.previous':'prevtrack'});
+export function desktopCommand(intent,{desktop=false,click=false,zoom=false,media=false}={}){
   if(!desktop || intent?.authorizes!==false)return null;
   switch(intent.type){
     case 'pointer.move':
@@ -9,6 +11,8 @@ export function desktopCommand(intent,{desktop=false,click=false,zoom=false}={})
     case 'pointer.up':return click?{type:'up'}:null;
     case 'scroll':return ['up','down'].includes(intent.direction)?{type:'scroll',direction:intent.direction}:null;
     case 'zoom':return zoom&&['in','out'].includes(intent.direction)?{type:'zoom',direction:intent.direction}:null;
+    case 'media.toggle':case 'media.stop':case 'media.next':case 'media.previous':return media?{type:'media',key:MEDIA_KEYS[intent.type]}:null;
+    case 'media.volume':return media&&['up','down'].includes(intent.direction)?{type:'media',key:intent.direction==='up'?'volumeup':'volumedown'}:null;
     default:return null;
   }
 }

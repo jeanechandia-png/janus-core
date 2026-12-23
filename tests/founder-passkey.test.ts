@@ -86,10 +86,14 @@ test('alta y confirmación: la prueba vale una vez, para esa acción, y la polí
   const founder: AuthorityPrincipal = { id: 'founder', role: 'founder_director', active: true };
   const instruction = (action: string) => ({ id: 'i1', principalId: 'founder', source: 'authenticated_human' as const, authenticated: true, instruction: action, requestedAt: new Date().toISOString(), biometricAttestation: { ...attestation!, action } });
   assert.equal(evaluateAuthority(founder, instruction(ACTION), ACTION).allowed, true, 'dar acceso: aceptada');
-  for (const action of ['security.secrets.read', 'security.biometric.enroll', 'finance.export_unredacted', 'delete_all', 'security.authority.delegate_admin']) {
+  // Decisión del Founder (23-12-2026): el Face ID del aparato confirma lo delicado; solo las tres raíces siguen con el puente nativo.
+  for (const action of ['security.secrets.read', 'security.biometric.enroll', 'finance.export_unredacted', 'delete_all', 'security.authority.delegate_admin', 'confirm.finance.payment.send']) {
+    assert.equal(evaluateAuthority(founder, instruction(action), action).allowed, true, `${action}: aceptada con la llave del aparato`);
+  }
+  for (const action of ['rotate_root_keys', 'disable_audit', 'transfer_authority']) {
     assert.equal(evaluateAuthority(founder, instruction(action), action).allowed, false, `${action}: sigue exigiendo el puente nativo`);
   }
-  assert.deepEqual(DEFAULT_AUTHORITY_POLICY.passkeyActions, [ACTION]);
+  assert.ok(DEFAULT_AUTHORITY_POLICY.passkeyActions?.includes('security.authority.*'));
 });
 
 test('no se piden pruebas para acciones fuera de la lista ni desde otra dirección', () => {

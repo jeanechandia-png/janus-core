@@ -10,7 +10,7 @@ import WebSocket from 'ws';
 export interface SamsungTvOptions { host: string; mac?: string; token?: string; ps5Input?: number; onToken?: (token: string) => void; secureUrl?: string; infoUrl?: string; keyDelayMs?: number; wake?: (mac: string) => Promise<void> }
 export const isHomeAddress = (host: string) => isIPv4(host) && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host);
 
-const KEYS: Record<string, string> = { volumeUp: 'KEY_VOLUP', volumeDown: 'KEY_VOLDOWN', mute: 'KEY_MUTE', play: 'KEY_PLAY', pause: 'KEY_PAUSE', home: 'KEY_HOME', hdmi1: 'KEY_HDMI1', hdmi2: 'KEY_HDMI2', hdmi3: 'KEY_HDMI3', hdmi4: 'KEY_HDMI4' };
+const KEYS: Record<string, string> = { volumeUp: 'KEY_VOLUP', volumeDown: 'KEY_VOLDOWN', mute: 'KEY_MUTE', play: 'KEY_PLAY', pause: 'KEY_PAUSE', stop: 'KEY_STOP', next: 'KEY_FF', previous: 'KEY_REWIND', home: 'KEY_HOME', hdmi1: 'KEY_HDMI1', hdmi2: 'KEY_HDMI2', hdmi3: 'KEY_HDMI3', hdmi4: 'KEY_HDMI4' };
 const APPS: Record<string, string[]> = { youtube: ['111299001912'], netflix: ['3201907018807', '11101200001'] };
 
 export async function wakeOnLan(mac: string): Promise<void> {

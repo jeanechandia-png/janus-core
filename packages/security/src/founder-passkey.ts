@@ -276,7 +276,8 @@ export class FounderPasskeyService {
   /** Opciones para `navigator.credentials.get`, ligadas a UNA acción permitida. */
   assertionOptions(origin: string, action: string): Record<string, unknown> {
     const normalized = action.trim();
-    if (!this.allowedActions.includes(normalized)) {
+    const allowed = this.allowedActions.some((pattern) => pattern.endsWith('*') ? normalized.startsWith(pattern.slice(0, -1)) : normalized === pattern);
+    if (!normalized || !allowed) {
       throw new FounderPasskeyError('invalid_action', 'Esta acción exige el puente nativo de Face ID; la llave de acceso no la cubre.');
     }
     const rpId = this.rpIdFor(origin);
