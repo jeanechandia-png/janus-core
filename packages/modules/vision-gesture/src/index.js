@@ -1,6 +1,6 @@
 // JANUS LEGO: pure vision observations -> bounded, non-authorizing intents.
 // No camera, biometric storage, IO, permissions or OS dependencies in this module.
-export const DEFAULTS = Object.freeze({holdMs:450, absenceMs:1200, staleMs:600, scrollMs:180, deadzone:0.035, pinchStart:0.22, pinchEnd:0.38, zoomDelta:0.09, zoomMs:350});
+export const DEFAULTS = Object.freeze({holdMs:450, absenceMs:1200, staleMs:600, scrollMs:180, deadzone:0.035, pinchStart:0.22, pinchEnd:0.38, zoomDelta:0.09, zoomMs:350, pinchHoldMs:450, pinchGraceMs:900, scrollZone:0.12});
 const clamp = n => Math.max(0, Math.min(1,n));
 const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.x>=0 && p.x<=1 && p.y>=0 && p.y<=1;
 const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -11,10 +11,11 @@ export function handObservation(landmarks, gesture) {
   return {gesture:typeof gesture==='string'?gesture:'None',x:1-landmarks[8].x,y:landmarks[8].y,pinch:distance(landmarks[4],landmarks[8])/scale};
 }
 export function createVisionController(options={}) {
-  const cfg={...DEFAULTS,...options};
+  // Quien solo ajusta holdMs conserva el mismo tiempo para la pinza. scrollHold: la palma desplaza mientras siga apartada de su punto de partida.
+  const cfg={...DEFAULTS,...(options.holdMs===undefined?{}:{pinchHoldMs:options.holdMs}),...options},scrollHold=options.scrollHold===true;
   for(const key of Object.keys(DEFAULTS)) if(!Number.isFinite(cfg[key])||cfg[key]<=0) throw new Error('Invalid vision option: '+key);
   if(cfg.pinchStart>=cfg.pinchEnd || cfg.deadzone>=0.5 || cfg.zoomDelta>=1) throw new Error('Invalid gesture thresholds');
-  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null,pointing=false,pinchSince=null,twoAnchor=null,twoSince=null,lastZoom=-Infinity;
+  let armed=false,drag=false,gesture='',since=0,last=-Infinity,lastHand=-Infinity,lastSeen=-Infinity,seenSince=null,present=false,lastScroll=-Infinity,anchor=null,pointing=false,pointedAt=-Infinity,pinchSince=null,twoAnchor=null,twoSince=null,lastZoom=-Infinity;
   const intent=(type,details={})=>({type,...details,authorizes:false});
   function stop(out,reason) {
     if(drag) out.push(intent('pointer.up'));
@@ -76,18 +77,22 @@ export function createVisionController(options={}) {
       if(h.pinch>=cfg.pinchEnd){out.push(intent('pointer.up'));drag=false;pinchSince=null;}
       else {out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));return out;}
     }
-    if(gesture==='Pointing_Up')pointing=true;
-    if(gesture==='Open_Palm'){pointing=false;pinchSince=null;}
+    if(gesture==='Pointing_Up'){pointing=true;pointedAt=now;}
+    // Al cerrar la pinza la mano pasa por posturas sin nombre: la intención de señalar se conserva un instante.
+    const closing=pointing && now-pointedAt<=cfg.pinchGraceMs;
+    if(gesture==='Open_Palm' && h.pinch>cfg.pinchStart && !(closing && now-since<250)){pointing=false;pinchSince=null;}
     if(pointing && (gesture==='Pointing_Up' || h.pinch<=cfg.pinchStart)){
       out.push(intent('pointer.move',{x:clamp(h.x),y:clamp(h.y)}));
       if(h.pinch<=cfg.pinchStart){
         if(pinchSince===null)pinchSince=now;
-        if(now-pinchSince>=cfg.holdMs){drag=true;out.push(intent('pointer.down'));}
+        if(now-pinchSince>=cfg.pinchHoldMs){drag=true;out.push(intent('pointer.down'));}
       } else pinchSince=null;
     } else if(gesture==='Open_Palm' && anchor && now-lastScroll>=cfg.scrollMs){
       const dy=h.y-anchor.y;
-      if(Math.abs(dy)>=cfg.deadzone){out.push(intent('scroll',{direction:dy>0?'down':'up'}));lastScroll=now;anchor={x:h.x,y:h.y};}
-    } else if(gesture!=='Pointing_Up'){pointing=false;pinchSince=null;}
+      if(scrollHold){
+        if(Math.abs(dy)>=cfg.scrollZone){out.push(intent('scroll',{direction:dy>0?'down':'up',speed:clamp((Math.abs(dy)-cfg.scrollZone)/0.3)}));lastScroll=now;}
+      } else if(Math.abs(dy)>=cfg.deadzone){out.push(intent('scroll',{direction:dy>0?'down':'up'}));lastScroll=now;anchor={x:h.x,y:h.y};}
+    } else if(gesture!=='Pointing_Up'){pinchSince=null;if(!closing)pointing=false;}
     return out;
   }
   return {step,reset,disarm:(reason='manual')=>{const out=[];stop(out,reason);return out;},state:()=>({armed,drag,present})};

@@ -1,3 +1,18 @@
+## 23-dic-2026 · Gestos con la mano, ajustados con manos reales
+
+Orden Founder (23-12): confirmar que los gestos para controlar la pantalla están implementados y, si no, completarlos.
+
+**Estado previo:** integrados en `main` desde la PR #98, probados solo con puntos sintéticos. Con fotos reales y el reconocedor oficial: activar, mover, desplazar y pausar funcionaban; el toque con pinza no.
+**Corregido en el mismo motor** (`packages/modules/vision-gesture/src/index.js`, opciones nuevas sin cambiar los valores del escritorio) **y en su host** (`apps/pwa/vision-tablet.js`):
+- La pinza se cierra poco a poco y el motor la olvidaba a mitad de camino: ahora la conserva 0,9 s.
+- El cursor sale del nudillo del índice, no de la punta: no se mueve al pinzar y llega a las cuatro esquinas.
+- Control con margen de 34 px; las tarjetas se amplían igual que con el dedo; el cursor se ilumina sobre un control.
+- Palma apartada = desplazamiento seguido; volver al centro lo detiene. Con una ventana abierta se mueve su contenido.
+- Cursor y aviso quedan por encima de las ventanas (capa superior del navegador); el aviso se atenúa a los 6 s.
+- Perder la mano un instante, una segunda mano o una página ocupada ya no apagan el control. La pantalla no se apaga sola mientras está activo.
+**QA:** `tests/vision-tablet.test.ts` + `tests/fixtures/vision-real-hands.json` (falla con el motor anterior). Chromium con cámara simulada hecha con fotos reales: ☰, una pestaña de «Mi ecosistema» y una tarjeta, en tablet vertical y horizontal y teléfono; error máximo 4 px. Caché PWA v52.
+**No comprobado:** cámara, luz y velocidad de la Samsung. **Límites:** solo dentro de Janus, no en otras aplicaciones de Android; zoom con dos manos no disponible en la tablet; no está en `/kendra`.
+
 ## 23-dic-2026 · JANUS y el ecosistema: ver, cambiar, publicar y deshacer
 
 Orden Founder (23-12): terminar JANUS y dejarlo operativo; que reconozca todo el ecosistema, interactúe, modifique y hable con la voz oficial de Melanie y la suya clonada.
