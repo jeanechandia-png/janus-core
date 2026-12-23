@@ -1128,7 +1128,7 @@ async function autoFounderEntry() {
   if (new URLSearchParams(location.search).has('returnTo')) { founderSignInButton.click(); return; }
   try {
     await signIn(key);
-    setApprovalsStatus('Hola, Jan. Sesión abierta sola en este dispositivo.');
+    setApprovalsStatus('Hola, Jean. Sesión abierta sola en este dispositivo.');
     await refreshFounderControls();
   } catch { autoFounderTried = false; /* el botón sigue disponible y explica la causa */ }
 }

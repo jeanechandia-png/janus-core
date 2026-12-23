@@ -7,9 +7,20 @@ Orden Founder (23-12): «Es mi dashboard, es mi asistente, es mi casa»; que no 
 - Sesión deslizante: se renueva con cada uso; solo 15 min sin uso la cierran (`packages/security/src/authority-auth.ts`). La app la mantiene viva cada 5 min mientras está a la vista.
 - Face ID del aparato (llave de acceso WebAuthn con verificación) al APROBAR lo delicado: dinero/créditos, accesos, escrituras de base de datos, borrados, puerta (`DEVICE_FACE_OPERATIONS` en `packages/core/src/authority.ts`, `/api/approvals/:id/decision`, `apps/pwa/founder-face.js`). Rechazar no lo pide. Las tres raíces (rotar llaves, desactivar auditoría, transferir autoridad) siguen exigiendo el puente nativo. La primera llave de acceso se puede crear desde el propio aparato de JANUS (loopback); `JANUS_ALLOW_PASSKEY_BOOTSTRAP=false` lo cierra.
 - Gestos multimedia opcionales en el MISMO motor (`media:true`): ✌ reproducir/pausa, puño stop (y pausa del control), palma rápida de lado siguiente/anterior, 👍/👎 volumen. Tablet: lo que suena dentro de Janus o, si nada, la tele Samsung (teclas nuevas stop/next/previous). Escritorio: `--media` con teclas multimedia del sistema.
-**QA:** tipos; `npm test` 1016/1016 (1 omitida); `dashboard:test` 39/39; `tablet:browser` 20/20 en Chromium; pruebas nuevas de sesión deslizante, política de Face ID y gestos multimedia.
+**QA:** tipos; `npm test` 1021/1021 (1 omitida, tras fusionar main con calendarios); `dashboard:test` 39/39; `tablet:browser` 20/20 en Chromium; pruebas nuevas de sesión deslizante, política de Face ID y gestos multimedia.
+- Saludo corregido: «Hola, Jean» (nunca «Jan»). Caché de la PWA v56.
 **No comprobado:** Samsung real, Face ID real en Chrome Android, tele real, escritorio con cámara.
 **Pendiente (orden del Founder, mismo día):** correo de las 4 cuentas con lista prioritaria en A/B; subir y descargar archivos en A/B; reconocimiento facial por cámara (necesita un modelo que hoy no corre en la tablet).
+
+## 23-dic-2026 · Google Calendar y el calendario del iPhone
+
+Orden Founder (23-12): JANUS debe ver su Google Calendar y ser compatible con el iPhone.
+
+**Hecho:** ☰ → «Conexiones» incluye «Google Calendar» (dirección secreta iCal, solo lectura) y «Calendario del iPhone» (iCloud por CalDAV, con contraseña de app). Las citas salen en «Mi día», en «Recordatorios» (7 días) y por voz o texto: «¿qué tengo mañana?», «¿qué tengo el jueves?», «¿cuándo es mi próxima cita?». Los recordatorios del Founder se copian a un calendario propio de iCloud, «JANUS», con alarma: el iPhone avisa aunque la tablet esté apagada.
+**Reglas:** `packages/adapters/src/calendar-hub.ts` escribe solo en «JANUS» y nunca cambia los demás calendarios. Las citas viven en memoria; en disco solo quedan identificadores y huellas (`iphone-reminders.json`). Las claves van a la bóveda y no salen de los servidores de Google o Apple. Dependencia nueva: `ical.js` (MPL-2.0, sin dependencias propias).
+**QA:** Core real con iCloud y Google simulados (claves malas y buenas, zonas horarias, repeticiones, sin conexión, alta y baja de avisos) y pantallas medidas en cinco tamaños, A y B. El arranque con candado antiguo se reprodujo con una instalación anterior: la versión de `main` lo resuelve.
+**No comprobado:** las cuentas reales de Apple y Google, y la alarma en el iPhone del Founder.
+**Pendiente:** abrir JANUS en el propio iPhone (necesita HTTPS, ver `docs/tablet-node.md`). Google tarda en refrescar su dirección iCal: una cita nueva puede no verse al momento.
 
 ## 23-dic-2026 · Entrar en la tablet cuando JANUS está apagado
 

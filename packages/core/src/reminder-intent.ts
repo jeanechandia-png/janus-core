@@ -11,13 +11,17 @@ export type ReminderAudience = 'self' | 'kid' | 'both';
 export type ReminderIntent =
   | { type: 'create'; text: string; date: string; time: string; audience: ReminderAudience; repeat?: ReminderRepeat; assumedTime: boolean }
   | { type: 'incomplete'; reason: 'when' | 'what' | 'past' }
-  | { type: 'list'; range: 'today' | 'tomorrow' | 'week' | 'all' }
+  | { type: 'list'; range: 'today' | 'tomorrow' | 'week' | 'all' | 'next' }
+  /** Un día concreto: «¿qué tengo el jueves?». */
+  | { type: 'list'; range: 'day'; date: string }
   | { type: 'complete'; query: string };
 
 export interface ReminderIntentContext {
   /** Fecha y hora locales de la persona. */
   today: string;
   time: string;
+  /** Hay calendarios conectados: «mi calendario» y «mis citas» se contestan aquí. */
+  calendar?: boolean;
   /** Nombre con el que se menciona a la niña en la orden. */
   kidName?: string;
 }
@@ -70,6 +74,18 @@ class Cutter {
   rest(): string { return [...Array(this.original.length).keys()].map((i) => (this.gone[i] ? ' ' : this.original[i])).join('').replace(/\s+/g, ' ').trim(); }
 }
 
+/** «el jueves», «pasado mañana», «el 14», «el 14 de enero» al final de una pregunta. */
+function listedDay(all: string, today: string): string | null {
+  if (/\bpasado manana[?.!]*$/.test(all)) return addDays(today, 2);
+  const week = all.match(new RegExp(`\\b(?:el|este|proximo)\\s+(${WEEKDAYS.join('|')})[?.!]*$`));
+  if (week) return addDays(today, ((WEEKDAYS.indexOf(week[1]!) - new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7) + 1);
+  const exact = all.match(new RegExp(`\\bel\\s+(?:dia\\s+)?(\\d{1,2})(?:\\s+de\\s+(${MONTHS.join('|')}))?[?.!]*$`));
+  if (!exact) return null;
+  const year = Number(today.slice(0, 4)), month = exact[2] ? MONTHS.indexOf(exact[2]) + 1 : Number(today.slice(5, 7)), dayNumber = Number(exact[1]);
+  const first = validDate(year, month, dayNumber); if (first && first >= today) return first;
+  return exact[2] ? validDate(year + 1, month, dayNumber) : validDate(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, dayNumber);
+}
+
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function parseReminderIntent(command: string, context: ReminderIntentContext): ReminderIntent | null {
@@ -83,8 +99,16 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   const complete = all.match(/^(?:completa|termina|cierra|quita|cancela|marca)\s+(?:como\s+)?(?:hech[oa]\s+)?(?:el\s+|mi\s+)?(?:recordatorio|aviso)\s+(?:de\s+(?:que\s+)?)?(.{2,120}?)(?:\s+como\s+hech[oa])?[.!]*$/);
   if (complete) return { type: 'complete', query: complete[1]!.trim() };
 
-  // Consultar. Correo y calendario externo conservan su ruta de siempre.
-  if (!/\b(?:calendario|calendar|correos?|gmail|drive)\b/.test(all)) {
+  // Consultar. El correo conserva su ruta de siempre; el calendario externo también, mientras no esté conectado.
+  if (!(context.calendar ? /\b(?:correos?|gmail|drive)\b/ : /\b(?:calendario|calendar|correos?|gmail|drive)\b/).test(all)) {
+    const day = listedDay(all, context.today);
+    if (day && /^(?:dime\s+|mira\s+)?que\s+(?:citas?\s+|reuniones\s+|planes\s+|recordatorios\s+)?(?:tengo|tenemos|hay)\b/.test(all)) return { type: 'list', range: 'day', date: day };
+    if (context.calendar && !new RegExp(`\\b${escapeRegExp(kid)}\\b`).test(all)) {
+      if (/\b(?:proxima|siguiente)\s+(?:cita|reunion)\b/.test(all) && /^(?:cual|cuando|dime|que|a que hora|mi)\b/.test(all)) return { type: 'list', range: 'next' };
+      if (/^(?:(?:que|cuales|cual|dime|leeme|muestrame|ensename|lista|ver|mira|revisa|consulta)\b.*\b)?(?:mis?\s+)?(?:calendarios?|calendar|agenda|citas|reuniones)(?:\s+(?:tengo|hay))?(?:\s+(?:de|para|en))?(?:\s+(?:mi|el|la))?(?:\s+(?:calendario|agenda))?(?:\s+(?:de\s+|para\s+)?(?:hoy|manana|esta semana|la semana))?[?.!]*$/.test(all)) {
+        return day ? { type: 'list', range: 'day', date: day } : { type: 'list', range: /\bhoy\b/.test(all) ? 'today' : /\bmanana\b/.test(all) ? 'tomorrow' : 'week' };
+      }
+    }
     const asksList = /^(?:que|cuales|cual|dime|leeme|muestrame|ensename|lista|ver)\b.*\brecordatorios?\b/.test(all)
       || /^(?:mis\s+)?recordatorios(?:\s+(?:de\s+)?(?:hoy|manana|pendientes|esta semana|de la semana))?[?.!]*$/.test(all)
       || /^(?:dime\s+)?que\s+(?:tengo|tenemos|hay)\s+(?:para\s+|que hacer\s+)?(?:hoy|manana|esta semana|pendiente)[?.!]*$/.test(all);

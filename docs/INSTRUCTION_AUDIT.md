@@ -53,7 +53,7 @@ El primer comando valida el registro y muestra pendientes. El segundo falla mien
 | Robots/criaturas | Integradores y referencias presentes | GLB finales y aprobación visual |
 | Kendra | Módulos y permisos de servidor | Reconciliar mejoras históricas, dispositivo y voz infantil |
 | Trabajo | Proyectos, tareas y accesos; CSS privado aprobado verificado localmente, builds core/team y 26/26 pruebas PASS | Provisionar el activo privado en el host, conexiones reales y equipo |
-| Correo/iCloud/calendario | Adaptadores y controles parciales | OAuth/cuentas reales y ramas pendientes |
+| Correo/iCloud/calendario | Calendarios de Google e iCloud conectables desde «Conexiones»; correo parcial | Conectar las cuentas reales; correo e iCloud Drive pendientes |
 | Hogar | Planificación y políticas parciales | Inventario, SmartThings/Tuya/Google Home y dispositivos |
 | Salud | Especificaciones históricas recuperadas | Trazabilidad, sensores/permisos y funciones reales |
 | Actividades/ahorro | Radar del núcleo, conector y políticas | Fuentes/monitor real; no confundir tareas de ChatGPT con Janus local |

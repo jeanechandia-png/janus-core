@@ -233,7 +233,7 @@ function paintFounderEntry() {
   const greeting = document.querySelector('[data-founder-welcome]');
   if (greeting) {
     greeting.hidden = !valid;
-    const line = valid ? founderCopy('Hola, Jan. ¿Cómo estás?', 'Hallo, Jan. Hoe gaat het?') : '';
+    const line = valid ? founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?') : '';
     if (greeting.textContent !== line) greeting.textContent = line;
   }
   const link = linkNodes.get('signIn');

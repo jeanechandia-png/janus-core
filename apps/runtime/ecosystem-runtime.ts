@@ -7,13 +7,14 @@ import { isHomeAddress } from '../../packages/adapters/src/samsung-tv.js';
 import type { AuthorityPrincipal } from '../../packages/core/src/authority.js';
 import type { ApprovalOutcome, ApprovalRequestInput } from '../../packages/core/src/approval-queue.js';
 import { validateEcosystem, type EcosystemOrder, type EcosystemProduct } from '../../packages/core/src/ecosystem.js';
+import { AppleCalendar, isGoogleFeed, readGoogleFeed, type CalendarSource } from '../../packages/adapters/src/calendar-hub.js';
 import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gateway.js';
 
 /**
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'home' | 'tv';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv';
 /** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
 export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
@@ -29,6 +30,9 @@ export interface EcosystemRuntimeOptions {
   modelReady: () => boolean;
   homeReady: () => boolean;
   tvReady: () => boolean;
+  calendarReady: (source: CalendarSource) => boolean;
+  /** Los calendarios cambiaron de cuenta: se vuelven a leer ya. */
+  calendarConnected: (source: CalendarSource) => void;
   storeToken: (service: string, token: string) => Promise<void>;
   /** Autoridad auditada para una operación; lanza si quien la pide no puede. */
   authorize: (operation: string, principal: AuthorityPrincipal) => string;
@@ -45,6 +49,10 @@ const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
   { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
   { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
+  { id: 'google', name: 'Google Calendar', gives: 'Ver tus citas de Google. Solo lectura.', where: 'https://calendar.google.com/calendar/u/0/r/settings', steps: 'En la web de Google Calendar: Configuración → elige tu calendario en la columna izquierda → «Integrar el calendario» → copia la «Dirección secreta en formato iCal».',
+    fields: [{ name: 'key', label: 'Dirección secreta', secret: true }] },
+  { id: 'iphone', name: 'Calendario del iPhone', gives: 'Ver tus citas de iCloud y recibir en el iPhone los avisos de Janus, aunque la tablet esté apagada.', where: 'https://account.apple.com/account/manage', steps: 'Cuenta de Apple → Inicio de sesión y seguridad → Contraseñas de apps → crea una llamada «Janus». No uses tu contraseña de siempre.',
+    fields: [{ name: 'account', label: 'Correo de tu cuenta de Apple' }, { name: 'key', label: 'Contraseña de app (16 letras)', secret: true }] },
   { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://platform.tuya.com/cloud', steps: 'Tuya → Cloud → Create Cloud Project, centro de datos «Central Europe». En Devices → Link App Account, escanea el código QR con la app Smart Life. Las dos claves están en Overview.',
     fields: [{ name: 'account', label: 'Access ID' }, { name: 'key', label: 'Access Secret', secret: true }] },
   { id: 'tv', name: 'Tele Samsung', gives: 'La tele, su barra de sonido y la entrada de la PlayStation.', steps: 'Enciende la tele y ten su mando a mano: preguntará si permites el acceso. Elige «Permitir».', action: 'Buscar la tele',
@@ -88,7 +96,7 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : this.options.configured(item.id) }));
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -160,6 +168,14 @@ export class EcosystemRuntime {
       home.saveHome(await home.connectTv({ ...(host ? { host } : {}), ...(input ? { ps5Input: Number(input) } : {}) }));
       return { message: 'Tele conectada.', restart: true };
     }
+    if (id === 'iphone') {
+      const user = text('account'), password = key.replace(/[\s-]/g, '').toLowerCase();
+      if (!/^[^\s@:]+@[^\s@:]+\.[^\s@:]+$/.test(user)) throw new Error('Escribe el correo completo de tu cuenta de Apple.');
+      if (!/^[a-z]{16}$/.test(password)) throw new Error('Esa no es una contraseña de app: son 16 letras, en cuatro grupos de cuatro.');
+      const account = { user, password: password.match(/.{4}/g)!.join('-') }, found = await new AppleCalendar(account, this.fetchImpl).discover();
+      await this.options.storeToken('iphone-calendar', JSON.stringify(account)); this.options.calendarConnected('iphone');
+      return { message: `iPhone conectado: ${found.calendars.length} ${found.calendars.length === 1 ? 'calendario' : 'calendarios'}. Tus recordatorios irán a uno nuevo llamado «JANUS».`, restart: false };
+    }
     if (!/^[\x21-\x7e]{16,600}$/.test(key)) throw new Error('La clave pegada no tiene el formato correcto.');
     const probe = async (url: string, headers: Record<string, string>) => { try { return await this.fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); } };
     const bearer = { authorization: `Bearer ${key}`, 'user-agent': 'janus-core' };
@@ -177,6 +193,11 @@ export class EcosystemRuntime {
       const missing = this.products.flatMap((product) => (product.publish.type === 'hostinger' && !domains.has(product.publish.domain) ? [product.name] : []));
       if (missing.length) throw new Error(`Esa cuenta no tiene: ${missing.join(', ')}.`);
       await this.options.storeToken('hostinger', key); return { message: 'Hostinger conectado.', restart: false };
+    }
+    if (id === 'google') {
+      if (!isGoogleFeed(key)) throw new Error('Esa no es la dirección secreta. Empieza por https://calendar.google.com/calendar/ical/ y termina en basic.ics.');
+      await readGoogleFeed(key, this.fetchImpl); await this.options.storeToken('google-calendar', key); this.options.calendarConnected('google');
+      return { message: 'Google Calendar conectado.', restart: false };
     }
     if (id === 'vercel') {
       if (!(await probe('https://api.vercel.com/v2/teams?limit=1', bearer)).ok) throw new Error('Vercel no aceptó la clave.');
