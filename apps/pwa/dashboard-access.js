@@ -136,6 +136,7 @@ let gestureSession = null;
 let gestureCursor = null;
 let gestureStatus = null;
 let gestureHide = 0;
+let gestureQuiet = 0;
 gestures.addEventListener('click', async () => {
   if (gestureSession) { gestureSession.stop(); return; }
   gestures.disabled = true;
@@ -156,7 +157,15 @@ gestures.addEventListener('click', async () => {
     clearTimeout(gestureHide);
     gestureStatus.hidden = false;
     // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
-    const mirror = { set textContent(text) { gestureStatus.textContent = text; status.textContent = text; } };
+    // Pasados unos segundos se atenúa: con los gestos en marcha no debe tapar la pantalla.
+    const mirror = {
+      element: gestureStatus,
+      set textContent(text) {
+        gestureStatus.textContent = text; status.textContent = text;
+        gestureStatus.classList.remove('is-quiet'); clearTimeout(gestureQuiet);
+        gestureQuiet = setTimeout(() => gestureStatus.classList.add('is-quiet'), 6000);
+      },
+    };
     gestureSession = await startTabletVision({
       status: mirror, cursor: gestureCursor, headers: authHeaders(), lang: () => currentLanguage('founder'),
       onStop: () => {

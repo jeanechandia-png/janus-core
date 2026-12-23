@@ -219,3 +219,74 @@ test('primera vez sin Termux: la app pide al Core que prepare los gestos y exige
   assert.equal(await host.prepareVisionAssets(headers, reply(401)), 'signin');
   assert.equal(await host.prepareVisionAssets(headers, reply(502)), 'missing');
 });
+
+// ── Manos reales ─────────────────────────────────────────────────────────────────────────────────────────────────
+type Shape = 'palma' | 'indice' | 'pinza' | 'puno';
+const REAL = JSON.parse(readFileSync(resolve('tests/fixtures/vision-real-hands.json'), 'utf8')) as Record<Shape, Array<[number, number]>>;
+const LABEL: Record<Shape, string> = { palma: 'Open_Palm', indice: 'Pointing_Up', pinza: 'None', puno: 'Closed_Fist' };
+/** La mano de la foto, con el nudillo del índice en (x, y) de la cámara; `towards` la acerca a otra postura. */
+function realHand(shape: Shape, x: number, y: number, towards?: Shape, amount = 0) {
+  const at = (name: Shape) => REAL[name].map(([px, py]) => ({ x: px - REAL[name][5]![0] + x, y: py - REAL[name][5]![1] + y }));
+  const from = at(shape), to = at(towards ?? shape);
+  return { gesture: amount ? 'None' : LABEL[shape], landmarks: from.map((p, i) => ({ x: p.x + (to[i]!.x - p.x) * amount, y: p.y + (to[i]!.y - p.y) * amount })) };
+}
+/** Dónde poner el nudillo en la cámara para señalar un punto de la pantalla (0–1). */
+const aim = (sx: number, sy: number): [number, number] => [1 - (0.2 + 0.6 * sx), 0.28 + 0.46 * sy];
+
+async function realSession() {
+  const host = await loadHost();
+  const { createVisionController } = await import(pathToFileURL(resolve('packages/modules/vision-gesture/src/index.js')).href);
+  const clicks: Array<[number, number]> = [];
+  let at: [number, number] = [0, 0];
+  const page = { click: () => clicks.push(at), closest: () => page };
+  const dom = fakeDom(page);
+  dom.doc.elementFromPoint = ((left: number, top: number) => { at = [left, top]; return page; }) as never;
+  const applier = host.createIntentApplier({ doc: dom.doc, win: dom.win, cursor: dom.cursor, status: dom.status });
+  const controller = createVisionController({ pinchHoldMs: 240, staleMs: 1500, scrollMs: 70, scrollHold: true });
+  const tracker = host.createHandTracker();
+  let now = 1000;
+  const feed = (hands: unknown[], times = 1, ms = 80) => { for (let i = 0; i < times; i += 1) { now += ms; for (const intent of controller.step(tracker.frame(hands, now), now)) applier.apply(intent); } };
+  const arm = () => { feed([realHand('palma', 0.5, 0.5)], 8); assert.equal(applier.state().armed, true); };
+  const pinchAt = (x: number, y: number) => {
+    feed([realHand('indice', x, y)], 14);
+    for (const amount of [0.2, 0.4, 0.6, 0.8]) feed([realHand('indice', x, y, 'pinza', amount)]); // la mano se cierra poco a poco
+    feed([realHand('pinza', x, y)], 5);
+    for (const amount of [0.8, 0.5, 0.2]) feed([realHand('indice', x, y, 'pinza', amount)]);
+    feed([realHand('indice', x, y)]);
+  };
+  return { applier, dom, clicks, feed, arm, pinchAt };
+}
+
+test('mano real: la pinza toca donde se apunta, en el centro y en las cuatro esquinas', async () => {
+  for (const [sx, sy] of [[0.5, 0.5], [0.04, 0.05], [0.96, 0.05], [0.04, 0.95], [0.96, 0.95]] as const) {
+    const s = await realSession();
+    s.arm(); s.pinchAt(...aim(sx, sy));
+    assert.equal(s.clicks.length, 1, `un toque en ${sx},${sy}`);
+    assert.ok(Math.hypot(s.clicks[0]![0] - sx * 1000, s.clicks[0]![1] - sy * 800) < 22, `cae a menos de medio botón: ${s.clicks[0]} para ${sx * 1000},${sy * 800}`);
+  }
+});
+
+test('mano real: perder un instante la mano, una segunda mano o una pausa del equipo no apagan el control; el puño sí', async () => {
+  const s = await realSession();
+  s.arm(); s.feed([realHand('indice', 0.5, 0.5)], 4);
+  s.feed([], 8); assert.equal(s.applier.state().armed, true, '640 ms sin verla');
+  s.feed([realHand('indice', 0.5, 0.5)], 2, 1200); assert.equal(s.applier.state().armed, true, 'página ocupada 1,2 s');
+  s.feed([realHand('puno', 0.9, 0.7), realHand('indice', 0.5, 0.5)], 3); assert.equal(s.applier.state().armed, true, 'la otra mano, en reposo, no manda');
+  s.feed([realHand('puno', 0.5, 0.5)], 1); assert.equal(s.applier.state().armed, false, 'puño = pausa');
+  const gone = await realSession();
+  gone.arm(); gone.feed([], 25); assert.equal(gone.applier.state().armed, false, 'sin mano, se apaga solo');
+  assert.equal(s.clicks.length + gone.clicks.length, 0, 'nada se pulsa solo');
+});
+
+test('mano real: la palma apartada desplaza seguido y volver al centro lo detiene sin deshacer lo avanzado', async () => {
+  const s = await realSession();
+  s.arm(); assert.equal(s.dom.scrolled.length, 0);
+  s.feed([realHand('palma', 0.5, 0.62)], 12);
+  const down = s.dom.scrolled.length;
+  assert.ok(down >= 8 && s.dom.scrolled.every((n) => n > 0));
+  s.feed([realHand('palma', 0.5, 0.5)], 12);
+  assert.ok(s.dom.scrolled.length - down <= 3 && s.dom.scrolled.every((n) => n > 0), 'se para; no vuelve atrás');
+  s.feed([realHand('palma', 0.5, 0.38)], 8);
+  assert.ok(s.dom.scrolled.at(-1)! < 0);
+  assert.equal(s.clicks.length, 0);
+});
