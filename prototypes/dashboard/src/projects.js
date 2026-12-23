@@ -12,7 +12,7 @@ const PROJECTS = [
   { id: 'iba', e: '🧠', n: 'Infinity Business Assistant', s: 'IBA', amb: 'e', grp: 'activo', decl: 'Terminado', repo: 'infinity-chatbox-platform', eco: 1, next: 'infinitybusinessassistant.nl' },
   { id: 'rutago', e: '📍', n: 'RutaGo', s: 'RutaGo', amb: 'e', grp: 'activo', decl: null, repo: 'mobility-platform', eco: 1, next: 'rutago.infinityseed.group' },
   { id: 'apg', e: '🚗', n: 'APG Taxi Barcelona', s: 'APG', amb: 'e', grp: 'activo', decl: null, repo: 'apg-taxi-landing', eco: 1, next: 'apg.infinityseed.group' },
-  { id: '3kings', e: '✂', n: '3 Kings Barbershop', s: '3 Kings', amb: 'e', grp: 'activo', decl: null, repo: 'infinity-chatbox-platform', eco: 1, next: 'barberias--infinity-chatbox.netlify.app/3-kings' },
+  { id: '3kings', e: '✂', n: '3 Kings Barbershop', s: '3 Kings', amb: 'e', grp: 'activo', decl: null, repo: 'infinity-chatbox-platform', eco: 1, next: '3kings.infinityseed.group' },
   { id: 'jp', e: '✂', n: 'JP CLIPRZ', s: 'JP CLIPRZ', amb: 'e', grp: 'activo', decl: null, repo: 'infinity-chatbox-platform', eco: 1, next: 'jpcliprz.infinityseed.group' },
   { id: 'ralegal', e: '⚖', n: 'RA Legal Solutions', s: 'RA Legal', amb: 'e', grp: 'activo', decl: null, repo: null, eco: 1, next: 'ra-legal.infinityseed.group' },
   { id: 'tribuna', e: '🏆', n: 'La Tribuna Virtual', amb: 'e', grp: 'pendiente', decl: 'Parcial', repo: 'la_tribuna_virtual', next: 'F1, MotoGP y vóley en desarrollo' },
