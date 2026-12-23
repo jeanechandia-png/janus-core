@@ -259,17 +259,32 @@ async function checkFounderEntry() {
     if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
       founderVerifiedToken = token; paintFounderEntry();
     } else if (response.status === 401 || response.status === 403 || response.ok) {
-      forgetSession(token); founderVerifiedToken = null; founderSessionChanged();
+      forgetSession(token); founderVerifiedToken = null; founderSessionChanged(); void autoEnterFounder();
     } else { founderCheckedToken = null; paintFounderEntry(); }
   } catch { if (sessionToken() === token) founderCheckedToken = null; paintFounderEntry(); }
 }
-document.addEventListener('click', async event => {
+document.addEventListener('click', event => {
   const trigger = event.target.closest?.('[data-founder-inline]');
   if (!trigger) return;
   event.preventDefault();
+  autoEntryBlocked = false;
+  void enterFounder(false);
+});
+// Entrada automática (orden del Founder, 23-12-2026): «Es mi dashboard, es mi asistente». Si este aparato
+// ya tiene su llave registrada, JANUS entra solo al abrir, al volver a la app y cuando la sesión caduca.
+// La llave privada no sale del navegador; si falta o no coincide, se avisa y no se reintenta en bucle.
+let autoEntryBlocked = false;
+async function autoEnterFounder() {
+  if (founderAuthBusy || autoEntryBlocked || document.hidden || coreWait) return;
+  if (founderVerifiedToken && founderVerifiedToken === sessionToken()) return;
+  if (sessionToken()) return;
+  if (!await loadDeviceKey()) return;
+  await enterFounder(true);
+}
+async function enterFounder(silent) {
   if (founderAuthBusy) return;
   founderAuthBusy = true; showFounderSetup = false;
-  founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
+  if (!silent) founderNotice = founderCopy('Verificando este dispositivo…', 'Dit apparaat verifiëren…');
   paintFounderEntry();
   try {
     const key = await loadDeviceKey();
@@ -285,6 +300,7 @@ document.addEventListener('click', async event => {
     founderSessionChanged();
   } catch (error) {
     const cause = authFailure(error);
+    if (cause !== 'off') autoEntryBlocked = true;
     showFounderSetup = cause === 'unregistered';
     if (cause === 'off') waitForCore(true);
     else founderNotice = cause === 'unregistered'
@@ -297,7 +313,7 @@ document.addEventListener('click', async event => {
     if (!document.querySelector('[data-founder-entry-status]')) status.textContent = founderNotice;
     paintFounderEntry();
   }
-});
+}
 // Janus apagado no es un problema de la llave: se dice tal cual y, al volver, se termina la entrada que se pidió.
 let coreWait = 0, enterWhenBack = false;
 function waitForCore(enter = false) {
@@ -314,16 +330,18 @@ function waitForCore(enter = false) {
     founderNotice = ''; status.textContent = '';
     const resume = enterWhenBack; enterWhenBack = false;
     paintFounderEntry();
-    if (resume) linkNodes.get('signIn').click();
-    else founderSessionChanged();
+    if (resume) void enterFounder(true);
+    else { founderSessionChanged(); void autoEnterFounder(); }
   }, 3000);
 }
 async function noticeIfCoreIsOff() { if (!document.hidden && !coreWait && !await coreAnswers()) waitForCore(); }
 document.addEventListener('janus:language-changed', paintFounderEntry);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  founderCheckedToken = null; void checkFounderEntry(); void noticeIfCoreIsOff();
+  founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); void noticeIfCoreIsOff();
 });
+// Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
+setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
@@ -346,7 +364,7 @@ if (app) {
   new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); mountFounderNexo(); }).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
-  void checkFounderEntry();
+  void checkFounderEntry().then(autoEnterFounder);
   void noticeIfCoreIsOff();
 }
 

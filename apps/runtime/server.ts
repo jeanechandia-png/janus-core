@@ -96,6 +96,7 @@ import {
 import { DeliveryGate, FOUNDER_REQUIRED_DIMENSIONS } from '../../packages/core/src/delivery-gate.js';
 import {
   DEFAULT_AUTHORITY_POLICY,
+  deviceFaceConfirmationAction,
   evaluateAuthority,
   type AuthorityPrincipal,
 } from '../../packages/core/src/authority.js';
@@ -582,6 +583,14 @@ const founderBiometric = new FounderBiometricService(founderBiometricKeyStore);
 // de `passkeyActions` (dar acceso a colaboradores). Decisión del CEO del 10-nov-2026; `JANUS_FOUNDER_PASSKEY=off` la apaga.
 const founderPasskeyEnabled = process.env.JANUS_FOUNDER_PASSKEY?.trim().toLowerCase() !== 'off';
 const allowPasskeyBootstrap = process.env.JANUS_ALLOW_PASSKEY_BOOTSTRAP === 'true';
+// La PRIMERA llave de acceso también se puede crear desde el propio aparato donde corre JANUS (loopback, como la
+// tablet con Termux), con la sesión del Founder ya abierta por su llave de dispositivo. `JANUS_ALLOW_PASSKEY_BOOTSTRAP=false`
+// lo cierra del todo. Decisión del Founder, 23-12-2026: su intervención, la mínima.
+function passkeyBootstrapOnDevice(request: IncomingMessage): boolean {
+  if (process.env.JANUS_ALLOW_PASSKEY_BOOTSTRAP === 'false') return false;
+  const address = request.socket.remoteAddress ?? '';
+  return (address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') && !request.headers['x-forwarded-for'];
+}
 const founderPasskey = founderPasskeyEnabled
   ? new FounderPasskeyService({
       get: (credentialId) => store.getFounderPasskey<FounderPasskeyRecord>(credentialId),
@@ -4592,7 +4601,7 @@ const server = createServer(async (request, response) => {
   if (request.method === 'GET' && url.pathname === '/api/approvals') {
     try {
       requireFounderAuthority(request);
-      json(response, 200, { ok: true, pending: approvalQueue.pending(), recent: approvalQueue.recent(10), timeoutMs: approvalTimeoutMs });
+      json(response, 200, { ok: true, pending: approvalQueue.pending().map((item) => ({ ...item, faceAction: deviceFaceConfirmationAction(item.operation) ?? null })), recent: approvalQueue.recent(10), timeoutMs: approvalTimeoutMs });
     } catch (error) {
       json(response, authErrorStatus(error), authErrorBody(error));
     }
@@ -4602,9 +4611,12 @@ const server = createServer(async (request, response) => {
   const approvalDecisionMatch = url.pathname.match(/^\/api\/approvals\/(approval_[0-9a-f-]{36})\/decision$/);
   if (request.method === 'POST' && approvalDecisionMatch) {
     try {
-      const session = requireFounderAuthority(request);
       const body = await readJson(request);
       if (typeof body.approved !== 'boolean') throw new HttpRequestError(400, 'approved (boolean) is required');
+      // Aprobar algo delicado (dinero, acceso, borrar, puerta) pide además el Face ID del aparato. Rechazar nunca lo pide.
+      const pendingRecord = approvalQueue.pending().find((item) => item.id === approvalDecisionMatch[1]);
+      const faceAction = body.approved ? deviceFaceConfirmationAction(pendingRecord?.operation) : undefined;
+      const session = faceAction ? requireFounderBiometricAuthority(request, faceAction) : requireFounderAuthority(request);
       const record = approvalQueue.decide(approvalDecisionMatch[1]!, {
         approved: body.approved,
         decidedBy: session.principal.id,
@@ -5012,7 +5024,7 @@ const server = createServer(async (request, response) => {
           activePasskeys: status?.activePasskeys ?? 0,
           allowedActions: status?.allowedActions ?? [],
           // La primera llave solo se puede crear con el interruptor temporal encendido; las siguientes, con Face ID nativo.
-          canEnrollNow: Boolean(founderPasskey) && (status?.activePasskeys ?? 0) === 0 && allowPasskeyBootstrap,
+          canEnrollNow: Boolean(founderPasskey) && (status?.activePasskeys ?? 0) === 0 && (allowPasskeyBootstrap || passkeyBootstrapOnDevice(request)),
         });
         return;
       }
@@ -5023,7 +5035,7 @@ const server = createServer(async (request, response) => {
       const body = await readJson(request);
       const requireEnrollGate = () => {
         if (founderPasskey.status().activePasskeys === 0) {
-          if (!allowPasskeyBootstrap) {
+          if (!allowPasskeyBootstrap && !passkeyBootstrapOnDevice(request)) {
             throw new HttpRequestError(409, 'El alta de la primera llave de acceso está cerrada. Enciéndala temporalmente con JANUS_ALLOW_PASSKEY_BOOTSTRAP=true.');
           }
         } else {
@@ -5036,7 +5048,7 @@ const server = createServer(async (request, response) => {
         return;
       }
       if (url.pathname === '/api/auth/passkey/register/verify') {
-        if (founderPasskey.status().activePasskeys === 0 && !allowPasskeyBootstrap) {
+        if (founderPasskey.status().activePasskeys === 0 && !allowPasskeyBootstrap && !passkeyBootstrapOnDevice(request)) {
           throw new HttpRequestError(409, 'El alta de la primera llave de acceso está cerrada.');
         }
         const record = founderPasskey.verifyRegistration({ challengeId: body.challengeId, clientDataJSON: body.clientDataJSON, attestationObject: body.attestationObject });
@@ -6514,7 +6526,7 @@ const server = createServer(async (request, response) => {
       if (body.camera === true && target) { json(response, 200, { ok: true, url: await homeHub.camera(target.id) }); return; }
       let order: HomeOrder | null = null;
       if (typeof body.scene === 'string' && Object.hasOwn(SCENES, body.scene)) order = things.length ? { type: 'scene', scene: body.scene as SceneId } : { type: 'unconnected', what: 'casa' };
-      else if (target?.kind === 'tv' && typeof body.key === 'string' && ['on', 'off', 'volumeUp', 'volumeDown', 'mute', 'play', 'pause', 'home', 'ps5', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4', 'youtube', 'netflix'].includes(body.key)) order = { type: 'tv', key: body.key as Extract<HomeOrder, { type: 'tv' }>['key'], times: body.key.startsWith('volume') ? 2 : 1 };
+      else if (target?.kind === 'tv' && typeof body.key === 'string' && ['on', 'off', 'volumeUp', 'volumeDown', 'mute', 'play', 'pause', 'stop', 'next', 'previous', 'home', 'ps5', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4', 'youtube', 'netflix'].includes(body.key)) order = { type: 'tv', key: body.key as Extract<HomeOrder, { type: 'tv' }>['key'], times: body.key.startsWith('volume') ? 2 : 1 };
       else if (target && (body.cmd === 'on' || body.cmd === 'off')) order = { type: 'devices', names: [target.name], actions: [{ deviceId: target.id, cmd: body.cmd }] };
       else if (target && body.cmd === 'stepTemp' && (body.value === 1 || body.value === -1)) order = { type: 'devices', names: [target.name], actions: [{ deviceId: target.id, cmd: 'stepTemp', value: body.value }] };
       if (!order) { json(response, 400, { ok: false, error: 'Orden no válida.' }); return; }

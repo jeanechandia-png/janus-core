@@ -21,3 +21,28 @@ test('two-hand zoom requires single-hand arming, dwell and distance change',()=>
 test('two hands release an existing drag, and fist disarms',()=>{const c=createVisionController();arm(c);c.step(frame('Pointing_Up',.1),500);c.step(frame('Pointing_Up',.1),950);assert.ok(types(c.step(two(),1000)).includes('pointer.up'));assert.ok(types(c.step(two(.3,.7,'Closed_Fist'),1050)).includes('control.off'));assert.equal(c.state().armed,false);});
 
 test('voice disarm releases control but keeps the present user',()=>{const c=createVisionController();arm(c);assert.equal(c.state().present,true);assert.ok(types(c.disarm('voice-stop')).includes('control.off'));assert.equal(c.state().armed,false);assert.equal(c.state().present,true);});
+
+// Multimedia (orden del Founder, 23-12-2026): opcional, nunca autoriza y no cambia lo anterior.
+test('media gestures are opt-in and need the control armed',()=>{
+  const off=createVisionController();arm(off);off.step(frame('Victory'),500);assert.deepEqual(off.step(frame('Victory'),1000),[]);
+  const cold=createVisionController({media:true});cold.step(frame('Victory'),0);assert.ok(!types(cold.step(frame('Victory'),600)).includes('media.toggle'));
+});
+test('victory toggles once per hold, thumbs repeat volume',()=>{
+  const c=createVisionController({media:true});arm(c);
+  c.step(frame('Victory'),500);const t=c.step(frame('Victory'),960);assert.deepEqual(t,[{type:'media.toggle',authorizes:false}]);
+  assert.deepEqual(c.step(frame('Victory'),1400),[]);
+  c.step(frame('Thumb_Up'),1450);assert.deepEqual(types(c.step(frame('Thumb_Up'),1910)),['media.volume']);
+  assert.deepEqual(c.step(frame('Thumb_Up'),2000),[]);assert.equal(c.step(frame('Thumb_Up'),2320)[0].direction,'up');
+  c.step(frame('Thumb_Down'),2400);assert.equal(c.step(frame('Thumb_Down'),2860)[0].direction,'down');
+});
+test('fast sideways palm is next/previous, vertical stays scroll',()=>{
+  const c=createVisionController({media:true});arm(c);
+  c.step(frame('Open_Palm',.8,.3,.5),500);assert.deepEqual(types(c.step(frame('Open_Palm',.8,.6,.52),700)),['media.next']);
+  assert.deepEqual(c.step(frame('Open_Palm',.8,.3,.5),900),[]);
+  c.step(frame('Open_Palm',.8,.7,.5),1400);c.step(frame('Open_Palm',.8,.7,.5),1600);assert.deepEqual(types(c.step(frame('Open_Palm',.8,.4,.5),1800)),['media.previous']);
+  const v=createVisionController({media:true});arm(v);assert.deepEqual(types(v.step(frame('Open_Palm',.8,.5,.7),500)),['scroll']);
+});
+test('fist stops playback and disarms',()=>{
+  const c=createVisionController({media:true});arm(c);const out=types(c.step(frame('Closed_Fist'),500));
+  assert.deepEqual(out,['media.stop','control.off']);assert.equal(c.state().armed,false);
+});

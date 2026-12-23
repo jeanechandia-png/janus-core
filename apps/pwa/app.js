@@ -1,6 +1,7 @@
 import { mountAppInstall } from './app-install.js';
 import { mountGlowEmblem } from './glow-emblem.js';
 import { authHeaders, createDeviceKey, devicePublicKeyPem, forgetSession, loadDeviceKey, sessionToken, signIn, signOut } from './founder-session.js';
+import { approvalDecisionHeaders } from './founder-face.js';
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 import { mountAssistantVoiceControls, selectedAssistantVoice } from './assistant-voice.js';
 import { mountAttachMenu } from './attach.js';
@@ -1023,19 +1024,22 @@ async function pollApprovals() {
       return;
     }
     const data = await response.json();
-    if (response.ok && sessionToken() === token) renderApprovals(data.pending ?? []);
+    if (response.ok && sessionToken() === token) { lastApprovals = data.pending ?? []; renderApprovals(lastApprovals); }
   } catch {
     setApprovalsStatus('No se pudo consultar las aprobaciones; reintento en unos segundos.');
   }
   if (document.visibilityState === 'visible') approvalsTimer = setTimeout(pollApprovals, 4000);
 }
 
+let lastApprovals = [];
 async function decideApproval(id, approved, container) {
   for (const button of container.querySelectorAll('button')) button.disabled = true;
   try {
+    // Lo delicado (dinero, acceso, borrar, puerta) pide el Face ID del aparato antes de aprobar.
+    const headers = await approvalDecisionHeaders(lastApprovals.find(item => item.id === id), approved);
     const response = await fetch(`/api/approvals/${encodeURIComponent(id)}/decision`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...authHeaders() },
+      headers,
       body: JSON.stringify({ approved }),
     });
     const data = await response.json().catch(() => ({}));
@@ -1111,8 +1115,24 @@ founderSignOutButton.addEventListener('click', async () => {
   setApprovalsStatus('Sesión cerrada.');
   refreshFounderControls();
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pollApprovals(); });
-refreshFounderControls();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pollApprovals(); void autoFounderEntry(); } });
+// Entrada automática (orden del Founder, 23-12-2026): con la llave de este aparato ya registrada no se pide
+// tocar «Identificarme». Si llega con returnTo, se usa el mismo botón para conservar el destino pedido.
+let autoFounderTried = false;
+async function autoFounderEntry() {
+  if (sessionToken() || autoFounderTried || document.hidden) return;
+  const key = await loadDeviceKey();
+  if (!key || sessionToken()) return;
+  autoFounderTried = true;
+  deviceKey = key;
+  if (new URLSearchParams(location.search).has('returnTo')) { founderSignInButton.click(); return; }
+  try {
+    await signIn(key);
+    setApprovalsStatus('Hola, Jan. Sesión abierta sola en este dispositivo.');
+    await refreshFounderControls();
+  } catch { autoFounderTried = false; /* el botón sigue disponible y explica la causa */ }
+}
+void refreshFounderControls().then(autoFounderEntry);
 
 function refreshFounderLocale() {
   const labels = {

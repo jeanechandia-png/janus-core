@@ -94,10 +94,52 @@ export const DEFAULT_AUTHORITY_POLICY: AuthorityPolicy = {
     'rotate_root_keys',
     'disable_audit',
     'transfer_authority',
+    'confirm.*',
   ],
   biometricFreshnessMs: 2 * 60_000,
-  passkeyActions: ['security.authority.delegate_operator'],
+  // Decisión del Founder (23-12-2026): en la tablet y el móvil no existe el puente nativo, así que el Face ID/huella del
+  // propio aparato (llave de acceso con verificación del usuario) confirma las acciones delicadas. Solo las tres raíces
+  // (rotar llaves raíz, desactivar auditoría, transferir autoridad) siguen exigiendo el puente nativo.
+  passkeyActions: [
+    'security.authority.*',
+    'security.biometric.*',
+    'security.secrets.*',
+    'finance.*',
+    'founder.private.*',
+    'knowledge.change.apply',
+    'knowledge.snapshot.publish',
+    'delete_all',
+    'confirm.*',
+  ],
 };
+
+/**
+ * Acciones delicadas que, al aprobarlas, piden además el Face ID del aparato (decisión del Founder, 23-12-2026):
+ * pagar o gastar dinero/créditos, dar acceso a terceros, borrar o reescribir datos y abrir la puerta.
+ * El resto de aprobaciones sigue siendo un toque normal con la sesión del Founder.
+ */
+export const DEVICE_FACE_OPERATIONS: readonly string[] = Object.freeze([
+  'finance.*',
+  'payment.*',
+  'runway.*',
+  'kling.*',
+  'phone.call.place',
+  'whatsapp.template.send',
+  'sms.message.send',
+  'security.*',
+  'supabase-write.*',
+  'integration.operation.write',
+  'delete_all',
+  'home.lock.*',
+  'home.door.*',
+]);
+
+/** Nombre de la acción de autoridad que confirma con Face ID una aprobación delicada, o undefined si no lo es. */
+export function deviceFaceConfirmationAction(operation: string | undefined): string | undefined {
+  const normalized = operation?.trim();
+  if (!normalized || !matchesActionPattern(normalized, DEVICE_FACE_OPERATIONS)) return undefined;
+  return `confirm.${normalized}`;
+}
 
 export function actionRequiresFounderBiometric(
   action: string,
@@ -198,7 +240,7 @@ function validateBiometricAttestation(
     || attestation.action !== action
     || !(
       attestation.method === 'platform-face'
-      || (attestation.method === 'webauthn-uv' && (policy.passkeyActions ?? []).includes(action))
+      || (attestation.method === 'webauthn-uv' && matchesActionPattern(action, policy.passkeyActions ?? []))
     )
   ) {
     return { ok: false, reason: 'founder_biometric_scope_mismatch' };
@@ -229,7 +271,7 @@ function validateBiometricAttestation(
   return { ok: true };
 }
 
-function matchesActionPattern(action: string, patterns: readonly string[]): boolean {
+export function matchesActionPattern(action: string, patterns: readonly string[]): boolean {
   const normalized = action.trim();
   if (!normalized) return false;
   return patterns.some((rawPattern) => {

@@ -4,10 +4,12 @@
 // Límites deliberados:
 // - Solo se enciende por un toque explícito del Founder y solo en las dashboards A/B (nunca en Kendra).
 // - Cámara frontal en memoria; ni imágenes ni coordenadas salen del dispositivo ni se guardan.
-// - Las intenciones solo actúan DENTRO de esta página (cursor, toque, desplazamiento). No autorizan nada.
+// - Las intenciones actúan DENTRO de esta página (cursor, toque, desplazamiento, multimedia) y, para multimedia sin nada
+//   sonando aquí, en la tele Samsung conectada por /api/home con la sesión del Founder. No autorizan nada.
 // - Se apaga al ocultar la app, al cerrar la página, si la cámara se corta o si falla el reconocedor.
 // - Zoom bimanual: no disponible en la tablet (la maqueta aprobada no se escala); se informa, no se simula.
 import { createVisionController, handObservation } from './vision-gesture.js';
+import { authHeaders } from './founder-session.js';
 
 const TEXT = {
   es: {
@@ -16,7 +18,8 @@ const TEXT = {
     missing: 'No se pudieron preparar los gestos. Comprueba la conexión y vuelve a tocar el botón',
     starting: 'Gestos: abriendo la cámara…',
     ready: 'Gestos listos: muestra la palma abierta para activar',
-    on: 'Gestos activos · índice = cursor · pinza = tocar · palma arriba o abajo = desplazar · puño = pausa',
+    on: 'Gestos activos · índice = cursor · pinza = tocar · palma arriba/abajo = desplazar · palma de lado = siguiente/anterior · ✌ = reproducir/pausa · 👍👎 = volumen · puño = stop',
+    'media.toggle': 'Reproducir / pausa', 'media.stop': 'Stop', 'media.next': 'Siguiente', 'media.previous': 'Anterior', 'media.up': 'Más volumen', 'media.down': 'Menos volumen', 'media.none': 'No hay nada reproduciéndose aquí ni tele conectada',
     off: 'Gestos en pausa: palma abierta para activar',
     zoom: 'El zoom con dos manos no está disponible en la tablet',
     stopped: 'Gestos apagados; cámara liberada',
@@ -30,7 +33,8 @@ const TEXT = {
     missing: 'Gebaren konden niet worden voorbereid. Controleer de verbinding en tik opnieuw',
     starting: 'Gebaren: camera wordt geopend…',
     ready: 'Gebaren klaar: toon een open hand om te activeren',
-    on: 'Gebaren actief · wijsvinger = cursor · knijpen = tikken · hand omhoog of omlaag = scrollen · vuist = pauze',
+    on: 'Gebaren actief · wijsvinger = cursor · knijpen = tikken · hand omhoog/omlaag = scrollen · hand opzij = volgende/vorige · ✌ = afspelen/pauze · 👍👎 = volume · vuist = stop',
+    'media.toggle': 'Afspelen / pauze', 'media.stop': 'Stop', 'media.next': 'Volgende', 'media.previous': 'Vorige', 'media.up': 'Harder', 'media.down': 'Zachter', 'media.none': 'Hier speelt niets af en er is geen tv gekoppeld',
     off: 'Gebaren gepauzeerd: open hand om te activeren',
     zoom: 'Zoomen met twee handen is niet beschikbaar op de tablet',
     stopped: 'Gebaren uit; camera vrijgegeven',
@@ -134,7 +138,41 @@ const TYPING = 'input:not([type=button],[type=submit],[type=checkbox],[type=radi
  * Traduce intenciones no autorizantes del motor a acciones dentro de la página.
  * Entorno inyectable (document/window) para probarlo sin navegador.
  */
-export function createIntentApplier({ doc, win, cursor, status, lang = () => 'es' }) {
+/**
+ * Multimedia por gestos en la tablet: primero lo que suena dentro de Janus (vídeo/audio de la página); si no hay nada,
+ * la tele Samsung conectada (misma ruta /api/home que la pestaña «Casa»). Devuelve la clave del texto mostrado.
+ */
+export function pageMediaAction(doc, type, direction) {
+  const all = doc.querySelectorAll ? [...doc.querySelectorAll('video,audio')].filter((node) => !node.srcObject) : [];
+  const media = all.find((node) => !node.paused) || all.find((node) => node.currentTime > 0) || null;
+  if (!media) return false;
+  if (type === 'media.toggle') { if (media.paused) void media.play?.()?.catch?.(() => {}); else media.pause(); }
+  else if (type === 'media.stop') { media.pause(); media.currentTime = 0; }
+  else if (type === 'media.next' || type === 'media.previous') media.currentTime = Math.max(0, media.currentTime + (type === 'media.next' ? 10 : -10));
+  else if (type === 'media.volume') media.volume = Math.max(0, Math.min(1, media.volume + (direction === 'up' ? 0.1 : -0.1)));
+  return true;
+}
+const TV_KEY = { 'media.toggle': 'play', 'media.stop': 'stop', 'media.next': 'next', 'media.previous': 'previous' };
+export function createTvMedia(headers = () => ({}), fetchImpl = fetch) {
+  let tvId, playing = false;
+  return async (type, direction) => {
+    const auth = headers();
+    if (!auth.authorization) return false;
+    if (tvId === undefined) {
+      const response = await fetchImpl('/api/home', { headers: auth, cache: 'no-store' }).catch(() => null);
+      const data = response?.ok ? await response.json().catch(() => null) : null;
+      tvId = data?.devices?.find((device) => device.kind === 'tv')?.id ?? null;
+    }
+    if (!tvId) return false;
+    let key = type === 'media.volume' ? (direction === 'up' ? 'volumeUp' : 'volumeDown') : TV_KEY[type];
+    if (type === 'media.toggle') { key = playing ? 'pause' : 'play'; playing = !playing; }
+    if (!key) return false;
+    const response = await fetchImpl('/api/home', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ id: tvId, key }) }).catch(() => null);
+    return Boolean(response?.ok);
+  };
+}
+
+export function createIntentApplier({ doc, win, cursor, status, lang = () => 'es', media = async () => false }) {
   let x = 0.5, y = 0.5, pressed = null, pressAt = null, armed = false;
   const px = () => ({ left: Math.round(x * win.innerWidth), top: Math.round(y * win.innerHeight) });
   const show = (on) => { if (cursor) { cursor.hidden = !on; cursor.dataset.state = on ? 'on' : 'off'; } };
@@ -174,6 +212,12 @@ export function createIntentApplier({ doc, win, cursor, status, lang = () => 'es
         break;
       }
       case 'zoom': say('zoom'); break;
+      case 'media.toggle': case 'media.stop': case 'media.next': case 'media.previous': case 'media.volume': {
+        const label = intent.type === 'media.volume' ? `media.${intent.direction === 'up' ? 'up' : 'down'}` : intent.type;
+        if (pageMediaAction(doc, intent.type, intent.direction)) { say(label); break; }
+        void Promise.resolve(media(intent.type, intent.direction)).then((done) => say(done ? label : 'media.none'), () => say('media.none'));
+        break;
+      }
       default: break; // presence.* y otras: sin efecto en la tablet
     }
   }
@@ -223,9 +267,9 @@ export async function startTabletVision({ doc = document, win = window, status, 
   doc.body.append(video);
   const worker = new win.Worker('/vision-tablet-worker.js', { type: 'module' });
   // Tiempos de una mano real ante una tablet: pinza ágil y margen para que abrir una pestaña pesada no corte el control.
-  const controller = createVisionController({ pinchHoldMs: 240, staleMs: 1500, scrollMs: 70, scrollHold: true });
+  const controller = createVisionController({ pinchHoldMs: 240, staleMs: 1500, scrollMs: 70, scrollHold: true, media: true });
   const tracker = createHandTracker();
-  const applier = createIntentApplier({ doc, win, cursor, status, lang });
+  const applier = createIntentApplier({ doc, win, cursor, status, lang, media: createTvMedia(() => authHeaders()) });
   // Las ventanas de Janus se abren en la capa superior del navegador: el cursor y el aviso suben con ellas.
   const layer = [cursor, status?.element].filter((node) => typeof node?.showPopover === 'function');
   let fronts = -1;

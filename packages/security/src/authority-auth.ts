@@ -246,6 +246,9 @@ export class LocalAuthorityAuthService {
       this.sessions.delete(hashToken(token));
       return undefined;
     }
+    // Sesión deslizante (orden del Founder, 23-12-2026): mientras se use, no caduca. Solo la inactividad
+    // durante `sessionTtlMs` la cierra. Las acciones delicadas siguen pidiendo su propia prueba biométrica.
+    session.expiresAt = new Date(this.now().getTime() + this.sessionTtlMs).toISOString();
     return { ...credential.principal };
   }
 

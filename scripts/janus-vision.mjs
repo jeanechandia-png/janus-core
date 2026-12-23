@@ -10,13 +10,14 @@ import {desktopCommand,localFaceEndpoint,greetingFor} from '../packages/adapters
 
 const {values:opts}=parseArgs({options:{
   model:{type:'string'},camera:{type:'string',default:'0'},python:{type:'string',default:'python3'},
-  desktop:{type:'boolean'},click:{type:'boolean'},zoom:{type:'boolean'},wake:{type:'boolean'},greet:{type:'boolean'},
+  desktop:{type:'boolean'},click:{type:'boolean'},zoom:{type:'boolean'},media:{type:'boolean'},wake:{type:'boolean'},greet:{type:'boolean'},
   'face-id':{type:'boolean'},'voice-session':{type:'string'},help:{type:'boolean'}
 },strict:true});
-if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--zoom] [--wake] [--greet] [--face-id] [--voice-session id] [--python /venv/bin/python]');process.exit(0);}
+if(opts.help){console.log('JANUS vision: --model /local/gesture_recognizer.task [--camera 0] [--desktop] [--click] [--zoom] [--media] [--wake] [--greet] [--face-id] [--voice-session id] [--python /venv/bin/python]');process.exit(0);}
 if(!opts.model||!/^\d{1,2}$/.test(opts.camera))throw Error('Local model and valid camera index required');
 if(opts.click&&!opts.desktop)throw Error('--click requires --desktop');
 if(opts.zoom&&!opts.desktop)throw Error('--zoom requires --desktop');
+if(opts.media&&!opts.desktop)throw Error('--media requires --desktop');
 if(opts['voice-session']&&(!opts.desktop||!(/^[A-Za-z0-9_-]{1,120}$/).test(opts['voice-session'])))throw Error('--voice-session requires --desktop and a valid existing voice session identifier');
 if((opts.wake||opts.greet)&&process.platform!=='darwin')throw Error('Wake and local spoken greeting currently require macOS');
 if(opts['face-id']&&!opts.greet)throw Error('--face-id requires --greet');
@@ -30,10 +31,10 @@ const childEnv={...process.env};
 delete childEnv.JANUS_VISION_SESSION_TOKEN;
 delete childEnv.JANUS_VISION_GREETING_NAME;
 const args=[fileURLToPath(new URL('../sidecars/janus_vision_camera.py',import.meta.url)),'--model',opts.model,'--camera',opts.camera];
-for(const flag of ['desktop','click','zoom','face-id'])if(opts[flag])args.push('--'+flag);
+for(const flag of ['desktop','click','zoom','media','face-id'])if(opts[flag])args.push('--'+flag);
 if(voiceEndpoint)args.push('--voice');
 const child=spawn(opts.python,args,{env:childEnv,stdio:['pipe','pipe','inherit']});
-const controller=createVisionController();
+const controller=createVisionController({media:Boolean(opts.media)});
 let closing=false,ready=false,lastFrame=performance.now(),arrival=0,capture=null,desktopAllowed=Boolean(opts.desktop),speech=null,faceRequest=null;
 const faceSessionId=randomUUID();
 let voiceAbort=null,lastPointing=false,lastPoll=-Infinity,voiceConnected=false;
@@ -58,7 +59,7 @@ function dispatch(intent){
     if(opts.desktop){send({type:'up'});desktopAllowed=false;}
     safeLog('Ausencia detectada; control de escritorio desactivado hasta reinicio manual.');
   }else if(intent.type==='control.on'||intent.type==='control.off')safeLog(intent.type==='control.on'?'Gestos armados (no autorizan acciones).':'Gestos detenidos.');
-  const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click),zoom:Boolean(opts.zoom)});
+  const cmd=desktopCommand(intent,{desktop:desktopAllowed,click:Boolean(opts.click),zoom:Boolean(opts.zoom),media:Boolean(opts.media)});
   if(cmd&&!send(cmd))shutdown('Canal de control ocupado');
 }
 async function requestOwnerGreeting(ticket){
