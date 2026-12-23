@@ -138,3 +138,15 @@ test('alta en la tablet: descubre, conserva lo editado y guarda las claves solo 
     for (const line of ['JANUS_DB="/x/janus.db"', 'JANUS_TUYA_CLIENT_SECRET="muysecreto"', 'JANUS_SAMSUNG_TV_TOKEN="99"']) assert.ok(saved.includes(line), line);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('alta desde la pantalla: la tele se busca sola, pide permiso una vez y admite dirección escrita', async () => {
+  const { connectTv } = await import('../scripts/tablet/connect-home.mjs' as string);
+  const opened: string[] = [];
+  const open = ({ host, onToken }: { host: string; onToken: (token: string) => void }) => ({ keys: async () => { opened.push(host); onToken('77'); }, status: async () => ({ reachable: true, on: true, name: 'QLED', mac: 'bb' }) });
+  const found = await connectTv({ find: async () => [{ host: '192.168.7.44', name: 'Salón', mac: 'aa' }], ps5Input: 2, open });
+  assert.deepEqual([found.tvToken, found.tv.host, found.tv.name, found.tv.mac, found.tv.ps5Input], ['77', '192.168.7.44', 'Salón', 'aa', 2]);
+  const typed = await connectTv({ host: '192.168.7.50', find: async () => { throw new Error('no debe buscar'); }, open });
+  assert.deepEqual([typed.tv.name, typed.tv.mac, 'ps5Input' in typed.tv], ['QLED', 'bb', false]);
+  await assert.rejects(connectTv({ find: async () => [], open }), /No encuentro la tele/);
+  assert.deepEqual(opened, ['192.168.7.44', '192.168.7.50']);
+});

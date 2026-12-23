@@ -1,3 +1,12 @@
+## 23-dic-2026 · La casa y la tele se conectan desde la pantalla, sin Termux
+
+Orden Founder (23-12): adelantar todo lo posible y dejar su intervención para el final.
+
+**Hecho:** ☰ → «Conexiones» incluye «Casa» (Access ID y Access Secret de Tuya) y «Tele Samsung» (botón «Buscar la tele»; IP y HDMI de la PlayStation, opcionales). La pestaña «Casa» lleva a esa ventana si no hay nada conectado. Un solo código de alta: `connectTuya` y `connectTv` en `scripts/tablet/connect-home.mjs`, usado por la pantalla y por Termux. Cada dato se comprueba antes de guardarse; la clave no vuelve al navegador ni entra en el inventario. Caché PWA v53.
+**QA:** Core real con Tuya simulado (clave mala, clave buena, sin sesión), emparejado de la tele con doble de prueba y ventana medida en seis tamaños, A y B.
+**No comprobado:** aparatos y televisor reales del Founder.
+**Queda solo para el Founder:** pegar las claves en «Conexiones», aceptar el permiso en la tele, probar gestos, voz y avisos en la Samsung, emparejar `/kendra` y decidir cómo se publica 3 Kings (activar la rama en Netlify o mudarla a Hostinger como JP).
+
 ## 23-dic-2026 · Gestos con la mano, ajustados con manos reales
 
 Orden Founder (23-12): confirmar que los gestos para controlar la pantalla están implementados y, si no, completarlos.

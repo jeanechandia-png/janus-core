@@ -53,6 +53,15 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     const saved = readFileSync(envFile, 'utf8'); assert.match(saved, /JANUS_DB="\/x\/janus\.db"/); assert.match(saved, /JANUS_ANTHROPIC_MODEL="?modelo-opus-prueba/); assert.match(saved, /JANUS_TTS_PROVIDER="?elevenlabs/);
     const voices = JSON.parse(readFileSync(join(scratch, 'assistant-voices.local.json'), 'utf8')).profiles; assert.deepEqual([voices.melanie.providerVoiceId, voices.janus.providerVoiceId], ['FixtureMelanie01234', 'FixtureJean01234567']);
 
+    // La casa se conecta igual, sin Termux: dos claves para Tuya; la tele, con un botón.
+    const secret = 'secreto_de_prueba_' + 'k'.repeat(14);
+    const wrongHome = await call('/api/ecosystem/connections', token, { id: 'home', account: 'accesoequivocado', key: secret }); assert.equal(wrongHome.status, 422); assert.match(wrongHome.body.error, /clave de Tuya no es correcta/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'home', key: secret })).body.error, /Falta el Access ID/);
+    const home = await call('/api/ecosystem/connections', token, { id: 'home', account: 'accesodeprueba01', key: secret }); assert.match(home.body.message, /Casa conectada: 1 aparato\. Luz terraza\./);
+    const inventory = readFileSync(join(scratch, 'home-devices.local.json'), 'utf8'); assert.equal(JSON.parse(inventory).devices[0].room, 'terraza'); assert.ok(!inventory.includes(secret)); assert.match(readFileSync(envFile, 'utf8'), /JANUS_TUYA_REGION="?eu/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', host: '8.8.8.8' })).body.error, /red de casa/); assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', input: '9' })).body.error, /del 1 al 4/);
+    assert.equal((await call('/api/ecosystem/connections', '', { id: 'tv' })).status, 401);
+
     const refused = await say(change, token, false); assert.match(refused.last!, /no cambié nada/); assert.deepEqual(refused.asked, ['Demo: «Reserva ahora» → «Pide tu taxi» · 1 página']);
     assert.match((await say(change, token)).last!, /Hecho y comprobado en Internet: Demo ya dice «Pide tu taxi»/);
     const view = await call('/api/ecosystem', token); assert.equal(view.body.products[0].last.to, 'Pide tu taxi'); assert.deepEqual(view.body.connections.map((item: any) => [item.id, item.connected]).slice(1, 4), [['github', true], ['hostinger', true], ['vercel', true]]);

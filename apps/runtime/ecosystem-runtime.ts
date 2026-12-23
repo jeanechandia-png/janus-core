@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { EcosystemToolAdapter, type SiteCheck } from '../../packages/adapters/src/ecosystem-tool-adapter.js';
+import { isHomeAddress } from '../../packages/adapters/src/samsung-tv.js';
 import type { AuthorityPrincipal } from '../../packages/core/src/authority.js';
 import type { ApprovalOutcome, ApprovalRequestInput } from '../../packages/core/src/approval-queue.js';
 import { validateEcosystem, type EcosystemOrder, type EcosystemProduct } from '../../packages/core/src/ecosystem.js';
@@ -12,7 +13,9 @@ import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gatewa
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'home' | 'tv';
+/** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
+export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
 
 export interface EcosystemRuntimeOptions {
@@ -24,6 +27,8 @@ export interface EcosystemRuntimeOptions {
   configured: (service: string) => boolean;
   voiceReady: () => boolean;
   modelReady: () => boolean;
+  homeReady: () => boolean;
+  tvReady: () => boolean;
   storeToken: (service: string, token: string) => Promise<void>;
   /** Autoridad auditada para una operación; lanza si quien la pide no puede. */
   authorize: (operation: string, principal: AuthorityPrincipal) => string;
@@ -34,12 +39,16 @@ export interface EcosystemRuntimeOptions {
 interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (text: string) => Promise<void> }
 
 const STATUS_FRESH_MS = 60_000;
-const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where: string; steps: string }> = [
+const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; steps: string; fields?: readonly ConnectionField[]; action?: string }> = [
   { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key.' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
   { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
   { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
+  { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://platform.tuya.com/cloud', steps: 'Tuya → Cloud → Create Cloud Project, centro de datos «Central Europe». En Devices → Link App Account, escanea el código QR con la app Smart Life. Las dos claves están en Overview.',
+    fields: [{ name: 'account', label: 'Access ID' }, { name: 'key', label: 'Access Secret', secret: true }] },
+  { id: 'tv', name: 'Tele Samsung', gives: 'La tele, su barra de sonido y la entrada de la PlayStation.', steps: 'Enciende la tele y ten su mando a mano: preguntará si permites el acceso. Elige «Permitir».', action: 'Buscar la tele',
+    fields: [{ name: 'input', label: 'HDMI de la PlayStation, del 1 al 4 (si lo sabes)', optional: true }, { name: 'host', label: 'Dirección IP de la tele (solo si no la encuentra)', optional: true }] },
 ];
 
 export class EcosystemRuntime {
@@ -79,7 +88,7 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : this.options.configured(item.id) }));
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -139,9 +148,18 @@ export class EcosystemRuntime {
   }
 
   /** Comprueba la clave contra el servicio real y solo entonces la guarda. `restart`: hace falta reiniciar para usarla. */
-  async connect(id: unknown, rawKey: unknown): Promise<{ message: string; restart: boolean }> {
+  async connect(id: unknown, rawKey: unknown, extra: Record<string, unknown> = {}): Promise<{ message: string; restart: boolean }> {
     const key = typeof rawKey === 'string' ? rawKey.trim() : '';
     if (!CONNECTIONS.some((item) => item.id === id)) throw new Error('Esa conexión no existe.');
+    const text = (name: ConnectionField['name']) => (typeof extra[name] === 'string' ? extra[name].trim() : '');
+    if (id === 'tv') {
+      const host = text('host'), input = text('input');
+      if (input && !/^[1-4]$/.test(input)) throw new Error('El HDMI es un número del 1 al 4.');
+      if (host && !isHomeAddress(host)) throw new Error('Esa no es una dirección de la red de casa. Ejemplo: 192.168.1.40.');
+      const home = await homeSetup();
+      home.saveHome(await home.connectTv({ ...(host ? { host } : {}), ...(input ? { ps5Input: Number(input) } : {}) }));
+      return { message: 'Tele conectada.', restart: true };
+    }
     if (!/^[\x21-\x7e]{16,600}$/.test(key)) throw new Error('La clave pegada no tiene el formato correcto.');
     const probe = async (url: string, headers: Record<string, string>) => { try { return await this.fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); } };
     const bearer = { authorization: `Bearer ${key}`, 'user-agent': 'janus-core' };
@@ -163,6 +181,12 @@ export class EcosystemRuntime {
     if (id === 'vercel') {
       if (!(await probe('https://api.vercel.com/v2/teams?limit=1', bearer)).ok) throw new Error('Vercel no aceptó la clave.');
       await this.options.storeToken('vercel', key); return { message: 'Vercel conectado.', restart: false };
+    }
+    if (id === 'home') {
+      const clientId = text('account'); if (!/^[a-z0-9]{10,64}$/i.test(clientId)) throw new Error('Falta el Access ID, o no está completo.');
+      const home = await homeSetup(), found = await home.connectTuya({ clientId, secret: key, known: home.readInventory(home.homePaths().inventory), fetchImpl: this.fetchImpl });
+      home.saveHome(found);
+      return { message: `Casa conectada: ${found.devices.length} ${found.devices.length === 1 ? 'aparato' : 'aparatos'}. ${found.devices.map((item) => item.name).join(', ')}.`, restart: true };
     }
     const tablet = new URL('../../scripts/tablet/', import.meta.url);
     if (id === 'voice') {
@@ -190,6 +214,13 @@ export class EcosystemRuntime {
     return { message: 'Conversación libre conectada.', restart: true };
   }
 }
+
+interface HomeSetup {
+  homePaths: () => { inventory: string }; readInventory: (file: string) => unknown[]; saveHome: (found: object) => void;
+  connectTuya: (input: Record<string, unknown>) => Promise<{ devices: Array<{ name: string }> }>; connectTv: (input: Record<string, unknown>) => Promise<object>;
+}
+/** El mismo alta de la casa que en Termux; se carga solo al usarla. */
+const homeSetup = async () => await import(new URL('../../scripts/tablet/connect-home.mjs', import.meta.url).href) as HomeSetup;
 
 /** Solo se reinicia si el supervisor de la tablet lo va a levantar de nuevo; si no, se pide hacerlo a mano. */
 export function supervised(env: NodeJS.ProcessEnv = process.env, parent = process.ppid): boolean {

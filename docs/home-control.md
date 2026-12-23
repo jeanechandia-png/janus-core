@@ -13,8 +13,10 @@
 
 ## Alta (una sola vez)
 1. En `platform.tuya.com`: crear un proyecto en la nube con centro de datos **Central Europe** y vincular la cuenta de la app con el código QR (Devices → Link App Account). Los aparatos deben estar en la app Smart Life o Tuya Smart; si solo están en LSC Smart Connect y Tuya no la acepta, hay que añadirlos a Smart Life.
-2. En Termux, desde la carpeta de JANUS: `node scripts/tablet/connect-home.mjs`. Pide el Access ID y el Access Secret (oculto), lista los aparatos y, si se quiere, busca la tele.
-3. Cerrar JANUS y volver a abrirlo.
+2. En JANUS: ☰ → «Conexiones» → «Casa», y pegar el Access ID y el Access Secret. JANUS los comprueba, lista los aparatos y se reinicia solo.
+3. En la misma ventana, «Tele Samsung» → «Buscar la tele», con ella encendida, y elegir «Permitir» con el mando.
+
+Alternativa sin pantalla, con el mismo código: `node scripts/tablet/connect-home.mjs` en Termux.
 
 Las claves quedan en `janus.env` y el inventario en `home-devices.local.json`, ambos privados del aparato (0600) y fuera de Git. En ese inventario se pueden cambiar nombre, habitación y etiquetas (`ambiente`, `noche`, `despertar`, `navidad`); repetir el alta los conserva.
 

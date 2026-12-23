@@ -3,9 +3,9 @@ import { authHeaders, sessionToken } from './founder-session.js';
 import { currentLanguage } from './language-buttons.js';
 
 const T = {
-  es: { live: 'EN VIVO', unlinked: 'SIN CONECTAR', signin: 'Toca «Identificarme» para ver tu casa.', none: 'Tu casa todavía no está conectada.', wait: 'Comprobando…', on: 'encendido', off: 'apagado', gone: 'sin conexión', linked: 'conectado', see: 'Ver', turnOn: 'Encender', turnOff: 'Apagar',
+  es: { live: 'EN VIVO', unlinked: 'SIN CONECTAR', signin: 'Toca «Identificarme» para ver tu casa.', none: 'Tu casa todavía no está conectada.', link: 'Conectar mi casa', wait: 'Comprobando…', on: 'encendido', off: 'apagado', gone: 'sin conexión', linked: 'conectado', see: 'Ver', turnOn: 'Encender', turnOff: 'Apagar',
     fail: 'No pude hacerlo ahora.', say: 'También puedes decírselo a Janus: «apaga la luz de la terraza», «pon la calefacción a 21», «sube el volumen de la tele».', up: 'Más', down: 'Menos', mute: 'Silencio', count: (n, t) => `${n} de ${t} encendidos`, cam: 'Cámara en directo', close: 'Cerrar', camFail: 'Este navegador no puede mostrar la imagen de la cámara.', empty: 'Sin órdenes en esta sesión.' },
-  nl: { live: 'LIVE', unlinked: 'NIET VERBONDEN', signin: 'Tik op “Inloggen” om je huis te zien.', none: 'Je huis is nog niet verbonden.', wait: 'Controleren…', on: 'aan', off: 'uit', gone: 'geen verbinding', linked: 'verbonden', see: 'Bekijken', turnOn: 'Aan', turnOff: 'Uit',
+  nl: { live: 'LIVE', unlinked: 'NIET VERBONDEN', signin: 'Tik op “Inloggen” om je huis te zien.', none: 'Je huis is nog niet verbonden.', link: 'Mijn huis verbinden', wait: 'Controleren…', on: 'aan', off: 'uit', gone: 'geen verbinding', linked: 'verbonden', see: 'Bekijken', turnOn: 'Aan', turnOff: 'Uit',
     fail: 'Dat lukt nu niet.', say: 'Je kunt het Janus ook zeggen (in het Spaans): “apaga la luz de la terraza”.', up: 'Harder', down: 'Zachter', mute: 'Dempen', count: (n, t) => `${n} van ${t} aan`, cam: 'Live camera', close: 'Sluiten', camFail: 'Deze browser kan het camerabeeld niet tonen.', empty: 'Nog geen opdrachten in deze sessie.' },
 };
 const tr = () => T[currentLanguage('founder')] || T.es;
@@ -74,7 +74,7 @@ export function mountFounderCasa() {
     if (part === 'log') return log.length ? log.map(line) : [line(t.empty)];
     if (part === 'how') return [line(t.say)];
     if (!data) return [line(notice || t.wait)];
-    if (!data.connected) return [line(t.none)];
+    if (!data.connected) return [line(t.none), ...(part === 'devices' ? [el('button', { type: 'button', className: 'btn2', textContent: t.link, 'data-janus-ecosystem': 'links' })] : [])];
     if (part === 'scenes') return [el('div', { className: 'a2sc' }, ...data.scenes.map((scene) => button(scene.label, 'Casa', () => send({ scene: scene.id })))), ...(notice ? [el('p', { textContent: notice, role: 'status' })] : [])];
     return [...(data.problem ? [line(data.problem)] : []), ...data.devices.map((device) => el('div', { className: 'jcasa-d' }, el('span', { className: 'tx' }, el('b', { textContent: device.name }), el('small', { textContent: `${device.room} · ${deviceLine(device, t)}` })), el('span', { className: 'jcasa-c' }, ...controls(device))))];
   }

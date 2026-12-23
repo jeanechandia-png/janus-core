@@ -13,6 +13,12 @@ export function ecosystemWorld(product: Partial<EcosystemProduct> = {}) {
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
     const bearer = new Headers(init.headers).get('authorization') ?? '', secret = new Headers(init.headers).get('x-api-key') ?? '';
     if (/mala/.test(bearer + secret)) return json({ error: { message: 'bad key' } }, 401);
+    if (url.host === 'openapi.tuyaeu.com') {
+      if (path === '/v1.0/token') return json(new Headers(init.headers).get('client_id') === 'accesodeprueba01' ? { success: true, result: { access_token: 't', expire_time: 7200 } } : { success: false, code: 1004 });
+      if (path.endsWith('/functions')) return json({ success: true, result: { functions: [{ code: 'switch_led', values: '{}' }] } });
+      return json({ success: true, result: { devices: [{ id: 'l1', name: 'Luz terraza', category: 'dj', online: true, status: [{ code: 'switch_led', value: true }] }], has_more: false } });
+    }
+    if (url.host === 'openapi-weaz.tuyaeu.com') return json({ success: false, code: 2007 });
     if (url.host === 'api.vercel.com') return json({ teams: [] });
     if (url.host === 'api.anthropic.com') return path.endsWith('/models') ? json({ data: [{ id: 'modelo-opus-prueba' }] }) : json({ content: [{ type: 'text', text: 'sí' }] });
     if (url.host === 'api.elevenlabs.io') return path === '/v1/voices' ? json({ voices: [{ voice_id: 'FixtureJean01234567', name: 'Jean', category: 'cloned' }] }) : path === '/v1/convai/agents' ? json({ agents: [{ agent_id: 'a1', name: 'Asesora · Melanie' }] })
