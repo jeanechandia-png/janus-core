@@ -17,6 +17,16 @@ const letter = (n, extra) => Object.assign({ id: 'mail_000000000001.7.' + n, key
 let mail = { accounts: [{ id: 'mail_000000000001', address: 'uno@example.com', provider: 'Google', unread: 3, problem: null }, { id: 'mail_000000000002', address: 'dos@example.com', provider: 'iCloud', unread: 0, problem: 'La clave ya no vale: vuelve a conectarlo.' }], missing: [{ address: 'tres@example.com', label: 'Empresa' }],
   priority: [letter(1, { state: 'new', days: 1 }), letter(2, { state: 'waiting', days: 4 })], inbox: Array.from({ length: 30 }, (_, i) => letter(i + 1)), rules: [{ id: 'domain:cliente.example', kind: 'domain', value: 'cliente.example' }], followUpDays: 2 };
 let files = { items: [{ id: 'att_1', name: 'contrato de muestra.pdf', type: 'application/pdf', size: 20480, createdAt: '2026-12-20T10:00:00Z' }, { id: 'att_2', name: 'foto.jpg', type: 'image/jpeg', size: 2048000, createdAt: '2026-12-19T10:00:00Z' }], usedBytes: 2068480, maxBytes: 524288000, maxFileBytes: 20971520 };
+const short = { social, payments };
+/* Listas largas, como las reales: nada se estira dejando media tarjeta vacía. */
+const long = { social: { ...social, channels: [], open: Array.from({ length: 9 }, (_, i) => acc('n' + i, ['facebook', 'instagram', 'threads'][i % 3], 'Cuenta de muestra ' + i, 'unconfirmed')), closed: [] },
+  payments: { ...payments, items: payments.items.concat(Array.from({ length: 8 }, (_, i) => pay('p' + i, 'Herramienta ' + i, i % 2 ? { usageUrl: 'https://example.com/u' + i } : {}))) } };
+const loose = () => Math.max(0, ...[...document.querySelectorAll('#view .cd')].map((c) => {
+  const r = document.createRange(), w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), at = [c.getBoundingClientRect().bottom]; let t;
+  while ((t = w.nextNode())) if (t.data.trim()) { r.selectNodeContents(t); at.push(r.getBoundingClientRect().top); }
+  for (const e of c.querySelectorAll('input,textarea,.btn')) at.push(e.getBoundingClientRect().top);
+  at.sort((a, b) => a - b); return Math.max(...at.slice(1).map((v, i) => v - at[i]));
+}));
 let bad = 0; const ok = (c, m) => { if (!c) bad++; if (!c || !/^·/.test(m)) console.log((c ? '  ✓ ' : '  ✗ ') + m); };
 /* Hueco = rectángulo vacío grande entre tarjetas; también nada se sale de lado ni se corta una hora. */
 const measure = () => {
@@ -30,7 +40,7 @@ const measure = () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] });
   const errs = [], sent = [];
   const open = async (width, height) => {
-    const p = await br.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true }); p.setDefaultTimeout(20000); p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+    const p = await br.newPage({ viewport: { width, height }, isMobile: true, hasTouch: true }); p.setDefaultTimeout(60000); p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
     await p.addInitScript(() => sessionStorage.setItem('janus.founder.session', 'muestra'));
     await p.route('**/*', async (r) => {
       const q = r.request(), u = new URL(q.url()), json = (d) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(d) });
@@ -53,15 +63,19 @@ const measure = () => {
     await p.goto('http://janus.test/panel.html'); await p.waitForTimeout(700); return p;
   };
   const go = async (p, id) => { await p.evaluate((i) => { location.hash = '#' + i; }, id); await p.waitForTimeout(350); };
-  await Promise.all(SIZES.map(async ([w, h]) => {
+  ({ social, payments } = long);
+  const queue = SIZES.slice(), check = async ([w, h]) => {
     const p = await open(w, h); let holes = 0;
+    for (const id of ['redes', 'pagos']) { await go(p, id); await p.waitForSelector('#view .rp-list', { state: 'attached' }); await p.waitForTimeout(250); const gap = await p.evaluate(loose); if (gap > 230) holes++; ok(gap <= 230, `· ${w}x${h} ${id} con lista larga: hueco de ${Math.round(gap)} px dentro de una tarjeta`); }
     for (const id of VIEWS) {
       await go(p, id); const m = await p.evaluate(measure), limit = 30000;
       const fine = m.hole <= limit && !m.side && !m.cut; if (!fine) holes++; ok(fine, `· ${w}x${h} ${id}: ${JSON.stringify(m)}`);
       if (process.env.SHOTS && /^(redes|pagos|correo|archivos|prioridades)$/.test(id)) await p.screenshot({ path: path.join(process.env.SHOTS, `rp-${id}-${w}.png`) });
     }
     ok(!holes, `${w}x${h}: ${VIEWS.length} pestañas sin huecos, cortes ni desplazamiento lateral`); await p.close();
-  }));
+  };
+  await Promise.all([0, 1, 2].map(async () => { while (queue.length) await check(queue.shift()); })); // de tres en tres: no satura el equipo
+  ({ social, payments } = short);
   const p = await open(1280, 720), text = () => p.locator('#view').innerText();
   const tabs = await p.evaluate(() => [...document.querySelectorAll('.jh-more-list [data-go]')].map((e) => e.getAttribute('data-go')));
   await go(p, 'redes'); ok(tabs.indexOf('redes') === tabs.indexOf('correo') + 1, 'Redes tiene su propia pestaña al lado de Correo');

@@ -19,7 +19,7 @@ Orden Founder (23-12): «Hola, Jean»; sin espacios muertos en tablet, ordenador
 **Pagos** (`packages/modules/payments-watch`, `apps/runtime/payments-runtime.ts`, `prototypes/dashboard/src/pagos.js`): fecha, importe, consumo y avisos a las 9:00. Sin fecha no se inventa ninguna. Los totales no suman monedas distintas. El consumo de ElevenLabs se lee solo; las suscripciones de Claude, ChatGPT y Gemini se apuntan a mano o se abren en su página.
 **Reparto** (`prototypes/dashboard/src/distribucion.js`): mide las tarjetas y cuadra las columnas en cada pestaña. `tests/redes-pagos.cjs` lo vigila en CI: 21 pestañas, siete tamaños, A y B.
 **Voces:** sin la clave de ElevenLabs JANUS habla con la voz del aparato. La portada muestra ahora «Conectar voces», que abre ese formulario; desaparece al conectarla.
-**Reglas:** importes, fechas y enlaces personales del Founder nunca van al repositorio (es público): viven en los libros sellados del dispositivo. Caché PWA v56.
+**Reglas:** importes, fechas y enlaces personales del Founder nunca van al repositorio (es público): viven en los libros sellados del dispositivo. Caché PWA v57.
 **No comprobado:** claves reales de Meta y Threads, y el sonido de las voces en la Samsung.
 **Solo el Founder:** pegar las claves; poner fecha a los pagos que falten; marcar qué cuentas se cerraron.
 
