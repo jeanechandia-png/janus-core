@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "ownerPrincipalId": "founder",
-  "updatedAt": "2026-11-11T11:42:22.703Z",
+  "updatedAt": "2026-12-23T12:00:00.000Z",
   "records": [
     {
       "id": "social-facebook-share-19TFEYdcNk",
@@ -15,7 +15,8 @@
         "social",
         "facebook",
         "founder-provided",
-        "canonical-target-unresolved"
+        "canonical-target-unresolved",
+        "added:2026-10-01"
       ]
     },
     {
@@ -33,7 +34,8 @@
         "founder-provided",
         "account:la-tribuna",
         "scope:business",
-        "scope-inferred"
+        "scope-inferred",
+        "added:2026-10-01"
       ]
     },
     {
@@ -49,7 +51,8 @@
         "instagram",
         "jean-echandia",
         "founder-provided",
-        "account:jean-personal"
+        "account:jean-personal",
+        "added:2026-10-01"
       ]
     },
     {
@@ -66,7 +69,8 @@
         "infinityseedgroup",
         "founder-provided",
         "account:infinity-group",
-        "scope:business"
+        "scope:business",
+        "added:2026-10-01"
       ]
     },
     {
@@ -81,7 +85,8 @@
         "social",
         "facebook",
         "founder-provided",
-        "canonical-target-unresolved"
+        "canonical-target-unresolved",
+        "added:2026-10-01"
       ]
     },
     {
@@ -96,7 +101,8 @@
         "social",
         "facebook",
         "founder-provided",
-        "canonical-target-unresolved"
+        "canonical-target-unresolved",
+        "added:2026-10-01"
       ]
     },
     {
@@ -115,7 +121,8 @@
         "scope:business",
         "label-by-founder",
         "label-position-inferred",
-        "account:infinity-group"
+        "account:infinity-group",
+        "added:2026-10-23"
       ]
     },
     {
@@ -136,7 +143,8 @@
         "label-by-founder",
         "label-position-inferred",
         "scope-inferred",
-        "account:la-tribuna"
+        "account:la-tribuna",
+        "added:2026-10-23"
       ]
     },
     {
@@ -154,7 +162,8 @@
         "founder-provided",
         "scope:business",
         "scope-inferred",
-        "account:la-tribuna"
+        "account:la-tribuna",
+        "added:2026-10-23"
       ]
     },
     {

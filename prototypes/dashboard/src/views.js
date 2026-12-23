@@ -1,6 +1,7 @@
 'use strict';
 /* ===== Pestañas de detalle ===== */
-const FOUNDER_NL = Object.freeze({"Mi ecosistema":"Mijn ecosysteem",
+const FOUNDER_NL = Object.freeze({"Redes":"Sociale media","Pagos":"Betalingen",
+"Mi ecosistema":"Mijn ecosysteem",
 "Sin nombre":"Naamloos",
 "Cargando…":"Laden…",
 "Las solicitudes son privadas: solo se muestran con JANUS encendido y tu sesión iniciada.":"Aanvragen zijn privé: alleen zichtbaar wanneer JANUS draait en je bent ingelogd.",
@@ -429,7 +430,7 @@ function snapshotStatus() {
 }
 function verifiedDetail(id, body) {
   if (!document.querySelector('meta[name="janus-runtime"][content="core"]')) return body;
-  const links = {dia: [], prioridades:[['solicitudes','Solicitudes','Aanvragen'],['casos','Casos','Zaken']], ingresos:[['cuentas','Contabilidad','Boekhouding']], clientes:[['solicitudes','Solicitudes','Aanvragen'],['correo','Correo','E-mail']]};
+  const links = {dia: [], prioridades:[['solicitudes','Solicitudes','Aanvragen'],['pagos','Pagos','Betalingen'],['casos','Casos','Zaken']], ingresos:[['pagos','Pagos','Betalingen'],['cuentas','Contabilidad','Boekhouding']], clientes:[['solicitudes','Solicitudes','Aanvragen'],['correo','Correo','E-mail'],['redes','Redes','Sociale media']]};
   if (!Object.prototype.hasOwnProperty.call(links,id)) return body;
   const nl=localStorage.getItem('janus.language.founder')==='nl';
   const title=nl?'Gegevens uit JANUS':'Datos del Core JANUS';
@@ -442,7 +443,7 @@ function verifiedDetail(id, body) {
 function frame(id, sub, M, body) {
   body=verifiedDetail(id,body);
   const t = TABS.find((x) => x[0] === id), live = id === 'clima' ? M.src === 'vivo' : (id === 'dia' || id === 'janus');
-  return '<div class="vh"' + (id === 'trabajo' ? ' data-js="' + UI.js + '"' : '') + '><span class="back mono" data-go="" role="link" tabindex="0" aria-label="' + esc(ft('Volver al dashboard')) + '">← Dashboard</span>' + (id === 'trabajo' ? medallion('logo') : '<span class="bb m">' + t[1] + '</span>') + '<h1 class="vt" data-jg="' + esc(ft(t[2])) + '" data-jg-depth="10">' + esc(ft(t[2])) + '</h1>' + ((id === 'datos' || id === 'oraciones') ? '' : (id === 'casos' || id === 'cuentas' || id === 'offline') ? '<span class="src live mono">' + esc(ft("🔒 PRIVADO")) + '</span>' : id === 'radar' ? '<span class="src ' + (RADAR.src === 'vivo' ? 'live' : 'ex') + ' mono">' + (RADAR.src === 'vivo' ? '● REAL' : 'REGISTRO INICIAL') + '</span>' : (id === 'dia' || id === 'janus') ? '<span class="src ex mono">' + esc(snapshotStatus()) + '</span>' : srcBadge(live)) +
+  return '<div class="vh"' + (id === 'trabajo' ? ' data-js="' + UI.js + '"' : '') + '><span class="back mono" data-go="" role="link" tabindex="0" aria-label="' + esc(ft('Volver al dashboard')) + '">← Dashboard</span>' + (id === 'trabajo' ? medallion('logo') : '<span class="bb m">' + t[1] + '</span>') + '<h1 class="vt" data-jg="' + esc(ft(t[2])) + '" data-jg-depth="10">' + esc(ft(t[2])) + '</h1>' + ((id === 'datos' || id === 'oraciones') ? '' : (id === 'casos' || id === 'redes' || id === 'pagos' || id === 'solicitudes' || id === 'cuentas' || id === 'offline') ? '<span class="src live mono">' + esc(ft("🔒 PRIVADO")) + '</span>' : id === 'radar' ? '<span class="src ' + (RADAR.src === 'vivo' ? 'live' : 'ex') + ' mono">' + (RADAR.src === 'vivo' ? '● REAL' : 'REGISTRO INICIAL') + '</span>' : (id === 'dia' || id === 'janus') ? '<span class="src ex mono">' + esc(snapshotStatus()) + '</span>' : srcBadge(live)) +
     '<nav class="tabs">' + TABS.filter((x) => !x[3] || x[0] === id).map((x) => '<span class="tb2' + (x[0] === id ? ' on' : '') + '" data-go="' + x[0] + '" role="link" tabindex="0" title="'  + esc(ft(x[2])) +  '"><i>' + x[1] + '</i><em class="mono">'  + esc(ft(x[2])) +  '</em></span>').join('') + '</nav>' +
     '<a class="nt mono" href="#' + id + (sub ? '/' + esc(sub) : '') + '" target="_blank" rel="noopener" title="' + esc(ft('Abrir en pestaña nueva')) + '">↗</a></div><div class="vb vb-' + id + '">' + body + '</div>';
 }

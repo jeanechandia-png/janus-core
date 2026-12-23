@@ -124,6 +124,10 @@ function reply(pid, text, voice, tray) {
   list.push(msg);
   UI.js = 'pensando'; saveState(); clearSim(); if (window.Janus3D) { Janus3D.state.thinking = true; setTimeout(() => { Janus3D.state.thinking = false; }, 3400); }
   const coreOperational = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected();
+  // Servida por JANUS y sin sesión: nada de respuestas de muestra; se dice lo que falta.
+  if (!coreOperational && /^\/dashboard(?:\/|$)/.test(location.pathname)) {
+    later(300, () => { UI.js = 'listo'; list.push({ who: 'ja', t: localStorage.getItem('janus.language.founder') === 'nl' ? 'Tik op «Inloggen» en ik antwoord je.' : 'Toca «Identificarme» y te contesto.', at: hhmm() }); saveState(); }); return;
+  }
   const hi = !coreOperational && typeof HomeScenes !== 'undefined' ? HomeScenes.parseIntent(text) : null;
   if (hi && hi.scene) { const a = runScene(hi.scene, voice ? 'voz' : 'texto'); later(700, () => { list.push({ who: 'ja', t: HomeScenes.SCENES[hi.scene].label + ' hecho: ' + (a.length ? a.length + ' cambios' : 'ya estaba así') + '. ' + homeSummary() + ' (casa de ejemplo hasta conectar Tuya).', at: hhmm() }); UI.js = 'listo'; saveState(); rerender(); }); return; }
   if (hi && hi.temp) { later(700, () => { const H = homeSt(); H.state = HomeScenes.applyActions(H.state, [{ deviceId: 'calefaccion', cmd: 'setTemp', value: hi.temp }]); saveState(); list.push({ who: 'ja', t: 'Calefacción a ' + String(hi.temp).replace('.', ',') + '° (ejemplo hasta conectar tu termostato).', at: hhmm() }); UI.js = 'listo'; rerender(); }); return; }

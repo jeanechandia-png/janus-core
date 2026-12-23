@@ -14,7 +14,7 @@ import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gatewa
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads';
 /** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
 export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
@@ -34,6 +34,8 @@ export interface EcosystemRuntimeOptions {
   /** Los calendarios cambiaron de cuenta: se vuelven a leer ya. */
   calendarConnected: (source: CalendarSource) => void;
   storeToken: (service: string, token: string) => Promise<void>;
+  /** Comprueba y guarda una red social. Devuelve lo que se dice en pantalla. */
+  connectSocial?: (id: 'meta' | 'threads', key: string, secret: string) => Promise<string>;
   /** Autoridad auditada para una operación; lanza si quien la pide no puede. */
   authorize: (operation: string, principal: AuthorityPrincipal) => string;
   requestApproval: (input: ApprovalRequestInput) => Promise<ApprovalOutcome>;
@@ -44,7 +46,7 @@ interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (tex
 
 const STATUS_FRESH_MS = 60_000;
 const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; steps: string; fields?: readonly ConnectionField[]; action?: string }> = [
-  { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key.' },
+  { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key. Si te pide permisos, activa «Text to Speech», «Voices» (leer) y «Agents» (leer).' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
   { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
@@ -53,6 +55,9 @@ const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string
     fields: [{ name: 'key', label: 'Dirección secreta', secret: true }] },
   { id: 'iphone', name: 'Calendario del iPhone', gives: 'Ver tus citas de iCloud y recibir en el iPhone los avisos de Janus, aunque la tablet esté apagada.', where: 'https://account.apple.com/account/manage', steps: 'Cuenta de Apple → Inicio de sesión y seguridad → Contraseñas de apps → crea una llamada «Janus». No uses tu contraseña de siempre.',
     fields: [{ name: 'account', label: 'Correo de tu cuenta de Apple' }, { name: 'key', label: 'Contraseña de app (16 letras)', secret: true }] },
+  { id: 'meta', name: 'Facebook e Instagram', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Explorador de la API Graph → elige tu app → añade los permisos pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish → genera la clave y marca tus páginas → abre el depurador y toca «Extend Access Token» → copia esa.' },
+  { id: 'threads', name: 'Threads', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Necesitas una app de Meta con el caso de uso de Threads y tu cuenta aceptada como probadora. En el Explorador de la API Graph elige «threads.com», marca threads_basic, threads_manage_insights y threads_content_publish, y genera la clave. La clave secreta de Threads está en los ajustes de esa app.',
+    fields: [{ name: 'key', label: 'Clave generada', secret: true }, { name: 'account', label: 'Clave secreta de Threads de tu app', secret: true }] },
   { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://platform.tuya.com/cloud', steps: 'Tuya → Cloud → Create Cloud Project, centro de datos «Central Europe». En Devices → Link App Account, escanea el código QR con la app Smart Life. Las dos claves están en Overview.',
     fields: [{ name: 'account', label: 'Access ID' }, { name: 'key', label: 'Access Secret', secret: true }] },
   { id: 'tv', name: 'Tele Samsung', gives: 'La tele, su barra de sonido y la entrada de la PlayStation.', steps: 'Enciende la tele y ten su mando a mano: preguntará si permites el acceso. Elige «Permitir».', action: 'Buscar la tele',
@@ -96,7 +101,7 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : this.options.configured(item.id) }));
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -208,6 +213,10 @@ export class EcosystemRuntime {
       const home = await homeSetup(), found = await home.connectTuya({ clientId, secret: key, known: home.readInventory(home.homePaths().inventory), fetchImpl: this.fetchImpl });
       home.saveHome(found);
       return { message: `Casa conectada: ${found.devices.length} ${found.devices.length === 1 ? 'aparato' : 'aparatos'}. ${found.devices.map((item) => item.name).join(', ')}.`, restart: true };
+    }
+    if (id === 'meta' || id === 'threads') {
+      if (!this.options.connectSocial) throw new Error('Las redes no están disponibles en este dispositivo.');
+      return { message: await this.options.connectSocial(id, key, text('account')), restart: false };
     }
     const tablet = new URL('../../scripts/tablet/', import.meta.url);
     if (id === 'voice') {

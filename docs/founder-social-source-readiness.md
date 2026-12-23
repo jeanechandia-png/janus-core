@@ -105,3 +105,7 @@ What this means in code (design decision, recorded):
 2. Meta app + token; Threads tester + token.
 3. WhatsApp path (default recommendation: keep the L1 links; a dedicated number only if he wants Janus to send through the official API) and whether to rent a number for the voice line (spend).
 4. Authorisation to touch `apps/pwa` for the consent button, and to merge the PR stack.
+
+## Update 2026-12-23
+
+Publishing exists with a per-post Founder confirmation: `apps/runtime/social-runtime.ts`, tab «Redes». Keys are pasted in ☰ → Conexiones («Facebook e Instagram», «Threads»), so step 5 no longer needs the endpoint. Account state (open/closed) is only set by the Founder or by an answer from the platform itself.

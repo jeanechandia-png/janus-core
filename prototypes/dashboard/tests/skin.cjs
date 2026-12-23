@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 let sharp = null; try { sharp = require(process.env.SHARP_MODULE || 'sharp'); } catch (e) { /* sin auditoría de contraste */ }
 const FA = path.resolve(process.env.DASH_A || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
 const FB = path.resolve(process.env.DASH_B || path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html'));
-const ROUTES = ['clima', 'dia', 'familia', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'ofertas', 'casa', 'companero', 'datos'];
+const ROUTES = ['clima', 'dia', 'familia', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'redes', 'pagos', 'ofertas', 'casa', 'companero', 'datos'];
 const TABLET = { width: 1194, height: 834 }, PHONE = { width: 430, height: 932 };
 
 let ok = 0, bad = 0; const fail = [];

@@ -18,10 +18,11 @@ const NL_LINKS = {
   vercel: ['Vercel', 'Publiceren op Infinity Business Assistant.'], model: ['Vrij gesprek', 'Alles kunnen vragen. Anthropic rekent per gebruik.'],
   google: ['Google Calendar', 'Je Google-afspraken zien. Alleen lezen.', '', { key: 'Geheim adres' }],
   iphone: ['Agenda van de iPhone', 'Je iCloud-afspraken zien en Janus-herinneringen op de iPhone krijgen, ook als de tablet uit staat.', '', { account: 'E-mail van je Apple-account', key: 'App-wachtwoord (16 letters)' }],
+  meta: ['Facebook en Instagram', 'Volgers en berichten zien, en publiceren als jij het bevestigt.'], threads: ['Threads', 'Volgers en berichten zien, en publiceren als jij het bevestigt.', '', { key: 'Gegenereerde sleutel', account: 'Threads-geheim van je app' }],
   home: ['Huis', 'Lampen, verwarming, ventilator en camera’s van Smart Connect.'], tv: ['Samsung-tv', 'De tv, de soundbar en de ingang van de PlayStation.', 'Tv zoeken', { input: 'HDMI van de PlayStation, 1 tot 4 (als je het weet)', host: 'IP-adres van de tv (alleen als hij niet gevonden wordt)' }],
 };
 // Los mismos objetos 3D del resto de la dashboard.
-const LINK_ICON = { voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard' };
+const LINK_ICON = { voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard', meta: 'users', threads: 'message-circle' };
 const PRODUCT_ICON = { '🌐': 'globe', '🤖': 'bot', '🧠': 'brain', '📍': 'map-pin', '🚗': 'car', '✂': 'scissors', '⚖': 'scale' };
 const tr = () => T[currentLanguage('founder')] || T.es;
 
@@ -153,12 +154,13 @@ export function mountFounderEcosystem() {
     }
   }
   function open(wanted = 'products') {
-    tab = wanted; if (dialog) { paint(); return; }
+    // «voice», «meta»…: abre Conexiones con ese formulario ya desplegado.
+    linking = wanted === 'products' || wanted === 'links' ? '' : wanted; tab = wanted === 'products' ? wanted : 'links'; if (dialog) { paint(); return; }
     const t = tr(), choose = (id) => el('button', { type: 'button', role: 'tab', 'data-tab': id, onclick: () => { tab = id; editing = ''; linking = ''; paint(); } });
     body = el('div', { className: 'janus-eco-body' });
     dialog = el('dialog', { className: 'janus-3d-dialog janus-eco-dialog', 'aria-label': t.title }, el('header', {}, el('h2', { textContent: t.title }), el('button', { type: 'button', textContent: t.close, onclick: () => dialog.close() })), el('div', { className: 'janus-eco-tabs', role: 'tablist' }, choose('products'), choose('links')), body);
     dialog.addEventListener('close', () => { dialog.remove(); dialog = null; body = null; editing = ''; linking = ''; if (!run) notes.clear(); });
-    document.body.append(dialog); dialog.showModal(); paint(); void load(true);
+    document.body.append(dialog); dialog.showModal(); paint(); void load(true).then(() => { body?.querySelector('form')?.scrollIntoView({ block: 'nearest' }); });
   }
   document.addEventListener('click', (event) => { const target = event.target.closest?.('[data-janus-ecosystem]'); if (target) { event.preventDefault(); open(target.dataset.janusEcosystem || 'products'); } });
   document.addEventListener('janus:founder-session-changed', () => { data = null; notes.clear(); if (dialog || document.querySelector('[data-eco-live]')) void load(); });

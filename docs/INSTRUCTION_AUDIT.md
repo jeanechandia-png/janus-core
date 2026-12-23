@@ -49,9 +49,10 @@ El primer comando valida el registro y muestra pendientes. El segundo falla mien
 | Área | Estado observado | Evidencia pendiente |
 |---|---|---|
 | Tablet | Kit, servidor y Chromium real: vinculación, cifrado/reinicio y apertura offline PASS | Android/Termux, arranque, permisos y piloto físico |
-| Janus/Melanie | Identidades de cuenta y código preparados | Credencial del host y aceptación acústica real |
+| Janus/Melanie | Identidades de cuenta y código preparados | Clave en la tablet (botón «Conectar voces») y aceptación acústica real |
 | Robots/criaturas | Integradores y referencias presentes | GLB finales y aprobación visual |
 | Kendra | Módulos y permisos de servidor | Reconciliar mejoras históricas, dispositivo y voz infantil |
+| Redes y Pagos | Pestañas propias, avisos y publicación confirmada; pruebas PASS | Claves reales de Meta y Threads, fechas de pago del Founder |
 | Trabajo | Proyectos, tareas y accesos; CSS privado aprobado verificado localmente, builds core/team y 26/26 pruebas PASS | Provisionar el activo privado en el host, conexiones reales y equipo |
 | Correo/iCloud/calendario | Calendarios de Google e iCloud conectables desde «Conexiones»; correo parcial | Conectar las cuentas reales; correo e iCloud Drive pendientes |
 | Hogar | Planificación y políticas parciales | Inventario, SmartThings/Tuya/Google Home y dispositivos |

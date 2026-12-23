@@ -136,7 +136,7 @@ function renderApprovedTabletHome(M, X) {
     'Sin datos verificados':'Geen geverifieerde gegevens', 'No se muestran cifras de ejemplo.':'Er worden geen voorbeeldcijfers getoond.',
     'Mi día':'Mijn dag', 'Navegación principal':'Hoofdnavigatie', 'Familia':'Gezin', 'Alcance':'Bereik', 'Contenido':'Inhoud',
     'Datos':'Gegevens', 'Compañero':'Compagnon', 'Casa':'Thuis', 'Ofertas':'Aanbiedingen', 'Correo':'E-mail', 'Cuentas':'Accounts',
-    'Oraciones':'Gebeden', 'Sin red':'Offline'
+    'Oraciones':'Gebeden', 'Redes':'Sociale media', 'Conectar voces':'Stemmen verbinden', 'Pagos':'Betalingen', 'Sin red':'Offline'
   };
   const tr = value => nl && Object.prototype.hasOwnProperty.call(translations,value) ? translations[value] : value;
   const icon = (e) => { const src = iconAsset(e); return src ? '<span class="jh-symbol" aria-hidden="true"><img class="jh-icon" src="' + src + '" alt=""></span>' : ''; };
@@ -167,7 +167,7 @@ function renderApprovedTabletHome(M, X) {
   const wx = M.src === 'vivo' ? '<div class="jh-weather"><div><strong>' + esc(M.nowE.t) + '°</strong><p>' + esc(M.place) + '</p></div><div class="jh-gauge">' + plGauge(M.nowE.w,M.retE.w,M.retE.g) + '</div></div><p>' + [ ['Mañana',9],['Tarde',15],['Noche',21] ].map(([label,h]) => tr(label) + ' ' + esc(M.at(M.nowDay,h).t) + '°').join(' · ') + '</p>' : '<p class="jh-empty">' + tr("Clima sin verificar todavía.") + '</p>';
   const local = (ST.localEv || []).filter(e => e.day === 0 && !ST.done[e.id]);
   const agenda = local.length ? '<ul>' + local.slice(0,3).map(e => '<li><b>' + esc(e.h) + '</b> ' + esc(e.t) + '</li>').join('') + '</ul><p class="jh-note">' + tr("Agenda local de este dispositivo") + '</p>' : '<p class="jh-empty">' + tr("Sin citas locales registradas.") + '</p><p class="jh-note">' + tr("Agenda externa pendiente de sincronización.") + '</p>';
-  const header = '<header class="hd jh-header"><div class="jh-brand"><img src="' + IMG.medal + '" alt=""><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div><div class="jh-alerts">' + link('solicitudes','Solicitudes','📥') + link('janus/aprob','Tu visto bueno','🎯') + link('correo','Correos','✉') + '</div></header>';
+  const header = '<header class="hd jh-header"><div class="jh-brand"><img src="' + IMG.medal + '" alt=""><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div><div class="jh-alerts">' + (signed && window.JanusAssistantVoice && window.JanusAssistantVoice.ready === false ? '<button type="button" class="b3d jh-cta jh-voice" data-janus-ecosystem="voice">' + icon('🎙') + '<span>' + tr('Conectar voces') + '</span></button>' : '') + link('solicitudes','Solicitudes','📥') + link('janus/aprob','Tu visto bueno','🎯') + link('correo','Correos','✉') + link('redes','Redes','👥') + '</div></header>';
   const nav = [['trabajo/janus','Proyectos','📁'],['prioridades','Prioridades','🎯'],['clientes','Clientes','🤝'],['chatbots','Chatbots','🤖'],['ingresos','Ingresos','💶']];
   const more = '<details class="jh-more"><summary class="b3d jh-cta">' + icon('⚙') + tr('Más') + '</summary><div class="jh-more-list">' +
     TABS.filter(t => !['inicio','trabajo'].includes(t[0])).map(t => link(t[0],t[2],t[1])).join('') +

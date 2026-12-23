@@ -194,8 +194,9 @@
     font:600 15px/1.35 var(--janus-reading-face);overflow-wrap:anywhere
   }
   #view .vb:is(.vb-ingresos,.vb-alcance,.vb-contenido) .kp2{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))
+    display:flex;flex-wrap:wrap
   }
+  #view .vb:is(.vb-ingresos,.vb-alcance,.vb-contenido) .kp2>.kpi{flex:1 1 165px}
   #view .vb:is(.vb-ingresos,.vb-alcance,.vb-contenido) .kp2 .kpi .k{
     min-width:0;white-space:normal;overflow-wrap:anywhere;overflow:visible
   }
@@ -219,8 +220,8 @@
   #view .vb :is(.ml2 .mid,.sumb>div,.fl2 .tx,.kvr>span:not(.bb)){min-width:0}
   #view .vb .rdh b.big2{font:700 24px/1.2 var(--janus-reading-face);overflow-wrap:anywhere}
   #view .vb :is(.btn,.sg,.cmp textarea,.addf input,.addf select){font:600 16px/1.35 var(--janus-reading-face)}
-  #view .vb .kp3{grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr))}
-  #view .vb .kp3 .dim{font-size:15px;overflow-wrap:anywhere}
+  #view .vb .kp3{display:flex;flex-wrap:wrap}#view .vb .kp3>div{flex:1 1 30%;padding-inline:6px}
+  #view .vb .kp3 .dim{font-size:15px;overflow-wrap:break-word}
   #view .vb :is(.mls,.fls,.lg2,.tll){scrollbar-width:thin}
   #view .vb :is(.mls .ml2,.fls .fl2){flex:0 0 auto;min-height:56px;max-height:none}
   #view .vb .lg2 .li2{flex:0 0 auto}

@@ -17,6 +17,8 @@ export function safeSpokenRunSummary(
     if (evidence?.probable) return preview
       ? `La información es probable, pero no está completamente confirmada. ${preview}`
       : 'La información es probable, pero no está completamente confirmada.';
+    // Un saludo, o decir que algo todavía no se sabe hacer, no es una tarea terminada: se dice tal cual.
+    if (preview && evidence?.direct) return preview;
     return preview ? `Listo. ${preview}` : 'Listo. La tarea terminó.';
   }
   if (snapshot.status === 'blocked') {
@@ -30,7 +32,7 @@ export function safeSpokenRunSummary(
   return undefined;
 }
 
-function latestSafePreview(events: readonly JanusEvent[]): { preview?: string; probable?: boolean; blocked?: boolean } | undefined {
+function latestSafePreview(events: readonly JanusEvent[]): { preview?: string; probable?: boolean; blocked?: boolean; direct?: boolean } | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
     if (event?.type !== 'artifact.updated') continue;
@@ -41,7 +43,7 @@ function latestSafePreview(events: readonly JanusEvent[]): { preview?: string; p
     const preview = event.payload?.preview;
     if (typeof preview !== 'string') continue;
     const clean = sanitizeForSpeech(preview);
-    if (clean) return { preview: clean, ...(verdict === 'PROBABLE' ? { probable: true } : {}) };
+    if (clean) return { preview: clean, ...(event.payload?.direct === true ? { direct: true } : {}), ...(verdict === 'PROBABLE' ? { probable: true } : {}) };
   }
   return undefined;
 }
@@ -49,6 +51,7 @@ function latestSafePreview(events: readonly JanusEvent[]): { preview?: string; p
 export function sanitizeForSpeech(value: string): string {
   const clean = value
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/☰\s*→?/g, 'el menú,').replace(/\s*→/g, ',') // los símbolos de pantalla se dicen con palabras
     .replace(/\s+/g, ' ')
     .trim();
   if (!clean) return '';

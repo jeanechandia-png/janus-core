@@ -1,0 +1,31 @@
+{
+  "id": "payments-watch",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Pagos y consumos de herramientas y suscripciones: fecha del próximo cobro, importe, consumo anotado y avisos dos días antes y un día antes.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "confidential-financial (the host stores the payments; the module stores nothing)",
+  "invariants": [
+    "Imports nothing. Amounts are integers in minor units (cents).",
+    "No dates or prices of anyone inside: an unknown date stays undated and creates no reminder.",
+    "Reminders are planned exactly 2 days and 1 day before each charge.",
+    "Only automatic charges roll forward by themselves; the rest stay late until marked as paid.",
+    "Euros and dollars are never added together.",
+    "A charge that covers two services counts once in the totals."
+  ],
+  "api": "PAYMENT_SERVICES · validatePayment · rollForward · markPaid · nextDue · planReminders · monthlyTotals · paymentsFromCalendar · parsePaymentIntent · paymentState",
+  "mounts": [
+    { "product": "JANUS (solo Founder)", "file": "apps/runtime/server.ts (/api/payments*) + prototypes/dashboard/src/pagos.js (pestaña «Pagos»)", "version": "1.0.0" }
+  ],
+  "plannedMounts": ["Infinity Business Assistant (IBA): suscripciones por cliente"],
+  "reuseNotes": "Store the validated Payment objects anywhere (plain JSON). Feed planReminders into any agenda; the ids are stable per charge and per notice.",
+  "knownLimits": [
+    "It does not read banks or card statements.",
+    "Monthly and yearly cycles only.",
+    "Usage is what the owner writes or what the host reads from a provider with an official endpoint."
+  ]
+}
