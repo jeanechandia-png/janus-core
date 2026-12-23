@@ -5,26 +5,43 @@ let ROUTE = { v: '', sub: '' };
 function parseHash() { const h = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')); const i = h.indexOf('/'); return i < 0 ? { v: h, sub: '' } : { v: h.slice(0, i), sub: h.slice(i + 1) }; }
 // La portada se redibuja sola (reloj, clima, sesión, avisos). El chat no puede volver al principio por eso:
 // sigue en el último mensaje, o donde el Founder lo dejó si estaba leyendo más arriba.
-const THREAD_SCROLL = { key: '', top: 0, end: true };
-function keepThreadScroll() {
+const THREAD_SCROLL = { key: '', top: 0, end: true, touched: 0, node: null };
+function pinThread() {
   const thr = document.getElementById('thr');
   if (!thr) return;
-  const key = String(UI.pSel || '');
-  if (key !== THREAD_SCROLL.key) { THREAD_SCROLL.key = key; THREAD_SCROLL.end = true; }
+  if (thr.querySelector(':scope>.empty')) { thr.scrollTop = 0; return; }
   thr.scrollTop = THREAD_SCROLL.end ? thr.scrollHeight : THREAD_SCROLL.top;
 }
+// Al abrir la Sala, cambiar de proyecto o volver a la aplicación: siempre en el último mensaje.
+function openThreadAtEnd() { THREAD_SCROLL.end = true; pinThread(); }
+const threadSize = typeof ResizeObserver === 'function' ? new ResizeObserver(pinThread) : null;
+function keepThreadScroll() {
+  const thr = document.getElementById('thr');
+  if (!thr) { THREAD_SCROLL.key = ''; return; }
+  const key = (ROUTE.v || 'inicio') + '/' + String(UI.pSel || '');
+  if (key !== THREAD_SCROLL.key) { THREAD_SCROLL.key = key; THREAD_SCROLL.end = true; THREAD_SCROLL.touched = 0; }
+  if (threadSize && THREAD_SCROLL.node !== thr) { // letras, iconos o teclado cambian la altura después de pintar
+    threadSize.disconnect(); threadSize.observe(thr); Array.from(thr.children).forEach((m) => threadSize.observe(m)); THREAD_SCROLL.node = thr;
+  }
+  pinThread();
+}
+// Solo el dedo, la rueda o el teclado del Founder mueven la conversación hacia atrás; un redibujado, nunca.
+['pointerdown', 'touchmove', 'wheel', 'keydown'].forEach((n) => document.addEventListener(n, (ev) => { if (ev.target.closest?.('#thr')) THREAD_SCROLL.touched = Date.now(); }, { capture: true, passive: true }));
 document.addEventListener('scroll', (ev) => {
   const t = ev.target;
   if (t.id !== 'thr' || !t.isConnected) return;
+  if (Date.now() - THREAD_SCROLL.touched < 2500) THREAD_SCROLL.touched = Date.now(); else return; // la inercia prolonga el gesto
   THREAD_SCROLL.top = t.scrollTop;
   THREAD_SCROLL.end = t.scrollHeight - t.scrollTop - t.clientHeight < 40;
 }, true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) openThreadAtEnd(); });
+addEventListener('pageshow', openThreadAtEnd);
 function render() {
   const M = model(), X = derived(M);
   const dash = document.getElementById('dash'), view = document.getElementById('view');
   const routeKey = ROUTE.v + '/' + ROUTE.sub;
   const sameDetail = !view.hidden && view.dataset.renderedRoute === routeKey;
-  const scrollTargets = '.vb, .vb .cd, .vb .tll, .vb .mls, .vb .fls, .vb .lg2, .vb .rls';
+  const scrollTargets = '.vb, .vb .cd, .vb .cright, .vb .tll, .vb .mls, .vb .fls, .vb .lg2, .vb .rls';
   const panes = sameDetail ? Array.from(view.querySelectorAll(scrollTargets), el => [el.scrollTop, el.scrollLeft]) : [];
   const previousTabs = sameDetail ? view.querySelector('.tabs')?.scrollLeft : undefined;
   const skin = skinNow(), phone = isPhone() && !(innerWidth >= 780 && innerWidth > innerHeight), isB = skin === 'b';
@@ -40,6 +57,7 @@ function render() {
     dash.setAttribute('aria-hidden', 'true');
     document.title = 'Janus · ' + ft(TABS.find((t) => t[0] === ROUTE.v)[2]);
     const tabs = view.querySelector('.tabs');
+    ampApply();
     if (sameDetail) {
       if (tabs && previousTabs !== undefined) tabs.scrollLeft = previousTabs;
       view.querySelectorAll(scrollTargets).forEach((el, i) => {
@@ -50,13 +68,15 @@ function render() {
       centerTab();
     }
   }
-  else { view.hidden = true; view.innerHTML = ''; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
+  else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; view.innerHTML = ''; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
   decorate(ROUTE.v || '');
   if (typeof avatarSync === 'function') avatarSync();
+  avatarWindow();
   if (window.Janus3D) Janus3D.hydrate(document);
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
   if (typeof cpAfterRender === 'function') cpAfterRender();
   syncFounderMedal();
+  fitTabs();
   keepThreadScroll();
 }
 function rerender() { render(); }
@@ -114,7 +134,7 @@ const ACTS = {
   geoMe: () => { if (!navigator.geolocation) { UI.geoMsg = 'Este navegador no da ubicación'; return; } UI.geoMsg = 'Pidiendo permiso…'; navigator.geolocation.getCurrentPosition((p) => { Object.assign(ST.settings, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Mi ubicación', placeSrc: 'GPS', mode: 'vivo' }); UI.geoMsg = ''; saveState(); refreshWeather(); }, (e) => { UI.geoMsg = 'Ubicación no disponible: ' + e.message; rerender(); }, { timeout: 10000, maximumAge: 600000 }); },
   reset: () => { resetState(); Object.assign(UI, { clDay: null, clH: null, dSel: null, mSel: 'm0', iSel: null }); refreshWeather(); }
 };
-Object.assign(ACTS, SALA_ACTS, OF_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, OFFL_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
+Object.assign(ACTS, SALA_ACTS, OF_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, OFFL_ACTS, AMP_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
 if (typeof slotWire === 'function') slotWire();
 async function refreshWeather() { if (ST.settings.mode !== 'vivo') { rerender(); return; } WX.status = 'loading'; rerender(); await loadLiveWeather(); rerender(); }
 
@@ -134,7 +154,8 @@ function trigger(el) {
   return false;
 }
 $root.addEventListener('click', (ev) => {
-  if (ev.target.closest('input,select,textarea,a[href]')) return;
+  if (ev.target.closest('input,select,textarea,a[href]') && !(AMP.key !== null && !ev.target.closest('.amp-open'))) return;
+  if (ampClick(ev)) return;
   const el = ev.target.closest('[data-act],[data-go]');
   if (el && $root.contains(el)) { ev.preventDefault(); trigger(el); return; }
   const ro = ev.target.closest('[data-ro]'); if (ro) showRo(ro);
@@ -145,7 +166,7 @@ $root.addEventListener('keydown', (ev) => {
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-act],[data-go]')) { ev.preventDefault(); trigger(ev.target); }
   if (ev.key === 'Enter' && ev.target.matches('[data-f="geoQ"]')) ACTS.geoSearch();
 });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ROUTE.v) go(''); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ROUTE.v && !document.querySelector('.tabs-all') && !ampClose()) go(''); });
 const UNIT = { rainBad: '%', windBad: ' km/h', feelCold: '°', feelGlove: '°' };
 $root.addEventListener('input', (ev) => { const k = ev.target.getAttribute('data-set'); if (!k || ev.target.type !== 'range') return; ST.settings[k] = +ev.target.value; const o = document.querySelector('[data-out="' + k + '"]'); if (o) o.textContent = ev.target.value + (UNIT[k] || ''); });
 $root.addEventListener('change', (ev) => {

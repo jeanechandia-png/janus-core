@@ -19,8 +19,15 @@ let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '
   ok(s.room > 200, 'hay conversación suficiente para desplazarse (' + s.room + ' px)');
   ok(s.gap < 5, 'tras redibujar se ve el último mensaje (faltan ' + s.gap + ' px)');
   s = await redraw(); ok(s.gap < 5, 'un segundo redibujado tampoco salta (faltan ' + s.gap + ' px)');
-  await p.evaluate(() => { document.getElementById('thr').scrollTop = 90; }); await p.waitForTimeout(120);
+  await p.hover('#thr'); await p.mouse.wheel(0, 90 - (await look()).top); await p.waitForTimeout(400);
   s = await redraw(); ok(Math.abs(s.top - 90) < 3, 'si estaba leyendo más arriba, se queda ahí (' + s.top + ' px)');
+  await p.evaluate(() => { location.hash = '#clima'; }); await p.waitForTimeout(300);
+  for (const r of ['#trabajo/janus', '#']) {
+    await p.evaluate((h) => { location.hash = h; }, r); await p.waitForTimeout(500); s = await look();
+    ok(s.gap < 5, 'al abrir ' + (r === '#' ? 'la portada' : 'la Sala') + ' se ve lo último (faltan ' + s.gap + ' px)');
+  }
+  await p.reload(); await p.waitForSelector('#thr'); await p.waitForTimeout(900); s = await look();
+  ok(s.gap < 5, 'al volver a abrir Janus se ve lo último (faltan ' + s.gap + ' px)');
   for (const [width, height] of [[900, 520], [1340, 620], [2680, 1240]]) { // zoom de Chrome 150 %, 100 % y 50 %
     await p.setViewportSize({ width, height }); await p.waitForTimeout(250);
     const m = await p.evaluate(() => { const a = document.getElementById('app'); a.scrollLeft = 9999; const side = a.scrollLeft + window.scrollX; a.scrollTop = 99999;

@@ -23,9 +23,9 @@ controls.append(languageControl);
 // «Mi equipo»: tarjeta con una lucecita por colaborador; al tocarla se abre «¿Cómo va el equipo?» (/work/team).
 // Tablet/escritorio: en la cabecera (la rejilla aprobada no se toca). Teléfono: tarjeta en la columna.
 const teamText = {
-  es: { states: { working: 'Trabajando', unconfirmed: 'Sesión abierta, sin señal', paused: 'En pausa', online: 'Conectado', offline: 'Desconectado' },
+  es: { close: 'Cerrar', full: 'Ver el detalle del equipo', signin: 'Toca «Identificarme» para ver a tu equipo.', unavailable: 'Ahora no se puede leer el estado del equipo. Se reintenta solo.', states: { working: 'Trabajando', unconfirmed: 'Sesión abierta, sin señal', paused: 'En pausa', online: 'Conectado', offline: 'Desconectado' },
     since: (t) => `desde las ${t}`, seen: (m) => `visto hace ${m} min`, attention: (n) => (n === 1 ? '1 asunto requiere atención' : `${n} asuntos requieren atención`) },
-  nl: { states: { working: 'Aan het werk', unconfirmed: 'Sessie open, geen signaal', paused: 'Gepauzeerd', online: 'Online', offline: 'Offline' },
+  nl: { close: 'Sluiten', full: 'Teamdetails bekijken', signin: 'Log in om je team te zien.', unavailable: 'De teamstatus is nu niet beschikbaar. We proberen het vanzelf opnieuw.', states: { working: 'Aan het werk', unconfirmed: 'Sessie open, geen signaal', paused: 'Gepauzeerd', online: 'Online', offline: 'Offline' },
     since: (t) => `sinds ${t}`, seen: (m) => `${m} min geleden gezien`, attention: (n) => (n === 1 ? '1 punt vraagt aandacht' : `${n} punten vragen aandacht`) },
 };
 const team = mountTeamPanel({
@@ -77,9 +77,6 @@ install.textContent = uiLabel('founder', 'install');
 install.setAttribute('data-app-install', '');
 accessList.append(install);
 // Una sola selección decide qué NEXO aparece y qué voz reproduce su respuesta.
-try {
-  if (!localStorage.getItem('janus.assistant.voice') && localStorage.getItem('janus.founder.nexo') === 'nexo-femenino') selectAssistantVoice('melanie');
-} catch { /* sin almacenamiento */ }
 const nexoChoice = () => selectedAssistantVoice() === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
 const robot = document.createElement('button');
 robot.type = 'button'; robot.textContent = 'JANUS 02 NEXO · 3D';

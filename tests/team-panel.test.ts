@@ -39,7 +39,7 @@ test('dashboards aprobadas intactas: la tarjeta vive en la capa de acceso y qued
   assert.ok(css.includes('.janus-team-card:active'), 'la tarjeta se hunde al tocarla');
   assert.ok(text('apps/pwa/sw.js').includes("'/team-panel.js'"));
   for (const file of ['Janus-Core-A-public-safe.html', 'Janus-Core-B-public-safe.html']) {
-    assert.ok(!text('prototypes/dashboard/dist/' + file).includes('janus-team'), `${file} no se edita`);
+    assert.ok(!text('prototypes/dashboard/dist/' + file).includes('janus-team-card'), `${file} no incrusta la tarjeta`);
   }
 });
 

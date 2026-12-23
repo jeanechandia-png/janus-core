@@ -55,7 +55,7 @@ function vCasos(M, X, sub) {
     '<div class="note mono">Privado: solo tú. ' + (CASOS.meta && CASOS.meta.encryptedAtRest ? 'Guardado cifrado en JANUS.' : 'Atención: sin clave de bóveda, se guarda sin cifrar.') + '</div>');
   const alerts = (sel.alerts || []).filter((a) => !a.acknowledgedAt);
   const na = sel.nextAction;
-  const center = panel('', '📌', ft('Estado'), esc(sel.category),
+  const center = panel('amp-detail', '📌', ft('Estado'), esc(sel.category),
     '<div class="rdh"><b class="serif big2">' + esc(sel.title) + '</b></div>' +
     '<div class="kv">' + [['🚦', 'Estado', esc(sel.statusLabel)], ['🕒', 'Última actualización', casosWhen(sel.updatedAt)], ['📡', 'Vigilancia de Gmail', mon[0] + (sel.monitoring.lastCheckedAt ? ' · ' + casosWhen(sel.monitoring.lastCheckedAt) : '')], sel.thread ? ['👤', 'Destinataria', esc(sel.thread.counterpart.name || sel.thread.counterpart.email)] : null, sel.thread ? ['✉', 'Enviado', casosWhen(sel.thread.sentAt)] : null].filter(Boolean).map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + r[2] + '</b></div>').join('') + '</div>' +
     (sel.monitoring.state !== 'active' && sel.monitoring.detail ? '<div class="note mono rdw">' + esc(sel.monitoring.detail) + '</div>' : '') +

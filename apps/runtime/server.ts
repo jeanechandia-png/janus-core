@@ -4060,7 +4060,12 @@ function serveStatic(pathname: string, response: ServerResponse): void {
     ? join(dashboardRoot, 'lego/janus-creature-slot/janus-creature-slot.js')
     : pathname === '/vision-gesture.js'
       ? fileURLToPath(new URL('../../packages/modules/vision-gesture/src/index.js', import.meta.url))
-      : '';
+      : pathname === '/icons-3d/map.json'
+        ? join(dashboardRoot, 'lego/janus-gold/icon-map.json')
+        // Objetos 3D compartidos por las PWA: solo nombre simple .webp, sin rutas.
+        : /^\/icons-3d\/[a-z0-9-]{1,40}\.webp$/.test(pathname)
+          ? join(dashboardRoot, 'lego/janus-gold/assets/obj', pathname.slice('/icons-3d/'.length))
+          : '';
   const path = exact || join(root, requested);
   if ((!exact && !path.startsWith(root)) || !existsSync(path)) {
     response.writeHead(404);
@@ -8696,7 +8701,7 @@ const server = createServer(async (request, response) => {
   if (request.method === 'GET' && url.pathname === '/api/voice/profiles') {
     try {
       requireFounderAuthority(request);
-      json(response, 200, { ok: true, defaultProfile: 'janus', ttsConfigured: Boolean(configuredTtsGateway), usage: voiceTtsRouting.elevenlabs?.usage() ?? null,
+      json(response, 200, { ok: true, defaultProfile: 'melanie', ttsConfigured: Boolean(configuredTtsGateway), usage: voiceTtsRouting.elevenlabs?.usage() ?? null,
         profiles: assistantVoiceProfiles.map(profile => ({ id: profile.id, label: profile.label,
           configured: ttsProviderSetting === 'elevenlabs' ? Boolean(profile.providerVoiceId) : Boolean(ttsBaseUrl) })) });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }

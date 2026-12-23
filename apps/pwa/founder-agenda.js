@@ -1,8 +1,9 @@
 // JANUS · recordatorios del Founder en las dashboards A/B. Usa la agenda ya existente del Core (/api/work/agenda):
 // los mismos elementos que se crean hablando con Janus. No guarda una segunda agenda en el navegador.
-// Avisos: con la app abierta, en pantalla y con la voz del dispositivo; con la app cerrada, notificación (Web Push).
+// Avisos: con la app abierta, en pantalla y con la voz oficial (la del aparato, solo sin conexión); con la app cerrada, notificación (Web Push).
 import { authHeaders, sessionToken } from './founder-session.js';
 import { currentLanguage } from './language-buttons.js';
+import { speakOfficial } from './assistant-voice.js';
 
 const TEXT = {
   es: { title: 'Recordatorios', what: '¿Qué te recuerdo?', date: 'Día', time: 'Hora', repeat: 'Repetir', once: 'Una vez', daily: 'Cada día', weekly: 'Cada semana',
@@ -155,8 +156,7 @@ export function mountFounderAgenda() {
     alerts.append(card);
     try {
       navigator.vibrate?.([200, 100, 200]);
-      const speech = new SpeechSynthesisUtterance(`${t('say')}: ${item.text}`);
-      speech.lang = 'es-ES'; speechSynthesis.speak(speech);
+      void speakOfficial(`${t('say')}: ${item.text}`);
     } catch { /* sin voz del dispositivo: queda el aviso en pantalla */ }
   }
   async function watch() {

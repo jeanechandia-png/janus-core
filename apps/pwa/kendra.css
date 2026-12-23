@@ -214,6 +214,29 @@ nav.tabs button[aria-current="page"]{background:var(--soft);font-weight:700;colo
   .app nav.tabs button span{transform:none!important}
 }
 
+/* ===== Iconografía 3D única (misma biblioteca de la dashboard) y CTA con relieve en todas las pantallas ===== */
+.i3d{position:relative;display:inline-block;inline-size:1.5em;block-size:1.5em;vertical-align:-.38em;margin-inline-end:.2em;line-height:0;flex:none;animation:i3dFloat 4.6s ease-in-out infinite;animation-delay:var(--ji-d,0s)}
+.i3d img{display:block;inline-size:100%;block-size:100%;object-fit:contain;filter:drop-shadow(0 2px 2px #160b0680) drop-shadow(0 5px 4px #29160245)}
+.i3d::after{content:"";position:absolute;inset:0;pointer-events:none;-webkit-mask:var(--ji) center/contain no-repeat;mask:var(--ji) center/contain no-repeat;
+  background:linear-gradient(112deg,transparent 40%,#fff5 46%,#fffe 50%,#fff5 54%,transparent 60%) 130% 0/260% 100% no-repeat;animation:i3dGlint 5.2s ease-in-out infinite;animation-delay:var(--ji-d,0s)}
+@keyframes i3dFloat{0%,100%{transform:translateY(3%)}50%{transform:translateY(-6%)}}
+@keyframes i3dGlint{0%,55%{background-position:130% 0}85%,100%{background-position:-60% 0}}
+.avatar .i3d,.iconbtn .i3d,nav.tabs .i3d,.icons .i3d{margin:0;vertical-align:0}
+.avatar .i3d{inline-size:82%;block-size:82%}.iconbtn .i3d{inline-size:36px;block-size:36px}.icons .i3d{inline-size:40px;block-size:40px}
+.card h2 .i3d,.card h3 .i3d{inline-size:1.7em;block-size:1.7em}
+.app nav.tabs button span:not(.i3d){inline-size:44px;block-size:44px;background:none;border:0;box-shadow:none;filter:none;transform:none}
+.app nav.tabs button span.i3d{inline-size:42px;block-size:42px;background:none;border:0;box-shadow:none;filter:none;transform:none;border-radius:0}
+/* Todos los botones comparten relieve, borde de luz y texto de alto contraste; el color lo pone el tema. */
+.app button.primary,.sheet button.primary,.lock button.primary,.pair button.primary{color:#fff!important;font-weight:800;text-shadow:0 1px 2px #0009;border:1px solid #ffffffa6;
+  background:radial-gradient(ellipse at 50% -12%,#ffffffa8 0,#ffffff38 18%,transparent 40%),linear-gradient(180deg,color-mix(in srgb,var(--accent) 82%,#fff),color-mix(in srgb,var(--accent) 78%,#000) 48%,color-mix(in srgb,var(--accent) 44%,#000));
+  box-shadow:inset 0 3px 2px #ffffff94,inset 0 -5px 8px #0006,0 2px 0 color-mix(in srgb,var(--accent) 50%,#000),0 5px 0 color-mix(in srgb,var(--accent) 34%,#000),0 9px 14px #0005}
+.app button:not(.primary):not(.who):not(.creature-btn):not(nav.tabs button):not(.janus-language-button),.sheet button:not(.primary),.lock button:not(.primary){color:#2a1a4d;font-weight:700;border:1px solid #fff;
+  background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--soft) 88%,#fff) 46%,color-mix(in srgb,var(--accent) 34%,#fff));
+  box-shadow:inset 0 2px 1px #fff,inset 0 -4px 6px color-mix(in srgb,var(--accent) 26%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 0 color-mix(in srgb,var(--accent) 60%,#000),0 8px 12px #0003}
+.app button:active,.sheet button:active,.lock button:active{transform:translateY(3px)!important;box-shadow:inset 0 4px 8px #0005,0 1px 0 #0006}
+.muted,.who small,.list li small{color:#4d4468}
+@media(prefers-reduced-motion:reduce){.i3d,.i3d::after{animation:none}.i3d::after{display:none}}
+
 /* 24-nov: la app infantil canónica aprovecha la pantalla Samsung, sin cambiar su token ni sus datos. */
 .kid-home-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .kid-home-grid>.card{--kid-ring:linear-gradient(115deg,#15cda2,#f7c844,#f568a8,#8c66ee,#15cda2);border:3px solid transparent!important;background:linear-gradient(150deg,#fff,#f2ecfc) padding-box,var(--kid-ring) border-box!important;box-shadow:inset 0 1px 1px #fff,0 8px 16px #7353a226!important}

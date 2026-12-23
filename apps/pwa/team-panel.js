@@ -4,7 +4,7 @@ import { authHeaders, sessionToken } from './founder-session.js';
  * «Mi equipo» en la dashboard del CEO (A/B): una tarjeta con una lucecita por colaborador.
  * Tablet/escritorio: tarjeta compacta en la cabecera (la rejilla aprobada va completa, no se toca).
  * Teléfono: tarjeta a ancho completo en la columna, bajo los accesos rápidos.
- * Al tocarla se hunde y abre «¿Cómo va el equipo?» (/work/team).
+ * Al tocarla abre una ventana con cada persona y su estado; el detalle completo (/work/team) solo se ofrece si está instalado.
  *
  * Luces (servidor: packages/core/src/work-presence.ts):
  *   working verde · unconfirmed verde hueco · paused ámbar · online azul · offline gris
@@ -55,6 +55,7 @@ function lamp(member) {
 export function mountTeamPanel({ back, labels }) {
   const href = teamHref(back);
   const compact = el('a', 'janus-team-panel b3d jh-cta'); compact.href = href;
+  const icon = () => { const i = el('img', 'jtp-icon'); i.src = '/icons-3d/users.webp'; i.alt = ''; i.decoding = 'async'; return i; };
   const card = el('a', 'janus-team-card'); card.href = href;
   let data = null;
 
@@ -87,14 +88,14 @@ export function mountTeamPanel({ back, labels }) {
     if (data) {
       for (const m of data.members.slice(0, 6)) lamps.append(lamp(m));
       if (data.members.length > 6) lamps.append(el('span', 'jtp-more', '+' + (data.members.length - 6)));
-      if (!data.members.length) lamps.append(el('span', 'jtp-none', '—'));
+      if (!data.members.length) lamps.append(el('span', 'jtp-none', l.empty));
     } else lamps.append(el('span', 'jtp-go', '›'));
     lamps.append(badge());
-    compact.replaceChildren(el('span', 'jtp-title', l.title), lamps);
+    compact.replaceChildren(icon(), el('span', 'jtp-title', l.title), lamps);
 
     // Tarjeta (teléfono): una fila por persona.
     const head = el('span', 'jtp-head');
-    head.append(el('span', 'jtp-title', l.title), badge(), el('span', 'jtp-go', '›'));
+    head.append(icon(), el('span', 'jtp-title', l.title), badge(), el('span', 'jtp-go', '›'));
     const rows = el('span', 'jtp-rows');
     if (!data) rows.append(el('span', 'jtp-empty', l.open));
     else if (!data.members.length) rows.append(el('span', 'jtp-empty', l.empty));
@@ -115,6 +116,35 @@ export function mountTeamPanel({ back, labels }) {
     } catch { data = null; }
     paint();
   }
+  let dialog = null;
+  function paintDialog() {
+    if (!dialog) return;
+    const l = labels(), rows = el('div', 'jtp-list');
+    if (!sessionToken()) rows.append(el('p', '', l.signin));
+    else if (!data) rows.append(el('p', '', l.unavailable));
+    else if (!data.members.length) rows.append(el('p', '', l.empty));
+    else for (const m of data.members) {
+      const row = el('div', 'jtp-row'), who = el('span', 'jtp-who');
+      who.append(el('b', '', m.name), el('small', '', detail(l, m))); row.append(lamp(m), who); rows.append(row);
+    }
+    if (data?.attention) rows.append(el('p', 'jtp-att', l.attention(data.attention)));
+    dialog.querySelector('.jtp-list').replaceWith(rows);
+  }
+  async function open(event) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault(); if (dialog) return;
+    const l = labels();
+    dialog = el('dialog', 'janus-3d-dialog janus-team-dialog');
+    const head = el('div', 'jtp-dhead'), close = el('button', '', '✕ ' + l.close); close.type = 'button'; close.addEventListener('click', () => dialog.close());
+    head.append(icon(), el('h2', '', l.title), close);
+    const full = el('a', 'jtp-full', l.full); full.href = href; full.hidden = true;
+    dialog.append(head, el('div', 'jtp-list'), full);
+    dialog.addEventListener('close', () => { dialog.remove(); dialog = null; });
+    document.body.append(dialog); dialog.showModal(); paintDialog();
+    void refresh().then(paintDialog);
+    if (sessionToken()) fetch(href, { method: 'HEAD', cache: 'no-store' }).then((r) => { full.hidden = !r.ok; }).catch(() => {});
+  }
+  compact.addEventListener('click', open); card.addEventListener('click', open);
   paint();
   void refresh();
   const timer = setInterval(refresh, REFRESH_MS);

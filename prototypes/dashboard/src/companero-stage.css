@@ -59,6 +59,7 @@
 /* Portada Founder aprobada el 24-nov (opción 2). Unidades físicas relativas al viewport,
    no al factor reducido del dashboard histórico. Solo afecta a la portada de tablet. */
 /* Solo vertical: el brillo del fondo (.stage::before) es más ancho que la pantalla y abría un lateral vacío. */
+.stage.janus-home-layout::before,.stage.janus-home-layout::after{position:fixed!important}
 .stage.janus-home-layout{display:block!important;padding:0!important;overflow:hidden auto!important;height:100dvh!important;top:0!important}
 .jh-shell{--jh-text:#f4eee5;--jh-muted:#d7caba;--jh-surface:linear-gradient(150deg,#2b2d37,#171922 80%);--jh-edge:#b5a17b;--jh-shadow:#0008;
  color:var(--jh-text);font:clamp(16px,1.5vw,21px)/1.35 system-ui,sans-serif;min-height:100dvh;display:grid;grid-template-rows:auto minmax(260px,1.3fr) minmax(225px,1fr) auto;gap:12px;padding:16px;box-sizing:border-box}
@@ -236,9 +237,6 @@
   #view :is(.vb-chatbots,.vb-prioridades,.vb-familia,.vb-janus) :is(.pb,.hbr,.ml .who){
     font:600 18px/1.35 var(--janus-reading-face)
   }
-}
-@media (any-pointer:coarse) {
-  #view img.ji3{animation:none}
 }
 
 /* Acabado de los objetos de oro existentes; el brillo no cambia la geometría ni tapa controles. */

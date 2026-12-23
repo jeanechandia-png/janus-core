@@ -14,6 +14,7 @@ import { createApprovedStage, createApprovedAssetControls, initApprovedPresence,
 import { configureCharacterSync } from './character-sync.js';
 import { mountLanguageButtons, uiLabel, currentLanguage, kidText, kidNotice, kidError } from './language-buttons.js';
 import { mountGuardianAngel } from './guardian-angel-ui.js';
+import { mountIcons3d } from './icons-3d.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 
 const kt=value=>kidText(value);
@@ -23,7 +24,7 @@ const PREF_KEY = 'kendra.prefs.v1';
 const ICONS = ['🦄', '🐙', '🦊', '🐱', '🐼', '🐸', '🐰', '🦋', '🌟', '🌈', '🎀', '🚀', '🎵', '🧸', '🍓', '🐬'];
 const THEMES = { lila: '#7b5cff', menta: '#1f9d6b', sol: '#e08a00', oceano: '#1c7ed6', rosa: '#d6336c' };
 const FEED_LABEL = { oferta: '🏷️ Oferta', evento: '🎪 Evento', peli: '🎬 Peli', producto: '🛍️ Producto', plan: '🗺️ Plan' };
-const TABS = [['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Charla'], ['dia', '📒', kt('Mi día')], ['ver', '▶️', kt('Ver')], ['casa', '💡', 'Casa'], ['cosas', '⭐', 'Mis cosas'], ['rezar', '🙏', kt('Oraciones')], ['school', '', 'School'], ['baile', '', kt('Baile')]];
+const TABS = [['inicio', '🏠', 'Inicio'], ['chat', '💬', 'Charla'], ['dia', '📒', kt('Mi día')], ['ver', '▶️', kt('Ver')], ['casa', '💡', 'Casa'], ['cosas', '⭐', 'Mis cosas'], ['rezar', '🙏', kt('Oraciones')], ['school', '🎒', 'School'], ['baile', '🎵', kt('Baile')]];
 
 const app = document.querySelector('#app');
 // Misma respuesta táctil que las tarjetas JANUS: iluminación local sin enviar datos,
@@ -809,4 +810,5 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Personajes 3D: la tablet recibe solo lo que el Founder aprobó (y retira lo que luego rechace).
 configureCharacterSync({ audience: 'kid', headers: () => (token ? { authorization: `Bearer ${token}` } : {}) });
 void initApprovedPresence();
+void mountIcons3d(document.body); // misma iconografía 3D que la dashboard del Founder
 start();

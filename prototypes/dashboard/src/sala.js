@@ -72,15 +72,13 @@ function vTrabajo(M, X, sub) {
     '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="Escribe a Janus sobre ' + esc(P.n) + '…" aria-label="Mensaje para Janus">' + esc(UI.draft) + '</textarea>' +
     (UI.micMsg ? '<div class="mmsg mono">' + esc(UI.micMsg) + '</div>' : '') + '</div>' +
     '<span class="mic m3' + (UI.listening ? ' on' : '') + '" data-3d="mic" data-id="mic-cmp" data-tapact="mic" role="button" aria-label="' + (UI.listening ? 'Detener dictado' : 'Hablar') + '"><img class="j3d-fb" src="' + IMG.mic + '" alt=""></span>' +
-    '<span class="gsend"' + act('send', '', 'Enviar') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 5 5l4 7-4 7Z" fill="#1c1003" stroke="#FFF3C4" stroke-width=".6" stroke-linejoin="round"/></svg></span></div>';
+    '<span class="gsend btn" role="button" tabindex="0"' + act('send', '', 'Enviar') + '>' + esc(ft('Enviar')) + '</span></div>';
   const center = '<section class="cd chat"><div class="chd"><span class="bb m">' + P.e + '</span><div><b class="serif gld">' + esc(P.n) + '</b><div class="mono dim">' + (P.amb === 'p' ? '🏠 personal' : '🏢 empresa') + ' · ' + PGRP_TXT[P.grp] + '</div></div>' + stateBlock(false) + '</div>' + thread + composer +
     '<div class="note mono">' + (typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected() ? 'Conectado a JANUS CORE local. Las órdenes se validan y auditan en el núcleo; operaciones sensibles requieren la aprobación y autenticación correspondientes. El acceso a datos depende de los adaptadores configurados.' : modelLive() ? 'Vista previa con proveedor de lenguaje externo; JANUS CORE no está conectado. No se ejecutan acciones administrativas.' : 'Vista previa sin núcleo: los resultados simulados se indican como tales. Para operar, abre el dashboard junto al servidor local JANUS CORE.') + '</div></section>';
   const prs = P.real === 'prs' ? '<div class="sb mono">' + esc(ft("PR abiertos · real")) + '</div>' + REAL.prs.slice(0, 4).map((p) => '<a class="li2 lnk" href="https://github.com/jeanechandia-png/janus-core/pull/' + p[0] + '" target="_blank" rel="noopener"><b class="mono">#' + p[0] + '</b><span>' + esc(p[1]) + '</span>' + pill(p[2] ? 'borrador' : 'listo', p[2] ? '' : 'g') + '</a>').join('') : '';
-  const right = '<div class="col3">' + panel('jsp', '⚙', ft('Estado de Janus'), 'gíralo con el dedo', '<div class="j3bot" data-3d="bot" data-id="bot-sala" role="img" aria-label="Robot de Janus"><img class="j3d-fb" src="' + GOLD.o.bot + '" alt="">' + (typeof avatarGear === 'function' ? avatarGear() : '') + '</div>' + stateBlock(true) + (typeof avatarPanel === 'function' ? avatarPanel() : '') +
-    '<div class="sts">' + Object.keys(JSTATE).map((k) => '<span class="stt' + (k === UI.js ? ' on' : '') + '" data-k="' + k + '"' + act('jsDemo', k, JSTATE[k][0]) + '><i></i>' + JSTATE[k][0] + '</span>').join('') + '</div>' +
-    '<label class="tgl mono"><input type="checkbox" data-set="robot"' + (robotOn() ? ' checked' : '') + '>' + esc(ft(" Mini-Jano al generar la respuesta")) + '</label>') +
+  const right = '<div class="col3">' + panel('jsp', '⚙', ft('Estado de Janus'), '', '<div class="j3bot" data-3d="bot" data-id="bot-sala" role="img" aria-label="Robot de Janus"><img class="j3d-fb" src="' + GOLD.o.bot + '" alt=""></div>' + stateBlock(true) + avatarButton()) +
     panel('pjc', P.e, ft('Proyecto'), PGRP_TXT[P.grp], '<div class="kv">' + [['🏷', 'Estado declarado', P.decl ? P.decl + ' · Jean 13-oct' : 'Por confirmar'], ['📌', 'Grupo', PGRP_TXT[P.grp] + ' · propuesta'], ['⏭', 'Siguiente paso', P.next], ['🐙', 'Repositorio', P.repo || '—']].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + esc(r[2]) + '</b></div>').join('') + '</div>' + prs) + '</div>';
-  return frame('trabajo', sub, M, '<div class="sala" data-js="' + UI.js + '">' + left + center + right + '</div>');
+  return frame('trabajo', sub, M, '<div class="sala" data-js="' + UI.js + '">' + left + center + right + '</div>' + avatarPanel());
 }
 
 function vInicio(M, X) {
@@ -99,7 +97,7 @@ VIEWS.inicio = vInicio;
 let SIM = [];
 const clearSim = () => { SIM.forEach(clearTimeout); SIM = []; };
 const later = (ms, fn) => SIM.push(setTimeout(() => { fn(); if (ROUTE.v === 'trabajo' || ROUTE.v === 'inicio' || !ROUTE.v) { rerender(); scrollThread(); } }, ms));
-function scrollThread() { const t = document.getElementById('thr'); if (t) t.scrollTop = t.scrollHeight; }
+function scrollThread() { const t = document.getElementById('thr'); if (!t) return; if (typeof openThreadAtEnd === 'function') openThreadAtEnd(); else t.scrollTop = t.scrollHeight; }
 const modelLive = () => typeof JanusGateway !== 'undefined' && JanusGateway.live();
 /** Instrucciones de Janus para el modelo: el modelo es un adaptador, la identidad y las reglas son de Janus. */
 function janusSystem(P) {

@@ -37,7 +37,7 @@ test('JANUS reuses original 3D object first, original polished material second, 
   assert.match(code, /GOLD\.o && GOLD\.o\[EMO_OBJ\[e\]\]/);
   assert.match(code, /GOLD\.i && GOLD\.i\[ICON_KEYS\[e\]\]/);
   assert.match(code, /ji-relief/);
-  const mockGold = { o: { bot: 'data:image/webp;base64,AAA' },
+  const mockGold = { m: { '🤖': 'bot' }, o: { bot: 'data:image/webp;base64,AAA' },
     i: { droplet: 'data:image/webp;base64,BBB' } };
   const run = (gold: unknown) => runInNewContext(code +
     '\n;({ iconSvg, ICON_KEYS, EMO_OBJ, ICONS })', { GOLD: gold }) as
