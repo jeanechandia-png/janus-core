@@ -178,6 +178,8 @@ import {
   isInviteCodeShape,
   publicOperatorInvite,
 } from '../../packages/core/src/operator-invite.js';
+import { parseEcosystemOrder } from '../../packages/core/src/ecosystem.js';
+import { EcosystemRuntime, supervised } from './ecosystem-runtime.js';
 import { nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
 import { buildPushRequest, loadVapidKeys, localDateTime, validatePushSubscription } from '../../packages/core/src/web-push.js';
 import {
@@ -2987,6 +2989,41 @@ function homeSteps(command: string, runId: string, principal: AuthorityPrincipal
   } }];
 }
 
+// El ecosistema: productos reales del titular, su estado y los cambios que pide por voz, texto o pantalla.
+const ecosystem = new EcosystemRuntime({
+  configPath: process.env.JANUS_ECOSYSTEM_CONFIG?.trim() || fileURLToPath(new URL('../../config/ecosystem.json', import.meta.url)),
+  ...(dbPath === ':memory:' ? {} : { historyPath: join(dirname(dbPath), 'ecosystem-changes.json') }),
+  gateway: toolGateway,
+  token: async (service) => (await credentialBroker.accessToken(service)) ?? (service === 'github' ? undefined : credentialBroker.accessToken(`${service}-release`)),
+  configured: (service) => credentialConfigured(service) || (service !== 'github' && credentialConfigured(`${service}-release`)),
+  voiceReady: () => ttsProviderSetting === 'elevenlabs' && Boolean(configuredTtsGateway) && environmentCredentials.configured('elevenlabs') && assistantVoiceProfiles.every((profile) => profile.providerVoiceId),
+  modelReady: () => configuredModelProviderIds.length > 0,
+  storeToken: async (service, token) => {
+    if (!credentialVault) throw new Error('Falta la configuración de Janus en este dispositivo.');
+    await credentialVault.put({ service, kind: 'long-lived-token', accessToken: token });
+    await refreshVaultCache();
+    if (service === 'github' || service === 'hostinger' || service === 'vercel') capabilities.setState(service, 'available');
+  },
+  authorize: (operation, principal) => {
+    const decision = evaluateAuthority(principal, { id: `authority_instruction_${randomUUID()}`, principalId: principal.id, source: 'authenticated_human', authenticated: true, instruction: operation, requestedAt: new Date().toISOString() }, operation);
+    if (!decision.allowed) throw new Error('Eso solo lo hago cuando me lo pide su dueño.');
+    return decision.auditHash;
+  },
+  requestApproval: (input) => approvalQueue.request(input).outcome,
+});
+
+/** Órdenes sobre los productos. Solo la sesión del Founder: una voz reconocida como de otra persona no toca sus webs. */
+function ecosystemSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const order = parseEcosystemOrder(command, ecosystem.products, { isKnowledgeChange: isKnowledgeChangeRequest });
+  if (!order) return null;
+  return [{ id: 'ecosystem', label: 'Tu ecosistema', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const say = async (text: string) => { await emit('artifact.updated', text, { preview: text }); };
+    await say(!principal ? 'Para ver o cambiar tus productos necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Tus productos solo los muevo cuando me lo pide su dueño.' : await ecosystem.run(order, { runId, principal, say }));
+  } }];
+}
+
 const homeStateLine = (name: string, state: HomeThingState | undefined) => `${name}: ${!state?.online ? 'sin conexión' : [state.on === undefined ? '' : state.on ? 'encendido' : 'apagado',
   state.temp === undefined ? '' : `a ${String(state.temp).replace('.', ',')}°`, state.current === undefined ? '' : `(hay ${String(state.current).replace('.', ',')}°)`].filter(Boolean).join(' ') || 'conectado'}`;
 
@@ -3738,6 +3775,7 @@ function startRun(
         const planningText = interpretation.interpretedText;
         steps = reminderSteps(planningText, runId, authorityContext?.principal)
           ?? homeSteps(planningText, runId, authorityContext?.principal)
+          ?? ecosystemSteps(planningText, runId, authorityContext?.principal)
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
       } catch (error) {
         const resolution = runBlockerResolutions.get(runId);
@@ -6483,6 +6521,25 @@ const server = createServer(async (request, response) => {
       if (error instanceof Error && error.name === 'TuyaError') json(response, 502, { ok: false, error: error.message });
       else json(response, authErrorStatus(error), authErrorBody(error));
     }
+    return;
+  }
+
+  // El ecosistema y sus conexiones. Los cambios entran como orden (/api/command) para compartir aprobación e historial.
+  if (request.method === 'GET' && url.pathname === '/api/ecosystem') {
+    try { requireFounderAuthority(request); json(response, 200, { ok: true, ...(await ecosystem.snapshot(url.searchParams.get('refresh') === '1')) }); }
+    catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+  if (request.method === 'POST' && url.pathname === '/api/ecosystem/connections') {
+    try {
+      requireFounderAuthority(request);
+      const body = await readJson(request);
+      try {
+        const result = await ecosystem.connect(body.id, body.key), again = result.restart && supervised();
+        json(response, 200, { ok: true, restarting: again, message: result.message + (again ? ' Janus se reinicia solo en unos segundos.' : result.restart ? ' Cierra y vuelve a abrir Janus para usarla.' : '') });
+        if (again) setTimeout(() => process.exit(0), 1200);
+      } catch (error) { json(response, 422, { ok: false, error: error instanceof Error ? error.message : 'No se pudo conectar.' }); }
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
     return;
   }
 

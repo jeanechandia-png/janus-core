@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Pestañas de detalle ===== */
-const FOUNDER_NL = Object.freeze({
+const FOUNDER_NL = Object.freeze({"Mi ecosistema":"Mijn ecosysteem",
 "Sin nombre":"Naamloos",
 "Cargando…":"Laden…",
 "Las solicitudes son privadas: solo se muestran con JANUS encendido y tu sesión iniciada.":"Aanvragen zijn privé: alleen zichtbaar wanneer JANUS draait en je bent ingelogd.",

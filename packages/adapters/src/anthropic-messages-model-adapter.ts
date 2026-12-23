@@ -35,7 +35,7 @@ export class AnthropicMessagesModelAdapter implements ModelGateway {
     this.apiKey = options.apiKey;
     this.tokenProvider = options.tokenProvider;
     this.anthropicVersion = options.anthropicVersion?.trim() || '2023-06-01';
-    this.maxTokens = options.maxTokens ?? 4096;
+    this.maxTokens = options.maxTokens ?? 16_000;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -59,11 +59,11 @@ export class AnthropicMessagesModelAdapter implements ModelGateway {
       if (last.role === 'user') last.content += '\n\nRespond with a single valid JSON object only.';
     }
 
+    // Sin temperature/top_p/top_k: los modelos actuales los rechazan con un 400.
     const body: JsonRecord = {
       model: this.model,
       max_tokens: this.maxTokens,
       messages,
-      temperature: request.temperature ?? 0,
       ...(system ? { system } : {}),
     };
     const response = await this.fetchImpl(`${this.baseUrl}/v1/messages`, {
@@ -90,6 +90,7 @@ export class AnthropicMessagesModelAdapter implements ModelGateway {
       .filter((block): block is JsonRecord => Boolean(block) && typeof block === 'object' && (block as JsonRecord).type === 'text')
       .map((block) => String(block.text ?? ''))
       .join('');
+    if (payload.stop_reason === 'refusal') throw new Error('Claude declined this request');
     if (!text) throw new Error('Claude response did not contain text content');
     const usage: Record<string, number> = {};
     if (payload.usage && typeof payload.usage === 'object') {

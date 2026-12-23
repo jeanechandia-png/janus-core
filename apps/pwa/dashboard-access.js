@@ -11,6 +11,7 @@ import { registerWithAutoUpdate } from './pwa-update.js';
 import { mountFounderHomeData } from './founder-home-data.js';
 import { mountFounderAgenda } from './founder-agenda.js';
 import { mountFounderCasa } from './founder-casa.js';
+import { mountFounderEcosystem } from './founder-ecosystem.js';
 
 // Core owns the session. This adds approved medallions to the ACTUAL A/B header,
 // not a second navigation bar floating over Janus or Kendra's 3D scene.
@@ -41,6 +42,8 @@ const team = mountTeamPanel({
 controls.prepend(team.compact);
 // «Aprobar»: visible solo si hay acciones en pausa esperando la decisión del CEO (cola de aprobaciones existente).
 const approvals = mountApprovalChip();
+// Janus acaba de pedir algo en el chat: «Aprobar» aparece enseguida, sin esperar al siguiente repaso.
+window.addEventListener('janus:core-answer', () => setTimeout(() => void approvals.refresh(), 900));
 controls.prepend(approvals.element);
 // El CTA de la portada real abre esta misma cola, nunca las decisiones ficticias del preview.
 document.addEventListener('click', event => {
@@ -115,6 +118,13 @@ reminders.type = 'button';
 reminders.textContent = uiLabel('founder', 'reminders', 'Recordatorios');
 reminders.addEventListener('click', () => { menu.open = false; void agenda.open(); });
 accessList.prepend(reminders);
+// Los productos reales y las claves que los abren: todo desde aquí, sin salir de la dashboard.
+const ecosystem = mountFounderEcosystem();
+for (const [id, key, label] of [['links', 'connections', 'Conexiones'], ['products', 'ecosystem', 'Mi ecosistema']]) {
+  const entry = document.createElement('button'); entry.type = 'button'; entry.textContent = uiLabel('founder', key, label);
+  entry.addEventListener('click', () => { menu.open = false; ecosystem.open(id); });
+  accessList.prepend(entry);
+}
 // Gestos con la mano (tablet): se carga y abre la cámara SOLO al tocar; vuelve a tocar para apagar.
 // Mismo motor LEGO vision-gesture que el escritorio; las acciones quedan dentro de esta página.
 const gestures = document.createElement('button');

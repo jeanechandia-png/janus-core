@@ -1,0 +1,197 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { EcosystemToolAdapter, type SiteCheck } from '../../packages/adapters/src/ecosystem-tool-adapter.js';
+import type { AuthorityPrincipal } from '../../packages/core/src/authority.js';
+import type { ApprovalOutcome, ApprovalRequestInput } from '../../packages/core/src/approval-queue.js';
+import { validateEcosystem, type EcosystemOrder, type EcosystemProduct } from '../../packages/core/src/ecosystem.js';
+import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gateway.js';
+
+/**
+ * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
+ * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
+ */
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model';
+export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
+
+export interface EcosystemRuntimeOptions {
+  configPath: string;
+  /** Historial de cambios; sin ruta (pruebas en memoria) no se guarda en disco. */
+  historyPath?: string;
+  gateway: DefaultToolGateway;
+  token: (service: string) => Promise<string | undefined>;
+  configured: (service: string) => boolean;
+  voiceReady: () => boolean;
+  modelReady: () => boolean;
+  storeToken: (service: string, token: string) => Promise<void>;
+  /** Autoridad auditada para una operación; lanza si quien la pide no puede. */
+  authorize: (operation: string, principal: AuthorityPrincipal) => string;
+  requestApproval: (input: ApprovalRequestInput) => Promise<ApprovalOutcome>;
+  fetchImpl?: typeof fetch;
+}
+
+interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (text: string) => Promise<void> }
+
+const STATUS_FRESH_MS = 60_000;
+const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where: string; steps: string }> = [
+  { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key.' },
+  { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
+  { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
+  { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
+  { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
+];
+
+export class EcosystemRuntime {
+  readonly products: EcosystemProduct[];
+  readonly adapter: EcosystemToolAdapter;
+  private readonly checks = new Map<string, SiteCheck>();
+  private readonly fetchImpl: typeof fetch;
+  private history: EcosystemChange[] = [];
+  private checking: Promise<void> | null = null;
+  private busy = false;
+
+  constructor(private readonly options: EcosystemRuntimeOptions) {
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.products = validateEcosystem(JSON.parse(readFileSync(options.configPath, 'utf8')));
+    this.adapter = new EcosystemToolAdapter({ products: this.products, fetchImpl: this.fetchImpl, tokenProvider: (service) => options.token(service) });
+    options.gateway.register(this.adapter);
+    try { if (options.historyPath && existsSync(options.historyPath)) this.history = (JSON.parse(readFileSync(options.historyPath, 'utf8')) as EcosystemChange[]).slice(-50); } catch { /* historial ilegible: se empieza otro */ }
+  }
+
+  private async refresh(ids: readonly string[], force = false): Promise<void> {
+    const due = this.products.filter((product) => ids.includes(product.id) && (force || Date.now() - Date.parse(this.checks.get(product.id)?.checkedAt ?? '1970-01-01') > STATUS_FRESH_MS));
+    await Promise.all(due.map(async (product) => { this.checks.set(product.id, await this.adapter.check(product)); }));
+  }
+
+  /** Lo que la pantalla necesita, sin claves ni rutas internas. */
+  async snapshot(force = false): Promise<Record<string, unknown>> {
+    this.checking ??= this.refresh(this.products.map((product) => product.id), force).finally(() => { this.checking = null; });
+    await this.checking;
+    return {
+      products: this.products.map((product) => {
+        const check = this.checks.get(product.id), last = this.history.filter((item) => item.productId === product.id).at(-1);
+        return { id: product.id, name: product.name, icon: product.icon, kind: product.kind, url: product.url, up: check?.up ?? null, ms: check?.ms ?? null, checkedAt: check?.checkedAt ?? null,
+          editable: Boolean(product.repo), publishes: product.publish.type !== 'manual', ...(product.publish.type === 'manual' ? { note: product.publish.note } : {}), ...(last ? { last } : {}) };
+      }),
+      connections: this.connections(),
+    };
+  }
+
+  connections(): Array<Record<string, unknown>> {
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : this.options.configured(item.id) }));
+  }
+
+  async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
+    if (order.type === 'ask') return order.message;
+    if (order.type === 'status') {
+      const list = order.productId ? this.products.filter((item) => item.id === order.productId) : this.products;
+      await this.refresh(list.map((item) => item.id), true);
+      const line = (product: EcosystemProduct) => { const check = this.checks.get(product.id)!; return check.up ? `${product.name}: en línea.` : `${product.name}: no responde${check.status ? ` (error ${check.status})` : ''}.`; };
+      const down = list.filter((product) => !this.checks.get(product.id)!.up);
+      if (order.productId) return line(list[0]!) + (down.length ? '' : ` ${list[0]!.url}`);
+      return down.length ? `${list.length - down.length} de ${list.length} en línea. ${down.map(line).join(' ')}` : `Tus ${list.length} productos están en línea: ${list.map((product) => product.name).join(', ')}.`;
+    }
+    const product = this.products.find((item) => item.id === order.productId)!;
+    if (order.type === 'open') return `${product.name}: ${product.url}`;
+    // Un cambio a la vez: dos publicaciones simultáneas podrían pisarse.
+    if (this.busy) return 'Estoy terminando otro cambio. En cuanto acabe, vuelve a pedírmelo.';
+    this.busy = true;
+    try {
+      if (order.type === 'refresh') return await this.execute(product, 'cache.refresh', {}, `Limpiar la memoria de ${product.name}`, context, () => `${product.name}: lista. Quien entre ahora ve la última versión.`);
+      if (order.type === 'release') {
+        if (product.publish.type !== 'vercel') return this.adapter.releaseNote(product);
+        return await this.execute(product, 'site.deploy', {}, `Publicar otra vez ${product.name} desde su código`, context, () => `${product.name}: publicado y en línea.`);
+      }
+      const last = this.history.filter((item) => item.productId === product.id).at(-1);
+      if (order.type === 'undo' && !last) return `No tengo ningún cambio mío guardado en ${product.name}.`;
+      const wanted = order.type === 'change' ? { from: order.from, to: order.to } : { from: last!.to, to: last!.from };
+      await context.say(`Busco «${wanted.from}» en ${product.name}…`);
+      const change = await this.adapter.prepare(product, wanted.from, wanted.to);
+      const where = change.live.length ? `${change.pages || change.live.length} ${(change.pages || change.live.length) === 1 ? 'página' : 'páginas'}` : `${change.codeCount} ${change.codeCount === 1 ? 'lugar' : 'lugares'}`;
+      const label = `${product.name}: «${change.from}» → «${change.to}» · ${where}${change.shared ? ' · texto compartido con la otra barbería' : ''}${product.publish.type === 'manual' ? ' · se guarda en el código, sin publicar' : ''}`;
+      await context.say(`${label}. Toca «Aprobar» para hacerlo.`);
+      return await this.execute(product, 'text.publish', { from: change.from, to: change.to }, label, context, (output) => {
+        const published = output.published === true;
+        this.remember({ at: new Date().toISOString(), productId: product.id, from: change.from, to: change.to, published });
+        return published ? `Hecho y comprobado en Internet: ${product.name} ya dice «${change.to}».` : `Guardado en el código de ${product.name}, todavía sin publicar. ${String(output.note ?? '')}`.trim();
+      });
+    } catch (error) { return error instanceof Error ? error.message : 'No pude hacerlo ahora.'; } finally { this.busy = false; }
+  }
+
+  private async execute(product: EcosystemProduct, action: string, input: Record<string, unknown>, label: string, context: OrderContext, done: (output: Record<string, unknown>) => string): Promise<string> {
+    const operation = `ecosystem.${action}`, authorityDecisionHash = this.options.authorize(operation, context.principal);
+    if (action !== 'cache.refresh') {
+      const outcome = await this.options.requestApproval({ runId: context.runId, actionId: `${action}:${product.id}`, label, tool: 'ecosystem', operation, risk: 'high', reversible: action === 'text.publish', target: new URL(product.url).host });
+      if (!outcome.approved) return outcome.status === 'expired' ? 'Pasó el tiempo sin tu aprobación: no cambié nada.' : 'De acuerdo, no cambié nada.';
+    }
+    const result = await this.options.gateway.execute({ tool: 'ecosystem', action, input: { ...input, productId: product.id }, idempotencyKey: `${context.runId}:${action}:${product.id}`, authorization: { privileged: true, authorityDecisionHash } },
+      async (progress) => { if (progress.phase === 'progress' && progress.message) await context.say(progress.message); });
+    if (!result.ok) return `${product.name}: ${result.error ?? 'no pude hacerlo ahora.'}`;
+    this.checks.delete(product.id);
+    return done((result.output ?? {}) as Record<string, unknown>);
+  }
+
+  private remember(change: EcosystemChange): void {
+    this.history = [...this.history, change].slice(-50);
+    const path = this.options.historyPath; if (!path) return;
+    try { mkdirSync(dirname(path), { recursive: true, mode: 0o700 }); const temp = `${path}.${process.pid}.tmp`; writeFileSync(temp, JSON.stringify(this.history, null, 2), { mode: 0o600 }); renameSync(temp, path); } catch (error) { console.warn(`Ecosystem history: ${error instanceof Error ? error.message : 'error'}`); }
+  }
+
+  /** Comprueba la clave contra el servicio real y solo entonces la guarda. `restart`: hace falta reiniciar para usarla. */
+  async connect(id: unknown, rawKey: unknown): Promise<{ message: string; restart: boolean }> {
+    const key = typeof rawKey === 'string' ? rawKey.trim() : '';
+    if (!CONNECTIONS.some((item) => item.id === id)) throw new Error('Esa conexión no existe.');
+    if (!/^[\x21-\x7e]{16,600}$/.test(key)) throw new Error('La clave pegada no tiene el formato correcto.');
+    const probe = async (url: string, headers: Record<string, string>) => { try { return await this.fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); } };
+    const bearer = { authorization: `Bearer ${key}`, 'user-agent': 'janus-core' };
+    if (id === 'github') {
+      const repos = [...new Set(this.products.flatMap((product) => product.repo ?? []))];
+      const seen = await Promise.all(repos.map(async (repo) => (await probe(`https://api.github.com/repos/${repo}`, bearer)).ok));
+      if (!seen.some(Boolean)) throw new Error('GitHub no aceptó la clave.');
+      const missing = repos.filter((_repo, index) => !seen[index]).map((repo) => repo.split('/')[1]);
+      if (missing.length) throw new Error(`La clave no ve estos repositorios: ${missing.join(', ')}. Créala con acceso a todos.`);
+      await this.options.storeToken('github', key); return { message: 'GitHub conectado.', restart: false };
+    }
+    if (id === 'hostinger') {
+      const response = await probe('https://developers.hostinger.com/api/hosting/v1/websites?per_page=100', bearer); if (!response.ok) throw new Error('Hostinger no aceptó la clave.');
+      const domains = new Set(((await response.json()) as { data?: Array<{ domain: string }> }).data?.map((item) => item.domain));
+      const missing = this.products.flatMap((product) => (product.publish.type === 'hostinger' && !domains.has(product.publish.domain) ? [product.name] : []));
+      if (missing.length) throw new Error(`Esa cuenta no tiene: ${missing.join(', ')}.`);
+      await this.options.storeToken('hostinger', key); return { message: 'Hostinger conectado.', restart: false };
+    }
+    if (id === 'vercel') {
+      if (!(await probe('https://api.vercel.com/v2/teams?limit=1', bearer)).ok) throw new Error('Vercel no aceptó la clave.');
+      await this.options.storeToken('vercel', key); return { message: 'Vercel conectado.', restart: false };
+    }
+    const tablet = new URL('../../scripts/tablet/', import.meta.url);
+    if (id === 'voice') {
+      const voice = await import(new URL('connect-voice.mjs', tablet).href) as { findVoices: (key: string, fetchImpl: typeof fetch) => Promise<{ melanie: string; jean: string }>; connectVoice: (input: Record<string, unknown>) => Promise<unknown> };
+      await voice.connectVoice({ ...(await voice.findVoices(key, this.fetchImpl)), key, fetchImpl: this.fetchImpl });
+      return { message: 'Voces comprobadas: Melanie y la tuya.', restart: true };
+    }
+    const response = await probe('https://api.anthropic.com/v1/models?limit=100', { 'x-api-key': key, 'anthropic-version': '2023-06-01' }); if (!response.ok) throw new Error('Anthropic no aceptó la clave.');
+    // Se prueba con una respuesta real mínima: una clave válida sin saldo no sirve para conversar.
+    const models = ((await response.json()) as { data?: Array<{ id: string }> }).data?.map((item) => item.id) ?? [];
+    const candidates = [...new Set([models.find((name) => name.includes('opus')), models.find((name) => name.includes('sonnet')), models[0]])].filter((name): name is string => Boolean(name));
+    let model = '', refused = 'Esa cuenta no tiene ningún modelo disponible.';
+    for (const candidate of candidates) {
+      const trial = await this.fetchImpl('https://api.anthropic.com/v1/messages', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60_000), headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: candidate, max_tokens: 1024, messages: [{ role: 'user', content: 'Responde solo: sí' }] }) }).catch(() => { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); });
+      if (trial.ok) { model = candidate; break; }
+      if (/credit|billing/i.test(await trial.text())) refused = 'La clave es correcta, pero la cuenta de Anthropic no tiene saldo.';
+    }
+    if (!model) throw new Error(refused);
+    const file = resolve(process.env.JANUS_ENV_FILE || join(process.env.JANUS_SECRETS_DIR || join(process.env.HOME || homedir(), 'janus-secrets'), 'janus.env'));
+    if (!existsSync(file)) throw new Error('Falta la configuración de Janus en este dispositivo.');
+    const { setEnvValue } = await import(new URL('configure-local.mjs', tablet).href) as { setEnvValue: (text: string, name: string, value: string) => string };
+    const temp = `${file}.${randomUUID()}.tmp`;
+    writeFileSync(temp, setEnvValue(setEnvValue(readFileSync(file, 'utf8'), 'JANUS_ANTHROPIC_API_KEY', key), 'JANUS_ANTHROPIC_MODEL', model), { mode: 0o600, flag: 'wx' }); renameSync(temp, file);
+    return { message: 'Conversación libre conectada.', restart: true };
+  }
+}
+
+/** Solo se reinicia si el supervisor de la tablet lo va a levantar de nuevo; si no, se pide hacerlo a mano. */
+export function supervised(env: NodeJS.ProcessEnv = process.env, parent = process.ppid): boolean {
+  try { return readFileSync(join(env.JANUS_DATA_DIR || join(env.HOME || homedir(), 'janus-data'), 'janus.lock', 'child'), 'utf8').trim() === String(parent); } catch { return false; }
+}

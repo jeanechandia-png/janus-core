@@ -1,3 +1,16 @@
+## 23-dic-2026 · JANUS y el ecosistema: ver, cambiar, publicar y deshacer
+
+Orden Founder (23-12): terminar JANUS y dejarlo operativo; que reconozca todo el ecosistema, interactúe, modifique y hable con la voz oficial de Melanie y la suya clonada.
+
+**Productos (8):** `config/ecosystem.json` es la única lista (web, ChatBox, IBA, RutaGo, APG, 3 Kings, JP CLIPRZ, RA Legal): dirección, repositorio, rama EN PRODUCCIÓN y vía de publicación. Si cambia la rama de producción de un producto, se actualiza aquí.
+**Órdenes (voz, texto o pantalla, mismo circuito):** «¿cómo está mi ecosistema?», «abre RutaGo», «en APG cambia “X” por “Y”», «deshaz el último cambio de APG», «limpia la caché de RutaGo», «publica IBA». Intérprete puro en `packages/core/src/ecosystem.ts`; precios, horarios y servicios de los asistentes siguen en su circuito de conocimiento validado.
+**Cambio de texto:** `packages/adapters/src/ecosystem-tool-adapter.ts` busca el texto en el código y en la web, muestra antes → después, espera «Aprobar», publica, vuelve a leer la web y guarda el commit en la misma rama sin forzar. Si algo no cuadra, repone la página. Hostinger: InfinitySeed Group, RutaGo, APG y JP. Vercel: IBA. ChatBox y 3 Kings: se guarda en el código y se dice que falta publicar en Netlify. RA Legal: solo estado y abrir.
+**Conexiones:** ☰ → «Conexiones» (`apps/pwa/founder-ecosystem.js`, `apps/runtime/ecosystem-runtime.ts`). El Founder pega cada clave una vez; se comprueba contra el servicio y no se devuelve. GitHub, Hostinger y Vercel van a la bóveda cifrada; voces y conversación libre, al archivo privado del dispositivo, con reinicio automático en la tablet. Las dos voces se encuentran solas en la cuenta de ElevenLabs (`findVoices`), sin identificadores en el repositorio.
+**Corregido:** el conector de Claude enviaba `temperature`, que los modelos actuales rechazan; el menú ☰ quedaba detrás de las tarjetas en el teléfono y se salía con el teléfono tumbado. Caché PWA v51.
+**QA:** `tests/ecosystem.test.ts` y `tests/ecosystem-runtime.test.ts` (Core real con Internet simulado: conectar, aprobar, rechazar, publicar, reponer y deshacer). Lectura probada contra las webs y repositorios reales sin escribir. Ventanas medidas en seis tamaños, A y B.
+**No comprobado:** una publicación real desde la tablet (necesita las claves del Founder) y las voces sonando en ella.
+**Siguiente:** claves en ☰ → Conexiones; alta de la casa (`connect-home.mjs`); alias propio de 3 Kings en Netlify.
+
 ## 23-dic-2026 · JANUS activo en la Samsung del Founder y primeras correcciones de uso real
 
 **Comprobado en la tablet (fotos del Founder):** actualización automática `7db06ac` → `25b94e1`, copia verificada de la base, llave del propietario registrada por primera vez, sesión «Núcleo conectado» en `/dashboard/b`, acceso directo añadido a la pantalla de inicio y recordatorio por chat guardado con la hora correcta. Termux se cerró una vez sin error de JANUS en el registro; causa no determinada (la batería ya estaba en «No optimizado»). `termux-setup-storage` no obtuvo permiso: la llave se registró pegándola en `~/llave.pem`.
