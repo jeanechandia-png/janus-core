@@ -45,8 +45,10 @@ export function mountFounderHomeData() {
   addEventListener('resize',()=>{for(const node of document.querySelectorAll('[data-home-card="prioridades"] .jh-card-body'))fit(node);});
   function paint() {
     const lang=currentLanguage('founder');
-    const valid=token && token===sessionToken() && Date.now()-checkedAt<90000;
-    const lines=homeCardLines(valid?data:null,lang);
+    const mine=token && token===sessionToken(), valid=mine && Date.now()-checkedAt<600000;
+    // Mientras Janus arranca no se dice «sin datos»: se dice lo que pasa, y lo último leído sigue a la vista.
+    const wait=mine&&!data?[lang==='nl'?'Even laden…':'Un momento, lo estoy leyendo…']:null;
+    const lines=wait?{dia:wait,prioridades:wait,ingresos:wait,clientes:wait}:homeCardLines(valid?data:null,lang);
     for(const key of cards){
       const nodes=document.querySelectorAll('[data-home-card="'+key+'"] .jh-card-body,[data-founder-live="'+key+'"]');
       for(const node of nodes){
@@ -73,8 +75,8 @@ export function mountFounderHomeData() {
     try{
       const response=await fetch('/api/founder/home-summary',{headers:authHeaders(),cache:'no-store',signal:AbortSignal.timeout(10000)});
       const body=response.ok?await response.json():null;
-      if(id===generation&&token===sessionToken()){data=body?.ok===true?body:null;checkedAt=Date.now();}
-    }catch{if(id===generation){data=null;checkedAt=0;}}
+      if(id===generation&&token===sessionToken()){if(body?.ok===true){data=body;checkedAt=Date.now();}else if(response.status===401||response.status===403)data=null;}
+    }catch{/* sin respuesta: se conserva lo último leído y se reintenta */}
     finally{if(id===generation){pending=false;paint();}}
   }
   const root=document.getElementById('app');
@@ -82,6 +84,8 @@ export function mountFounderHomeData() {
   document.addEventListener('janus:language-changed',paint);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
   document.addEventListener('janus:founder-session-changed',()=>void refresh());
+  let coreUp=false;
+  addEventListener('janus:core-health',()=>{const up=Boolean(window.JanusGateway?.coreConnected?.());if(up&&!coreUp)void refresh();coreUp=up;});
   document.addEventListener('janus:founder-agenda-changed',()=>void refresh());
   let timer=setInterval(()=>void refresh(),30000);
   addEventListener('pagehide',()=>{clearInterval(timer);generation++;pending=false;checkedAt=0;data=null;paint();});

@@ -103,7 +103,7 @@ export function mountAssistantVoiceControls(host) {
   addEventListener('janus:voice-profile', refresh);
   addEventListener('pagehide', stopAssistantVoice);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopAssistantVoice(); });
-  window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter };
+  window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter, level: () => player.level() };
   // Sin la clave de voz Janus hablaría con la voz del aparato: la portada lo dice y ofrece conectarla.
   const check = async () => {
     if (!sessionToken()) return;

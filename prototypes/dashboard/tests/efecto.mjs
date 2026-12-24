@@ -29,7 +29,7 @@ const out = [], skin = process.argv[2] || 'b';
 let b;
 try {
   configureLocal(env); await start();
-  b = await chromium.launch({ args: ['--no-sandbox'] });
+  b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 740 }, hasTouch: true, locale: 'es-ES', acceptDownloads: true });
   await ctx.route('**/*', (r) => (r.request().url().startsWith(origin + '/') ? r.continue() : r.abort()));
   const p0 = await ctx.newPage(); await p0.goto(origin + '/'); await p0.locator('#founderLinkButton').click();
@@ -95,7 +95,9 @@ try {
   say(await p.locator('.jh-shell textarea[data-f=msg]').inputValue() === '', 'al enviar, la caja queda vacía'); console.log('   respuesta a «hola»: ' + (await p.locator('.jh-thread .msg.ja').last().textContent().catch(() => 'NINGUNA')));
   if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '-viva.png' });
   await stop(); await send('hola otra vez'); await p.waitForFunction(() => /apagado/.test(document.querySelector('.jh-thread .msg.ja:last-child')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
-  const text = await p.locator('.jh-shell').innerText(); say(!/Failed to fetch/.test(text) && /apagado/.test(await p.locator('.jh-thread .msg.ja').last().textContent()), 'núcleo apagado: el chat lo explica'); say(/apagado/.test(await p.locator('.jh-state').textContent()) && await p.locator('.jh-state').isVisible(), 'núcleo apagado: la portada lo dice');
+  // La respuesta espera hasta 45 s por si JANUS solo se está actualizando; después explica qué hacer.
+  await p.waitForFunction(() => /abre la app Termux/.test([...document.querySelectorAll('.jh-thread .msg.ja')].at(-1)?.textContent || ''), null, { timeout: 60000 }).catch(() => {});
+  const text = await p.locator('.jh-shell').innerText(); say(!/Failed to fetch/.test(text) && /abre la app Termux/.test(await p.locator('.jh-thread .msg.ja').last().textContent()), 'núcleo apagado: el chat lo explica'); say(/apagado/.test(await p.locator('.jh-state').textContent()) && await p.locator('.jh-state').isVisible(), 'núcleo apagado: la portada lo dice');
   if (process.env.FOTO) await p.screenshot({ path: process.env.FOTO + '-apagado.png' });
   console.log('   estado: ' + await p.locator('.jh-who').innerText());
   await start(); say(await p.waitForFunction(() => /conectado/.test(document.querySelector('.jh-state')?.textContent || ''), null, { timeout: 40000 }).then(() => true, () => false), 'al volver el núcleo, la portada se recupera sola'); console.log('   estado: ' + await p.locator('.jh-who').innerText());

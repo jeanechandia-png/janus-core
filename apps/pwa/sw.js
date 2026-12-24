@@ -69,6 +69,7 @@ const SHELL = [
   '/language-art/espana.webp.b64',
   '/pcm-capture-worklet.js',
   '/pcm-tts-player.js',
+  '/janus-live.js',
   '/manifest.webmanifest',
   '/kendra',
   '/kendra.html',

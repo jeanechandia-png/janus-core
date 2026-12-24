@@ -26,6 +26,6 @@ const PGRP = [['todos', 'Todos'], ['activo', 'Activos'], ['pendiente', 'Pendient
 const PGRP_TXT = { activo: 'Activo', pendiente: 'Pendiente', proximo: 'Próximo' };
 const projById = (id) => PROJECTS.find((p) => p.id === id) || PROJECTS[0];
 
-const miniJano = (cls) => JanusActivity.robotSvg(cls);
+const miniJano = (cls) => JanusActivity.headHtml(cls);
 const medallion = (cls) => JanusActivity.medallionHtml(IMG.medal, cls);
 const JSTATE = { listo: ['Listo', 'Esperando tu próxima orden'], escuchando: ['Escuchando', 'Habla: Janus transcribe'], pensando: ['Pensando', 'Entiende y planifica'], ejecutando: ['Ejecutando', 'Trabajando en el proyecto'], aprobacion: ['Espera tu visto bueno', 'Necesita tu aprobación para seguir'] };

@@ -12,7 +12,7 @@ const forecast = (t) => { const H = { time: hours, temperature_2m: hours.map(() 
   const ctx = await b.newContext({ viewport: { width: 1600, height: 737 }, locale: 'es-ES' }), p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
   await ctx.addInitScript(() => sessionStorage.setItem('janus.greeted', '1'));
   let net = true, t = 11; await ctx.route(/^https?:/, (r) => (net && /open-meteo/.test(r.request().url()) ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(forecast(t)) }) : r.abort()));
-  const home = 'file://' + path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html'), card = () => p.locator('[data-home-card="clima"], .jh-card').filter({ has: p.locator('.jh-weather,.jh-empty') }).first().innerText();
+  const home = 'file://' + path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html'), card = () => p.locator('[data-home-card="clima"], .jh-card').filter({ has: p.locator('.jh-wx,.jh-empty') }).first().innerText();
   const until = async (re) => { for (let i = 0; i < 40; i++) { const text = await card().catch(() => ''); if (re.test(text)) return text; await p.waitForTimeout(100); } return card().catch(() => ''); };
   await p.goto(home); let text = await until(/11°/); ok(/11°/.test(text) && !/Sin internet/.test(text), 'con internet enseña la lectura de ahora');
   net = false; await p.reload(); text = await until(/Sin internet/); ok(/11°/.test(text) && /Sin internet · guardado \d\d:\d\d/.test(text), 'sin internet y recién abierto sigue la última lectura, con su hora: ' + text.replace(/\n+/g, ' '));

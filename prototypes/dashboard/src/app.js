@@ -46,6 +46,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) open
 addEventListener('pageshow', openThreadAtEnd);
 let VIEW_LAST = {};
 function render() {
+  // Janus puede contestar mientras se escribe: el cursor sigue donde estaba.
+  const typing = document.activeElement?.matches?.('[data-f="msg"]') ? { a: document.activeElement.selectionStart, b: document.activeElement.selectionEnd } : null;
   const M = model(), X = derived(M);
   const dash = document.getElementById('dash'), view = document.getElementById('view');
   const routeKey = ROUTE.v + '/' + ROUTE.sub;
@@ -98,6 +100,8 @@ function render() {
   fitView();
   if (sameDetail) view.querySelectorAll(scrollTargets).forEach((el, i) => { if (panes[i]) [el.scrollTop, el.scrollLeft] = panes[i]; });
   keepThreadScroll();
+  if (typing) { const box = [...document.querySelectorAll('[data-f="msg"]')].find((e) => e.offsetParent); if (box) { box.focus({ preventScroll: true }); try { box.setSelectionRange(typing.a, typing.b); } catch (e) { } } }
+  if (typeof vivoFloat === 'function') vivoFloat();
 }
 function rerender() { render(); }
 function centerTab() { const tb = document.querySelector('#view .tabs'), on = tb && tb.querySelector('.tb2.on'); if (on) { const a = tb.getBoundingClientRect(), b = on.getBoundingClientRect(); tb.scrollLeft += (b.left + b.width / 2) - (a.left + a.width / 2); } }
@@ -157,6 +161,7 @@ const ACTS = {
 };
 Object.assign(ACTS, SALA_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, REDES_ACTS, PAGOS_ACTS, CORREO_ACTS, OFERTAS_ACTS, PLANES_ACTS, ARCHIVOS_ACTS, OFFL_ACTS, AMP_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
 if (typeof slotWire === 'function') slotWire();
+setTimeout(wxLocate, 1200); document.addEventListener('visibilitychange', () => { if (!document.hidden) wxLocate(); });
 async function refreshWeather() { if (ST.settings.mode !== 'vivo') { rerender(); return; } if (!WX.live && WX.status !== 'error') { WX.status = 'loading'; wxRestore(); rerender(); } await loadLiveWeather(); rerender(); }
 
 function trigger(el) {

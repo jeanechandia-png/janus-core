@@ -133,6 +133,30 @@ function windWhen(M, w) {
   const day = (i) => { const d = Math.floor(i / 24) - M.nowDay; return d <= 0 ? ft('hoy') : d === 1 ? ft('mañana') : dateLabel(M.raw.today + Math.floor(i / 24)).split(' ').slice(0, 2).join(' ').toLowerCase(); }, h = (i) => pad2(i % 24) + ':00', next = Math.floor((w.b - 1) / 24) !== Math.floor(w.a / 24);
   return (w.a <= M.raw.nowIdx ? ft('ahora') : day(w.a) + ' ' + h(w.a)) + ' – ' + (next ? day(w.b) + ' ' : '') + h(w.b);
 }
+/** Tarjeta de la portada: lo necesario de un vistazo. Tocarla abre el detalle completo. */
+function wxHome(M) {
+  if (ST.settings.placeSrc === 'por defecto' && onCore()) { // nunca se enseña el tiempo de una ciudad que no es la suya
+    const no = UI.geoAuto === 'no';
+    return '<div class="jh-wx0"><p class="jh-empty">' + esc(ft(no ? '¿Dónde estás?' : 'Buscando dónde estás…')) + '</p><p class="jh-note">' + esc(ft(no ? 'Toca y escribe tu ciudad. Se hace una sola vez.' : 'Permite la ubicación y te enseño el tiempo de tu zona.')) + '</p></div>';
+  }
+  if (M.src !== 'vivo') return '<p class="jh-empty">' + esc(ft(WX.status === 'loading' ? 'Leyendo el tiempo…' : 'Falta internet para leer el tiempo.')) + '</p>';
+  const e = M.nowE, H = M.raw.hourly, i0 = M.raw.nowIdx, d1 = M.raw.daily[M.nowDay + 1], wind = windAhead(M)[0], gust = Math.max(e.g, e.w), soon = Math.max(...H.slice(i0, i0 + 6).map((x) => x.r));
+  const hours = [2, 4, 6, 8].map((n) => H[i0 + n]).filter(Boolean).map((x) => '<span><small>' + pad2(x.h) + ':00</small><b>' + x.t + '°</b></span>').join('');
+  return '<div class="jh-wx"><div class="wx-now"><img src="' + wxImg(e.k) + '" alt=""><strong>' + e.t + '°</strong><p><b>' + esc(ft(WX_TXT[e.k] || '')) + '</b><small>' + esc(ft('Sensación')) + ' ' + e.feel + '° · ' + esc(M.place) + '</small></p></div>' +
+    '<div class="wx-next">' + hours + (d1 ? '<span class="day"><small>' + esc(ft('mañana')) + '</small><b>' + d1.tmin + '°/' + d1.tmax + '°</b></span>' : '') + '</div>' +
+    '<p class="wx-air"><span>' + esc(ft('Viento')) + ' <b>' + e.w + '</b></span><span>' + esc(ft('Rachas')) + ' <b>' + gust + ' km/h</b></span><span>' + esc(ft('Lluvia')) + ' <b>' + soon + '%</b></span></p>' +
+    (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + '" role="status">⛺ ' + esc(ft('Hasta')) + ' ' + wind.peak + ' km/h · ' + esc(windWhen(M, wind)) + '</p>' : wxAge() ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
+}
+/** La ubicación se toma sola. Si Jean eligió una ciudad a mano, manda la suya. */
+function wxLocate() {
+  const s = ST.settings, auto = s.placeSrc === 'por defecto' || s.placeSrc === 'GPS'; if (!auto || !onCore()) return;
+  const no = () => { if (s.placeSrc === 'por defecto') { UI.geoAuto = 'no'; rerender(); } }; if (!navigator.geolocation) { no(); return; }
+  navigator.geolocation.getCurrentPosition((p) => {
+    const lat = +p.coords.latitude.toFixed(3), lon = +p.coords.longitude.toFixed(3), far = Math.abs(lat - s.lat) + Math.abs(lon - s.lon) > .03; if (ST.settings.placeSrc === 'elegida') return;
+    if (!far && ST.settings.placeSrc === 'GPS') return;
+    Object.assign(ST.settings, { lat, lon, place: ft('Tu ubicación'), placeSrc: 'GPS', mode: 'vivo' }); WX.picked = true; saveState(); refreshWeather();
+  }, no, { timeout: 15000, maximumAge: 1800000 });
+}
 function tentPanel(M) {
   if (M.src !== 'vivo') return '';
   const s = ST.settings, list = windAhead(M), T = WX.tent, top = list.some((w) => w.bad) ? 'no' : list.length ? 'wa' : 'ok', max = Math.max(0, ...M.raw.hourly.slice(M.raw.nowIdx, M.raw.nowIdx + 48).map((x) => Math.max(x.g, x.w)));

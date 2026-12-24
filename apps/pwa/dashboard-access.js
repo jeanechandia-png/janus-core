@@ -12,6 +12,8 @@ import { mountFounderHomeData } from './founder-home-data.js';
 import { mountFounderAgenda } from './founder-agenda.js';
 import { mountFounderCasa } from './founder-casa.js';
 import { mountFounderEcosystem } from './founder-ecosystem.js';
+import { selectedAssistantVoice } from './assistant-voice.js';
+import { createJanusLive } from './janus-live.js';
 
 // Core owns the session. This adds approved medallions to the ACTUAL A/B header,
 // not a second navigation bar floating over Janus or Kendra's 3D scene.
@@ -125,7 +127,7 @@ for (const [id, key, label] of [['links', 'connections', 'Conexiones'], ['produc
   entry.addEventListener('click', () => { menu.open = false; ecosystem.open(id); });
   accessList.prepend(entry);
 }
-// Gestos con la mano (tablet): se carga y abre la cámara SOLO al tocar; vuelve a tocar para apagar.
+// Gestos con la mano (tablet): se encienden solos al entrar (orden del Founder, 24-12-2026). El botón los apaga y se recuerda.
 // Mismo motor LEGO vision-gesture que el escritorio; las acciones quedan dentro de esta página.
 const gestures = document.createElement('button');
 gestures.type = 'button';
@@ -137,8 +139,22 @@ let gestureCursor = null;
 let gestureStatus = null;
 let gestureHide = 0;
 let gestureQuiet = 0;
-gestures.addEventListener('click', async () => {
-  if (gestureSession) { gestureSession.stop(); return; }
+const GESTURES_OFF = 'janus.gestures.off', GESTURES_ASKED = 'janus.gestures.asked';
+const kept = (key, value) => { try { if (value === undefined) return localStorage.getItem(key) === '1'; if (value) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch { /* sin persistencia */ } return false; };
+gestures.addEventListener('click', () => {
+  if (gestureSession) { kept(GESTURES_OFF, true); gestureSession.stop(); return; }
+  kept(GESTURES_OFF, false); void startGestures();
+});
+/** Al entrar y al volver: sin tocar nada. El permiso de la cámara se pide una sola vez. */
+async function autoGestures() {
+  if (gestureSession || gestures.disabled || document.hidden || !sessionToken() || kept(GESTURES_OFF) || !navigator.mediaDevices?.getUserMedia) return;
+  let state = 'prompt'; try { state = (await navigator.permissions.query({ name: 'camera' })).state; } catch { /* se pregunta al abrir */ }
+  if (state === 'denied' || (state === 'prompt' && kept(GESTURES_ASKED))) return;
+  kept(GESTURES_ASKED, true);
+  await lookForFounder(); // la misma cámara: primero la cara, después las manos
+  if (!gestureSession && !gestures.disabled && !document.hidden && !document.querySelector('.janus-face-dialog')) await startGestures(true);
+}
+async function startGestures(auto = false) {
   gestures.disabled = true;
   try {
     const { startTabletVision } = await import('./vision-tablet.js');
@@ -155,7 +171,7 @@ gestures.addEventListener('click', async () => {
       document.body.append(gestureStatus);
     }
     clearTimeout(gestureHide);
-    gestureStatus.hidden = false;
+    gestureStatus.hidden = auto; // si nadie lo ha pedido, no interrumpe: el estado queda en el menú
     // El indicador flotante y el estado del menú dicen lo mismo; el flotante se oculta poco después de apagar.
     // Pasados unos segundos desaparece: no debe tapar ningún dato. El estado sigue en el menú.
     const mirror = {
@@ -175,13 +191,13 @@ gestures.addEventListener('click', async () => {
     });
     if (!gestureSession) gestureHide = setTimeout(() => { gestureStatus.hidden = true; }, 6000);
     gestures.setAttribute('aria-pressed', String(Boolean(gestureSession)));
-    if (gestureSession) menu.open = false;
+    if (gestureSession) { gestureStatus.hidden = false; if (!auto) menu.open = false; }
   } catch {
     status.textContent = uiLabel('founder', 'gesturesFailed', 'No se pudieron cargar los gestos');
   } finally {
     gestures.disabled = false;
   }
-});
+}
 accessList.append(gestures);
 // «Mírame la cara» (orden del Founder, 23-12-2026): el alta se hace una vez aquí; después, una mirada breve al abrir la app.
 const faceEntry = document.createElement('button');
@@ -194,12 +210,17 @@ faceEntry.addEventListener('click', async () => {
   openFaceDialog({ headers: authHeaders, lang: () => currentLanguage('founder'), onKnown: seeFounder });
 });
 accessList.append(faceEntry);
-let founderSeen = false, faceLookedAt = 0, faceLooking = false;
+let founderSeen = false, faceLookedAt = 0, faceLooking = null;
 function seeFounder() { founderSeen = true; faceLookedAt = Date.now(); paintFounderEntry(); }
-async function lookForFounder() {
-  if (faceLooking || document.hidden || gestureSession || !sessionToken() || Date.now() - faceLookedAt < 10 * 60_000 || document.querySelector('.janus-face-dialog')) return;
-  faceLooking = true; faceLookedAt = Date.now();
-  try { const { lookAtOwner } = await import('./face-tablet.js'); if (await lookAtOwner({ headers: authHeaders })) seeFounder(); } catch { /* sin cámara o sin conexión: la entrada normal no cambia */ } finally { faceLooking = false; }
+function lookForFounder() {
+  if (faceLooking) return faceLooking;
+  if (document.hidden || gestureSession || !sessionToken() || Date.now() - faceLookedAt < 10 * 60_000 || document.querySelector('.janus-face-dialog')) return Promise.resolve(founderSeen);
+  faceLookedAt = Date.now();
+  faceLooking = (async () => {
+    try { const { lookAtOwner } = await import('./face-tablet.js'); if (await lookAtOwner({ headers: authHeaders })) seeFounder(); } catch { /* sin cámara o sin conexión: la entrada normal no cambia */ } finally { faceLooking = null; }
+    return founderSeen;
+  })();
+  return faceLooking;
 }
 // Tocar a Janus en la portada empieza a hablar con él (data-act="hablar"); su aspecto 3D se abre desde ☰.
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
@@ -277,7 +298,7 @@ async function checkFounderEntry() {
     const data = await response.json().catch(() => null);
     if (sessionToken() !== token) return;
     if (response.ok && data?.ok === true && data.principal?.id === 'founder' && data.principal.role === 'founder_director') {
-      founderVerifiedToken = token; paintFounderEntry(); void lookForFounder();
+      founderVerifiedToken = token; paintFounderEntry(); void lookForFounder().then(() => setTimeout(autoGestures, 1500));
     } else if (response.status === 401 || response.status === 403 || response.ok) {
       forgetSession(token); founderVerifiedToken = null; founderSessionChanged(); void autoEnterFounder();
     } else { founderCheckedToken = null; paintFounderEntry(); }
@@ -314,9 +335,16 @@ async function founderReady(limitMs = 12_000) {
   }
   return Boolean(sessionToken());
 }
-// JANUS olvida las sesiones al reiniciarse (también al actualizarse solo). Si rechaza la que hay, se comprueba y se entra otra vez.
-async function founderRenew() { founderCheckedToken = null; await checkFounderEntry(); return founderReady(); }
-window.JanusEntry = { ready: founderReady, renew: founderRenew };
+window.JanusEntry = {
+  ready: founderReady, look: lookForFounder,
+  open: (id) => { menu.open = false; if (id === 'approvals') approvals.open(); else ecosystem.open(id); },
+};
+// La conversación en directo: el motor vive aquí, con la sesión; las pantallas lo usan sin conocer ninguna clave.
+window.JanusLive = { create: (options) => createJanusLive({
+  headers: authHeaders, profile: selectedAssistantVoice, language: () => currentLanguage('founder'),
+  renew: async () => { document.dispatchEvent(new CustomEvent('janus:core-restarted')); await founderReady(); }, ...options,
+}) };
+document.dispatchEvent(new CustomEvent('janus:live-ready'));
 async function enterFounder(silent) {
   if (founderAuthBusy) return;
   founderAuthBusy = true; showFounderSetup = false;
@@ -332,8 +360,8 @@ async function enterFounder(silent) {
     const session = await signIn(key);
     founderVerifiedToken = session.token;
     founderCheckedToken = session.token;
-    founderNotice = ''; menu.open = false;
-    founderSessionChanged(); void lookForFounder();
+    founderNotice = ''; if (!silent) menu.open = false;
+    founderSessionChanged(); void lookForFounder().then(() => setTimeout(autoGestures, 1500));
   } catch (error) {
     const cause = authFailure(error);
     if (cause !== 'off') autoEntryBlocked = true;
@@ -377,18 +405,22 @@ document.addEventListener('visibilitychange', () => {
   founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); void noticeIfCoreIsOff();
 });
 // Janus se reinició (por ejemplo, al conectar las voces): la sesión anterior ya no vale y se vuelve a entrar sola.
-document.addEventListener('janus:core-restarted', () => { founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); });
+document.addEventListener('janus:core-restarted', () => { founderCheckedToken = null; founderVerifiedToken = null; void checkFounderEntry().then(autoEnterFounder); });
 // Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
+let menuRoute = location.hash;
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
     || document.querySelector('#dash .a2h, #dash .pvh, #dash .hd, #dash .pl-hd');
   if (!header || controls.parentElement === header) return;
   // Dashboard pages regenerate the header on navigation; reattach instead of
   // injecting another header or replacing any real dashboard DOM.
+  // Un redibujado de la misma pantalla (Janus empieza a escuchar, llega un dato) no cierra el menú que se está usando.
+  const scroll = accessList.scrollTop;
   header.append(controls);
-  menu.open = false;
+  if (menuRoute !== location.hash) menu.open = false; else accessList.scrollTop = scroll;
+  menuRoute = location.hash;
 }
 function mountTeamCard() {
   // Solo en la columna del teléfono: justo después de los accesos rápidos. Fuera de ella la tarjeta no existe.

@@ -19,7 +19,7 @@ Orden del Founder: no empezar de cero; mirar lo que ya hacen los productos de Eu
 
 ## Qué nos falta todavía
 
-- Interrumpir a Janus hablándole encima: hoy se toca «Terminar de hablar».
+- Hecho el 24-12: conversación continua, interrumpirle hablando, y abrir pantallas sin cortar la charla. Falta comprobarlo en la tablet real.
 - Resumen diario hecho por la IA con correo, agenda y pagos juntos: depende de las conexiones de cada cuenta.
 - Uso desde el iPhone fuera de casa: requiere una dirección segura (HTTPS).
 - Ingresos reales: no hay ninguna fuente de cobros conectada.
