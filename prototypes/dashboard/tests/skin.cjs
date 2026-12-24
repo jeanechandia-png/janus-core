@@ -174,7 +174,10 @@ async function contrast(page, size) {
       for (const r of [''].concat(ROUTES)) {
         let res = null;
         for (let intento = 0; intento < 2; intento++) {           // la captura puede pillar una transición: se repite una vez
-          const { ctx, page } = await open(br, FA, '?skin=b', size, r ? '#' + r : ''); await page.waitForTimeout(500);
+          const { ctx, page } = await open(br, FA, '?skin=b', size, r ? '#' + r : '');
+          // Con el equipo cargado la pantalla tarda en acabar de aparecer: se mide ya visible (si no llega a verse, falla igual).
+          await page.waitForFunction(() => { let e = document.querySelector('#view:not([hidden]) .vh') || document.querySelector('#dash > *'), op = e ? 1 : 0; for (; e && e !== document.body; e = e.parentElement) op *= +getComputedStyle(e).opacity; return op > .99; }, null, { timeout: 10000 }).catch(() => {});
+          await page.waitForTimeout(500);
           res = await contrast(page, size); await ctx.close();
           if (!res.bajo3.some((x) => x.r <= 1.05)) break;
         }
