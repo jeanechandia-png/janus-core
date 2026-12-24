@@ -243,7 +243,7 @@ const JanusGateway = (() => {
         if (turn >= 2 || !(cutOff(e) || entry) || (req.signal && req.signal.aborted)) throw e;
         if (cutOff(e) && !await waitCore(45000)) throw Object.assign(new Error(BACK), { code: 'core_off' });
         // Tras reiniciarse, la sesión anterior ya no vale: se entra otra vez sola.
-        document.dispatchEvent(new CustomEvent('janus:core-restarted')); if (window.JanusEntry) await window.JanusEntry.ready().catch(() => false);
+        if (window.document) window.document.dispatchEvent(new CustomEvent('janus:core-restarted')); if (window.JanusEntry) await window.JanusEntry.ready().catch(() => false);
       }
     }
   }
