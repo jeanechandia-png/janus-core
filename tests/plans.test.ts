@@ -30,9 +30,9 @@ test('lo pasado desaparece solo y lo descartado no vuelve', () => {
 });
 test('el clima elige el día y avisa cuando es malo', () => {
   const calm = { min: 4, max: 8, rain: 5, wind: 10 }, storm = { min: 4, max: 8, rain: 95, wind: 60 };
-  const { plans } = make({ sky: { '2026-12-24': storm, '2026-12-25': storm, '2026-12-26': storm, '2026-12-27': calm } }), all = plans.view(), outdoor = [all.a!, all.b!, ...all.more].find((plan) => !plan.indoor)!;
+  const { plans } = make({ sky: { '2026-12-24': storm, '2026-12-25': storm, '2026-12-26': storm, '2026-12-27': calm } }), all = plans.view(), outdoor = [all.a!, all.b!, ...all.more].find((plan) => plan.title === 'Feest van Licht')!;
   assert.equal(outdoor.day, '2026-12-27'); assert.match(outdoor.dayWhy, /lluvia 5 %/);
-  const bad = make({ sky: { '2026-12-24': storm } }).plans.view(); assert.match([bad.a!, bad.b!, ...bad.more].find((plan) => !plan.indoor)!.dayWhy, /Mal día para estar fuera/);
+  const bad = make({ sky: { '2026-12-24': storm } }).plans.view(); assert.match([bad.a!, bad.b!, ...bad.more].find((plan) => plan.title === 'Feest van Licht')!.dayWhy, /Mal día para estar fuera/);
 });
 test('el tren infantil: Railrunner hasta fin de año y Kids Vrij desde enero, solo en los Países Bajos y con la edad que toca', () => {
   const view = make({ today: '2027-01-04' }).plans.view(), all = [view.a!, view.b!, ...view.more];
