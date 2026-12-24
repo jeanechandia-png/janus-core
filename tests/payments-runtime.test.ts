@@ -40,3 +40,30 @@ test('el consumo de ElevenLabs se lee de verdad; sin clave no aparece', async ()
   const r = rig([], 'clave'); await r.payments.refreshUsage(true); const item = row(r, 'elevenlabs');
   assert.deepEqual([item.usage?.used, item.usage?.limit, item.live, item.next], [40, 100, true, '2027-01-09']);
 });
+
+test('Hostinger: cada suscripción con su fecha y su importe; lo que no se renueva no avisa; sin clave queda la fila general', async () => {
+  let book: string | null = null; const agenda = new Map<string, WorkAgendaItem>(), asked: string[] = []; let token: string | undefined = 'clave';
+  const payments = new PaymentsRuntime({
+    load: () => book, save: (value) => { book = value; }, today: () => '2026-12-23', calendarEvents: () => [],
+    agenda: { list: () => [...agenda.values()], upsert: (item) => { agenda.set(item.id, item); }, remove: (id) => { agenda.delete(id); }, changed: () => {} },
+    elevenLabsKey: async () => undefined, hostingerToken: async () => token,
+    fetchImpl: (async (url: string) => { asked.push(String(url)); return new Response(JSON.stringify([
+      { id: 'Abc_1', name: 'Hosting demo', status: 'active', billing_period: 1, billing_period_unit: 'year', currency_code: 'EUR', renewal_price: 1200, is_auto_renewed: true, next_billing_at: '2027-01-10T00:00:00Z' },
+      { id: 'Abc_2', name: 'Dominio demo', status: 'active', billing_period: 2, billing_period_unit: 'year', currency_code: 'EUR', renewal_price: 2000, is_auto_renewed: true, next_billing_at: '2027-02-10T00:00:00Z' },
+      { id: 'Abc_3', name: 'Prueba demo', status: 'in_trial', billing_period: 1, billing_period_unit: 'year', currency_code: 'EUR', renewal_price: 900, is_auto_renewed: false, expires_at: '2027-03-01T00:00:00Z', next_billing_at: null },
+      { id: 'Abc_4', name: 'Baja demo', status: 'cancelled' },
+    ])); }) as unknown as typeof fetch,
+  });
+  const ids = () => payments.view().items.filter((item) => item.id.startsWith('hostinger')).map((item) => item.id).sort();
+  assert.deepEqual(ids(), ['hostinger']);
+  await payments.refreshUsage(true); payments.refreshReminders();
+  assert.deepEqual(asked, ['https://developers.hostinger.com/api/billing/v1/subscriptions']);
+  assert.deepEqual(ids(), ['hostinger-abc-1', 'hostinger-abc-2', 'hostinger-abc-3']);
+  const by = (id: string) => payments.view().items.find((item) => item.id === id)!;
+  assert.deepEqual([by('hostinger-abc-1').next, by('hostinger-abc-1').amountMinor, by('hostinger-abc-1').manageUrl], ['2027-01-10', 1200, 'https://hpanel.hostinger.com/']);
+  assert.equal(by('hostinger-abc-2').amountMinor, undefined); assert.match(by('hostinger-abc-2').plan!, /€20,00 cada 24 meses/);
+  assert.equal(by('hostinger-abc-3').active, false); assert.match(by('hostinger-abc-3').plan!, /Sin renovación/);
+  assert.deepEqual([...agenda.values()].map((item) => item.date).sort(), ['2027-01-08', '2027-01-09', '2027-02-08', '2027-02-09']);
+  assert.match(payments.answer({ type: 'list', service: 'hostinger' }), /Hosting demo[\s\S]*Dominio demo/);
+  token = undefined; await payments.refreshUsage(true); assert.deepEqual(ids(), ['hostinger']);
+});

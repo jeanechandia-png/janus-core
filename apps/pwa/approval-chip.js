@@ -34,7 +34,7 @@ export function mountApprovalChip() {
   function paint() {
     const nl=currentLanguage('founder')==='nl';
     summary.querySelector('.jap-text').textContent=tr('Aprobar');
-    root.hidden = pending.length === 0 && !error && !forced;
+    root.hidden = pending.length === 0 && !forced && !(error && root.open); // un fallo pasajero no llena la cabecera
     if (root.hidden) root.open = false;
     count.textContent = verified ? String(pending.length) : '—';
     summary.setAttribute('aria-label', verified ? (nl ? `${pending.length} ${pending.length===1?'actie wacht':'acties wachten'} op jouw goedkeuring` : pending.length === 1 ? '1 acción espera tu aprobación' : `${pending.length} acciones esperan tu aprobación`) : tr('Aprobaciones sin comprobar'));

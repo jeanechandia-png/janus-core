@@ -100,6 +100,8 @@ jobs:
           cd prototypes/dashboard
           node tests/layout.cjs offline
           node tests/skin.cjs
+          node tests/portada.cjs
+          node tests/sin-red.cjs
           node tests/chat-scroll.cjs
           DASH_FILE=dist/Janus-A-Obsidiana-interactivo.html node tests/chat-scroll.cjs
           node tests/redes-pagos.cjs

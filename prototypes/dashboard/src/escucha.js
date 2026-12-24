@@ -1,0 +1,158 @@
+'use strict';
+/* ===== Escuchar a Jean · dos micrófonos con dos trabajos distintos =====
+ *  Dictar            → escribe en la caja lo que dices mientras lo dices. No envía nada: se revisa y se toca Enviar.
+ *  Hablar con Janus  → conversación a manos libres: escucha, contesta con su voz y vuelve a escuchar hasta que lo apagas.
+ * Un solo reconocimiento abierto a la vez. Chrome en Android corta cada frase, así que se vuelve a abrir solo;
+ * «aborted» y «no-speech» son parte de ese ciclo y nunca se enseñan como un fallo.
+ */
+const ESC = { mode: '', state: '', rec: null, done: '', live: '', base: '', started: 0, quick: 0, timer: 0, turn: 0 };
+const escNl = () => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } };
+const escT = (es, nl) => (escNl() ? nl : es);
+const escOn = (mode) => (mode ? ESC.mode === mode : !!ESC.mode);
+const ESC_SILENCE = 1500;
+const joinWords = (a, b) => (a && b ? a.trim() + ' ' + b.trim() : (a || b || '').trim());
+/** Android repite la frase entera en cada resultado: si uno contiene al anterior lo sustituye, no se suma. */
+function heardText(results) {
+  let out = '';
+  for (let i = 0; i < results.length; i++) {
+    const t = String(results[i][0].transcript || '').trim(); if (!t) continue;
+    const a = out.toLocaleLowerCase(), b = t.toLocaleLowerCase();
+    out = !out || b.startsWith(a) ? t : a.endsWith(b) ? out : joinWords(out, t);
+  }
+  return out;
+}
+const escHeard = () => joinWords(ESC.done, ESC.live);
+const voiceName = () => (window.JanusAssistantVoice?.selected?.() === 'janus' ? OWNER : 'Melanie');
+// Si la voz oficial no responde se dice en claro; la respuesta sigue escrita.
+document.addEventListener('janus:voice-failed', (ev) => {
+  UI.micMsg = escT('La voz de ' + voiceName() + ' no ha respondido. ', 'De stem van ' + voiceName() + ' reageerde niet. ') + (ev.detail?.message || '') + escT(' Te dejo la respuesta escrita.', ' Het antwoord staat hieronder.');
+  refreshSala();
+});
+/** Qué voz está activa, siempre a la vista. Tocarla abre el selector; si a esta tablet le falta la clave, lo dice y la abre. */
+const voiceChip = () => {
+  const V = window.JanusAssistantVoice; if (!V?.selected) return '';
+  if (V.ready === false && hasSession()) return '<button type="button" class="jh-voz off" data-janus-ecosystem="voice">' + escT('Activar la voz de ', 'Stem activeren: ') + '<b>' + voiceName() + '</b></button>';
+  return '<button type="button" class="jh-voz" data-act="voicePick">' + escT('Voz: ', 'Stem: ') + '<b>' + voiceName() + '</b></button>';
+};
+window.addEventListener('janus:voice-profile', () => rerender());
+function escTitle() {
+  if (ESC.state === 'saluda') return escT('Janus te saluda…', 'Janus begroet je…');
+  if (ESC.state === 'piensa') return escT('Janus está pensando…', 'Janus denkt na…');
+  if (ESC.state === 'habla') return escT('Janus te contesta con la voz de ', 'Janus antwoordt met de stem van ') + voiceName() + '…';
+  return ESC.mode === 'dictar' ? escT('Te escucho y lo escribo', 'Ik luister en schrijf mee') : escT('Te escucho, habla', 'Ik luister, praat maar');
+}
+/** Janus en pequeño, moviéndose, con lo que va oyendo palabra por palabra. */
+function escStrip() {
+  if (!ESC.mode) return '';
+  return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" role="status" aria-live="polite"><div class="mjw">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
+    '<span class="esc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="b3d jh-cta esc-stop" data-act="escStop">' + escT('Parar', 'Stoppen') + '</button></div>';
+}
+function escPaint() { // solo el texto: sin redibujar la pantalla en cada palabra
+  document.querySelectorAll('[data-esc-live]').forEach((p) => { p.textContent = escHeard() || '…'; p.scrollTop = p.scrollHeight; });
+  if (ESC.mode === 'dictar') { UI.draft = joinWords(ESC.base, escHeard()); document.querySelectorAll('[data-f="msg"]').forEach((ta) => { ta.value = UI.draft; ta.scrollTop = ta.scrollHeight; }); }
+}
+function escState(state) {
+  ESC.state = state; UI.listening = !!ESC.mode && state === 'escucha';
+  if (window.Janus3D) { Janus3D.state.listening = UI.listening; Janus3D.state.talking = state === 'habla' || state === 'saluda'; }
+  if (ESC.mode && state === 'escucha') UI.js = 'escuchando'; else if (UI.js === 'escuchando') UI.js = 'listo';
+  refreshSala();
+}
+const MIC_ERRORS = {
+  'not-allowed': ['El micrófono está bloqueado para Janus. Toca el candado junto a la dirección → Permisos → Micrófono → Permitir.', 'De microfoon is geblokkeerd voor Janus. Tik op het slotje naast het adres → Rechten → Microfoon → Toestaan.'],
+  'audio-capture': ['No llega sonido del micrófono. Cierra otra app que lo esté usando y vuelve a tocar.', 'Er komt geen geluid van de microfoon. Sluit een andere app die hem gebruikt en tik opnieuw.'],
+  network: ['El dictado de Chrome necesita Internet y ahora no responde. Puedes escribirme mientras tanto.', 'Dicteren in Chrome heeft internet nodig en reageert nu niet. Je kunt intussen typen.'],
+  none: ['Este navegador no transcribe la voz. Abre Janus con Chrome.', 'Deze browser zet spraak niet om. Open Janus met Chrome.'],
+  silent: ['He dejado de escuchar porque no oía nada. Toca de nuevo cuando quieras.', 'Ik luister niet meer omdat ik niets hoorde. Tik opnieuw wanneer je wilt.'],
+};
+function escStop(why) {
+  const rec = ESC.rec; ESC.turn++; ESC.rec = null; clearTimeout(ESC.timer);
+  const wasTalking = ESC.state === 'habla' || ESC.state === 'saluda';
+  if (ESC.mode === 'dictar') UI.draft = joinWords(ESC.base, escHeard());
+  Object.assign(ESC, { mode: '', done: '', live: '', base: '', quick: 0 });
+  if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (_) { } }
+  if (wasTalking) { try { window.JanusAssistantVoice?.stop(); } catch (_) { } }
+  const text = why && MIC_ERRORS[why]; UI.micMsg = text ? escT(text[0], text[1]) : '';
+  escState('');
+}
+function escListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { escStop('none'); return; }
+  const turn = ESC.turn, rec = new SR(); let heard = false, fatal = '';
+  rec.lang = escNl() ? 'nl-NL' : 'es-ES'; rec.interimResults = true; rec.continuous = !(navigator.maxTouchPoints > 0);
+  ESC.rec = rec; ESC.started = Date.now();
+  const mine = () => ESC.turn === turn && ESC.rec === rec;
+  rec.onresult = (ev) => {
+    if (!mine()) return;
+    ESC.live = heardText(ev.results); heard = heard || !!ESC.live; escPaint();
+    if (ESC.mode === 'hablar') { clearTimeout(ESC.timer); if (escHeard()) ESC.timer = setTimeout(escSubmit, ESC_SILENCE); }
+  };
+  rec.onerror = (ev) => { if (ev.error === 'service-not-allowed') fatal = 'not-allowed'; else if (MIC_ERRORS[ev.error]) fatal = ev.error; };
+  rec.onend = () => {
+    if (!mine()) return;
+    ESC.done = escHeard(); ESC.live = ''; ESC.rec = null;
+    if (fatal) { escStop(fatal); return; }
+    ESC.quick = heard || Date.now() - ESC.started > 2500 ? 0 : ESC.quick + 1;
+    if (ESC.quick > 6) { escStop('silent'); return; }
+    setTimeout(() => { if (ESC.turn === turn && ESC.mode && !ESC.rec && ESC.state === 'escucha') escListen(); }, 120 + ESC.quick * 150);
+  };
+  try { rec.start(); } catch (_) { ESC.rec = null; ESC.quick++; if (ESC.quick > 6) escStop('silent'); else setTimeout(() => { if (ESC.turn === turn && ESC.mode && !ESC.rec) escListen(); }, 400); }
+}
+/** Fin de la frase en «Hablar con Janus»: se envía sola, se espera la respuesta, se oye y se vuelve a escuchar. */
+async function escSubmit() {
+  const text = escHeard(); if (ESC.mode !== 'hablar' || !text) return;
+  const rec = ESC.rec, turn = ++ESC.turn, pid = UI.pSel, seen = chatsOf(pid).length + 1;
+  ESC.rec = null; if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (_) { } }
+  ESC.done = ''; ESC.live = text; escState('piensa'); reply(pid, text, true, true); refreshSala();
+  const mine = () => ESC.turn === turn && ESC.mode === 'hablar';
+  const answer = await escAnswer(pid, seen, mine); if (!mine()) return;
+  if (answer) { ESC.live = answer; escState('habla'); await escSay(answer); if (!mine()) return; }
+  ESC.live = '';
+  escState('escucha'); escListen();
+}
+async function escAnswer(pid, seen, mine) {
+  for (let i = 0; i < 480 && mine(); i++) {
+    const last = chatsOf(pid).at(-1);
+    if (UI.js !== 'pensando' && UI.js !== 'ejecutando' && chatsOf(pid).length > seen && last?.who === 'ja') return last.entry ? '' : last.t;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return '';
+}
+/** La voz se paga por letra: se dice lo esencial, hasta el final de una frase; el resto se lee en pantalla. */
+function escSpoken(text) {
+  const t = String(text).replace(/https?:\/\/\S+/g, '').replace(/[*_#`>|]/g, '').replace(/\s+/g, ' ').trim(); if (t.length <= 600) return t;
+  const cut = t.slice(0, 600), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > 200 ? cut.slice(0, end + 1) : cut;
+}
+/** Termina cuando deja de sonar, no cuando llega el audio: el micrófono no debe oír a Janus. */
+async function escSay(text, keep) {
+  const V = window.JanusAssistantVoice; if (!V || !V.say) return false;
+  const how = await V.say(escSpoken(text), { keep }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (how === 'official') { await wait(150); while (V.playingCharacter && V.playingCharacter()) await wait(120); return true; }
+  return false;
+}
+async function escStart(mode) {
+  if (ESC.mode === mode) { escStop(); return; }
+  if (ESC.mode) escStop();
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { escStop('none'); return; }
+  try { window.JanusAssistantVoice?.stop(); } catch (_) { }
+  const turn = ++ESC.turn; Object.assign(ESC, { mode, done: '', live: '', quick: 0, base: mode === 'dictar' ? (UI.draft || '') : '' }); UI.micMsg = '';
+  if (mode === 'hablar' && typeof greetPending === 'function' && greetPending()) {
+    escState('saluda'); await greetNow(); if (ESC.turn !== turn || ESC.mode !== mode) return;
+  }
+  escState('escucha'); escListen();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && ESC.mode) escStop(); });
+window.addEventListener('pagehide', () => { if (ESC.mode) escStop(); });
+
+/** El botón de conversación: el mismo en la portada, junto al Estado de Janus y en la cabecera de la Sala. */
+const talkLabel = () => (escOn('hablar') ? escT('Terminar de hablar', 'Gesprek stoppen') : escT('Hablar con Janus', 'Met Janus spreken'));
+const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '"><img src="' + IMG.mic + '" alt=""><span>' + talkLabel() + '</span></button>';
+const dictateButton = () => '<button type="button" class="jh-mic dict' + (escOn('dictar') ? ' on' : '') + '" data-act="mic" aria-pressed="' + escOn('dictar') + '" aria-label="' + (escOn('dictar') ? escT('Parar el dictado', 'Dicteren stoppen') : escT('Dictar: escribe lo que dices', 'Dicteren: schrijft wat je zegt')) + '"><img src="' + IMG.mic + '" alt=""><span>' + (escOn('dictar') ? escT('Parar', 'Stop') : escT('Dictar', 'Dicteren')) + '</span></button>';
+const ESC_ACTS = {
+  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); }, escStop: () => escStop(),
+  voicePick: () => setTimeout(() => {
+    const menu = document.querySelector('.jh-shell .janus-access-menu'), pick = menu?.querySelector('select[aria-label="Voz de Janus"]'); if (!pick) return;
+    menu.open = true; const list = pick.closest('.janus-access-links'); if (list) list.scrollTop = pick.offsetTop; pick.focus({ preventScroll: true });
+  }, 60),
+  greetMode: () => { ST.settings.greet = ST.settings.greet === 'manual' ? 'auto' : 'manual'; saveState(); },
+};
+Object.assign(SALA_ACTS, ESC_ACTS);

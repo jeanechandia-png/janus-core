@@ -53,6 +53,12 @@ async function start() {
   throw new Error('Runtime timeout');
 }
 
+/** El aspecto 3D se elige en ☰; tocar a Janus en la portada es para hablar con él. */
+async function openNexo(page) {
+  const menu = page.locator('.jh-shell .janus-access-menu');
+  if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+  await menu.getByRole('button', { name: /JANUS 02 NEXO/ }).click();
+}
 async function verifyTeamCta(page, skin) {
   const panel = page.locator('.jh-shell .janus-team-panel');
   await panel.waitFor({ state: 'visible' });
@@ -123,12 +129,12 @@ try {
     await page.locator('.jh-presence button[data-founder-inline]').click();
     await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
   }
-  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jean. ¿Cómo estás?');
+  assert.match(await page.locator('[data-founder-welcome]').textContent(), /^Hola, Jean, (?:buenos días|buenas tardes|buenas noches)\.$/);
   assert.equal(page.url(), origin + '/dashboard/a');
   assert.equal(context.pages().length, founderTabCount);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
-  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jean. ¿Cómo estás?');
+  assert.match(await page.locator('[data-founder-welcome]').textContent(), /^Hola, Jean, (?:buenos días|buenas tardes|buenas noches)\.$/);
   assert.equal(page.url(), origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   await verifyTeamCta(page, 'Obsidiana');
@@ -161,7 +167,7 @@ try {
     await card.waitFor();
     await card.locator('.jh-icon').evaluate(img => img.decode?.().catch(() => {}));
     assert.ok(await card.locator('.jh-icon').evaluate(img =>
-      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
+      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 30), skin + ': icono cargado y visible');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
     const more = page.locator('.jh-more');
     await more.locator('summary').click();
@@ -192,6 +198,46 @@ try {
   await page.goto(origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('iconos grandes y brillo táctil sin interferir con scroll, navegación o movimiento reducido');
+  stage = 'voice picker contrast and reconnection';
+  for (const skin of ['b','a']) {
+    await page.goto(origin + '/dashboard/' + skin); await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
+    await menu.locator('summary').click();
+    const picker = menu.locator('select[aria-label="Voz de Janus"]'); await picker.scrollIntoViewIfNeeded();
+    const look = await picker.evaluate(el => {
+      const css = getComputedStyle(el), rgb = value => value.match(/[\d.]+/g).map(Number), light = ([r,g,b]) => [r,g,b].map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126,.7152,.0722][i], 0);
+      const ink = light(rgb(css.color)), paper = rgb(css.backgroundColor), back = light(paper);
+      return { solid: (paper[3] ?? 1) === 1, ratio: (Math.max(ink, back) + .05) / (Math.min(ink, back) + .05), height: el.getBoundingClientRect().height, clipped: el.scrollWidth > el.clientWidth + 2 };
+    });
+    assert.ok(look.solid && look.ratio >= 4.5 && look.height >= 44 && !look.clipped, skin + ': selector de voz legible ' + JSON.stringify(look));
+    // Ningún botón de la cabecera corta su texto, con «Aprobar» a la vista o sin él.
+    for (const waiting of [true, false]) {
+      const cut = await page.evaluate(show => { document.querySelector('.jh-header .janus-approvals').hidden = !show;
+        return [...document.querySelectorAll('.jh-alerts > .jh-cta')].filter(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), c = b.getBoundingClientRect(); return b.offsetWidth && (t.right > c.right - 2 || t.left < c.left + 2); }).map(b => b.textContent); }, waiting);
+      assert.deepEqual(cut, [], `${skin}: cabecera sin cortar texto (Aprobar ${waiting ? 'visible' : 'oculto'})`);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/voz-${skin}-${waiting}.png` });
+    }
+    await menu.locator('summary').click();
+  }
+  {
+    // El Core se cae justo al pulsar «Conectar» y vuelve con las sesiones borradas: Janus espera, entra solo y repite.
+    const token = () => page.evaluate(() => sessionStorage.getItem('janus.founder.session'));
+    const before = await token(), sent = [];
+    const outage = async route => {
+      sent.push(route.request().headers().authorization);
+      if (sent.length > 1) return route.fulfill({ json: { ok:true, restarting:false, message:'Clave comprobada.' } });
+      await page.request.post(origin + '/api/auth/logout', { headers: { authorization: 'Bearer ' + before } });
+      return route.abort('connectionrefused');
+    };
+    await context.route('**/api/ecosystem/connections', outage);
+    await page.evaluate(() => { const go = document.createElement('button'); go.dataset.janusEcosystem = 'github'; go.id = 'abre-conexion'; document.body.append(go); go.click(); });
+    const link = page.locator('[data-link="github"]'); await link.locator('input[name=key]').fill('clave-de-muestra-123456');
+    await link.locator('button[type=submit]').click();
+    await link.locator('[data-note]').filter({ hasText:'Clave comprobada.' }).waitFor({ timeout:20000 });
+    assert.equal(sent.length, 2); assert.equal(sent[0], 'Bearer ' + before); assert.equal(sent[1], 'Bearer ' + await token()); assert.notEqual(await token(), before);
+    await context.unroute('**/api/ecosystem/connections', outage);
+    await page.getByRole('button', { name:'Cerrar', exact:true }).click(); await page.evaluate(() => document.getElementById('abre-conexion').remove());
+  }
+  ok('selector de voz legible en A y B; una conexión cortada espera, entra y se repite sola');
   stage = 'Founder speaks only on demand';
   assert.equal(await page.locator('[data-act="readLastResponse"]').count(), 0, 'sin respuesta real no se ofrecen créditos de voz');
   await page.evaluate(() => {
@@ -210,15 +256,15 @@ try {
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('Founder ofrece oír solo una respuesta de Core bajo petición, sin llamar al proveedor en la prueba');
   stage = 'Founder NEXO identity and voice';
-  await page.locator('[data-founder-robot]').click();
+  await openNexo(page);
   const nexoDialog = page.locator('dialog.janus-3d-dialog').last();
   await nexoDialog.getByRole('button', {name:'Melanie NEXO',exact:true}).click();
   assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie');
   await nexoDialog.getByRole('button', {name:'Janus NEXO',exact:true}).click();
-  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'janus');
+  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie', 'cambiar de robot no cambia la voz oficial');
   await page.keyboard.press('Escape');
   await nexoDialog.waitFor({state:'detached'});
-  ok('seleccionar el NEXO conserva emparejada la voz que responderá');
+  ok('cambiar de NEXO conserva la voz oficial de Melanie');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});
@@ -255,10 +301,11 @@ try {
     });
     const bounds = await measured.jsonValue();
     assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height, id + ': cabecera visible dentro del viewport ' + JSON.stringify(bounds));
-    assert.ok(await header.locator('.tb2 em').first().evaluate(el => {
-      const style = getComputedStyle(el);
-      return parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
-    }), id + ': pestañas con cuerpo y grosor legibles');
+    // Los datos reales pueden redibujar la cabecera mientras se mide: se espera a la medida de un elemento presente.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#view > .vh .tb2 em'), style = el && getComputedStyle(el);
+      return style && parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
+    }, null, { timeout: 5000 }).catch(() => assert.fail(id + ': pestañas con cuerpo y grosor legibles'));
     const card = page.locator('#view > .vb .cd').first();
     // Sin cajas con desplazamiento propio (orden del titular): la tarjeta muestra todo su contenido y se abre en grande al tocarla.
     assert.deepEqual(await card.evaluate(el => [el.scrollHeight <= el.clientHeight + 2, el.scrollWidth <= el.clientWidth + 2, !!el.querySelector('.amp-b')]), [true, true, true], skin + '/' + id + ': tarjeta completa y ampliable');

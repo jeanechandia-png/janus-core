@@ -48,13 +48,14 @@ export interface EcosystemRuntimeOptions {
 interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (text: string) => Promise<void> }
 
 const STATUS_FRESH_MS = 60_000;
-const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; steps: string; fields?: readonly ConnectionField[]; action?: string; /** Admite varias cuentas. */ several?: boolean }> = [
+const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; /** Una página de claves por proveedor. */ links?: ReadonlyArray<{ label: string; url: string }>; steps: string; fields?: readonly ConnectionField[]; action?: string; /** Admite varias cuentas. */ several?: boolean }> = [
   { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key. Si te pide permisos, activa «Text to Speech», «Voices» (leer) y «Agents» (leer).' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
   { id: 'vercel', name: 'Vercel', gives: 'Publicar en Infinity Business Assistant.', where: 'https://vercel.com/account/settings/tokens', steps: 'Vercel → Account Settings → Tokens → Create.' },
-  { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
+  { id: 'model', name: 'Conversación libre', gives: 'Preguntarle cualquier cosa y que busque ofertas en las tiendas. Anthropic te cobra según el uso.', where: 'https://platform.claude.com/settings/keys', steps: 'Claude Platform → API keys → Create key.' },
   { id: 'mail', name: 'Correo', gives: 'Ver todos tus buzones juntos, con tu lista prioritaria. Solo lectura: Janus no puede enviar ni borrar.', where: 'https://myaccount.google.com/apppasswords', several: true,
+    links: [{ label: 'Clave de Gmail', url: 'https://myaccount.google.com/apppasswords' }, { label: 'Clave de iCloud', url: 'https://account.apple.com/account/manage' }],
     steps: 'Uno por uno. Gmail o correo de empresa en Google: entra con ESA cuenta en el enlace de abajo, escribe «Janus» y copia las 16 letras (Google pide tener la verificación en dos pasos). iCloud: sirve una contraseña de app de account.apple.com, la misma que usaste para el calendario.',
     fields: [{ name: 'account', label: 'Correo' }, { name: 'key', label: 'Contraseña de app (16 letras)', secret: true }, { name: 'host', label: 'Servidor IMAP (solo si Janus te lo pide)', optional: true }] },
   { id: 'google', name: 'Google Calendar', gives: 'Ver tus citas de Google. Solo lectura.', where: 'https://calendar.google.com/calendar/u/0/r/settings', steps: 'En la web de Google Calendar: Configuración → elige tu calendario en la columna izquierda → «Integrar el calendario» → copia la «Dirección secreta en formato iCal».',

@@ -230,6 +230,8 @@ export class AppleCalendar {
 
 // ── Punto único para el Core ──
 export interface CalendarHubOptions {
+  /** Copia cifrada de lo último leído. */
+  offline?: { load: () => string | null; save: (value: string) => void };
   zone: string;
   /** Lo guardado en la bóveda: `google` = direcciones separadas por espacio; `iphone` = JSON {user,password}. */
   secret: (source: CalendarSource) => Promise<string | undefined>;
@@ -252,13 +254,16 @@ export class CalendarHub {
   private sent: Record<string, string> = {};
   constructor(private readonly options: CalendarHubOptions) {
     this.fetchImpl = options.fetchImpl ?? fetch;
+    // Tras un reinicio sin Internet, las citas ya leídas siguen a la vista.
+    try { const raw = options.offline?.load(); if (raw) for (const [source, feed] of Object.entries(JSON.parse(raw) as Partial<Record<CalendarSource, { events: CalendarEvent[]; at: number }>>)) if (feed) this.feeds.set(source as CalendarSource, { events: feed.events, at: feed.at, tried: 0, failed: false }); } catch { /* se vuelve a leer */ }
     try { if (options.statePath && existsSync(options.statePath)) this.sent = JSON.parse(readFileSync(options.statePath, 'utf8')) as Record<string, string>; } catch { /* se vuelve a copiar */ }
   }
 
   sources(): CalendarSource[] { return (['google', 'iphone'] as const).filter((source) => this.options.configured(source)); }
   /** Conectados que ahora no responden: se enseña lo último leído y se dice. */
   stale(): CalendarSource[] { return this.sources().filter((source) => this.feeds.get(source)?.failed); }
-  forget(source: CalendarSource): void { this.feeds.delete(source); if (source === 'iphone') { this.apple = null; } }
+  forget(source: CalendarSource): void { this.feeds.delete(source); if (source === 'iphone') { this.apple = null; } this.keep(); }
+  private keep(): void { try { this.options.offline?.save(JSON.stringify(Object.fromEntries([...this.feeds].filter(([, feed]) => feed.at).map(([source, { events, at }]) => [source, { events, at }])))); } catch { /* sin sitio: sigue en memoria */ } }
 
   private async account(): Promise<{ client: AppleCalendar; found: AppleCalendars }> {
     const key = await this.options.secret('iphone'); if (!key) throw new Error('iPhone sin conectar');
@@ -277,7 +282,7 @@ export class CalendarHub {
           const texts = await Promise.all(((await this.options.secret('google')) ?? '').split(/\s+/).filter(Boolean).map((address) => readGoogleFeed(address, this.fetchImpl)));
           events = texts.flatMap((text) => readCalendar(text, 'google', from, to, this.options.zone));
         } else { const { client, found } = await this.account(); events = await client.read(found, from, to, this.options.zone); }
-        this.feeds.set(source, { events, at: Date.now(), tried: Date.now(), failed: false });
+        this.feeds.set(source, { events, at: Date.now(), tried: Date.now(), failed: false }); this.keep();
       } catch { if (source === 'iphone') this.apple = null; this.feeds.set(source, { events: old?.events ?? [], at: old?.at ?? 0, tried: Date.now(), failed: true }); }
     })).then(() => undefined).finally(() => { this.loading = null; });
     await this.loading;

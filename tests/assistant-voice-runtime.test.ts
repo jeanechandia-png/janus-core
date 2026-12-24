@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -69,4 +69,11 @@ test('real Core serves both authenticated voice profiles and PCM without STT; ar
     tts.closeAllConnections(); await new Promise<void>(done => tts.close(() => done()));
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('si la voz falla el servidor dice el motivo en claro, sin la clave ni el texto', () => {
+  const source = readFileSync(new URL('../apps/runtime/server.ts', import.meta.url), 'utf8');
+  const body = source.slice(source.indexOf('function voiceFailureText('), source.indexOf('function createConfiguredTtsGateway('));
+  for (const code of ['budget_exhausted', 'not_configured', 'auth', 'rate_limited', 'network']) assert.ok(body.includes(`'${code}'`), code);
+  assert.doesNotMatch(body, /message|stack|apiKey/);
 });

@@ -12,6 +12,8 @@ export interface OpenMeteoOptions {
   lat: number;
   lon: number;
   timeZone: string;
+  /** Días de previsión, de 1 a 7. */
+  days?: number;
   fetchImpl?: typeof fetch;
   baseUrl?: string;
   timeoutMs?: number;
@@ -36,10 +38,10 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
   const url = new URL('/v1/forecast', base);
   url.searchParams.set('latitude', lat.toFixed(4));
   url.searchParams.set('longitude', lon.toFixed(4));
-  url.searchParams.set('hourly', 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,uv_index');
+  url.searchParams.set('hourly', 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,uv_index,wind_gusts_10m');
   url.searchParams.set('wind_speed_unit', 'kmh');
   url.searchParams.set('timezone', options.timeZone);
-  url.searchParams.set('forecast_days', '2');
+  url.searchParams.set('forecast_days', String(Math.min(7, Math.max(1, Math.floor(options.days ?? 2)))));
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8_000);
@@ -65,6 +67,7 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
   const mm = series('precipitation');
   const wind = series('wind_speed_10m');
   const uv = series('uv_index');
+  const gust = series('wind_gusts_10m');
   const num = (list: unknown[] | undefined, index: number) => (typeof list?.[index] === 'number' && Number.isFinite(list[index] as number) ? (list[index] as number) : undefined);
 
   const out: ForecastByDay = {};
@@ -78,6 +81,7 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
     const m = num(mm, index); if (m !== undefined) hour.precipMm = m;
     const w = num(wind, index); if (w !== undefined) hour.windKmh = w;
     const u = num(uv, index); if (u !== undefined) hour.uv = u;
+    const g = num(gust, index); if (g !== undefined) hour.gustKmh = g;
     (out[match[1]!] ??= []).push(hour);
   });
   return out;

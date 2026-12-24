@@ -25,23 +25,25 @@ const JanusGateway = (() => {
       return token ? { authorization: 'Bearer ' + token } : {};
     } catch (_) { return {}; }
   };
-  async function probeCore() {
+  // Una comprobación lenta no es una desconexión: con el núcleo ya verificado hacen falta dos fallos seguidos.
+  let misses = 0, probing = null;
+  const lost = (why) => { misses++; coreIssue = why; if (!coreReady || misses >= 2) coreReady = false; return coreReady; };
+  function probeCore() { return probing || (probing = probeOnce().finally(() => { probing = null; })); }
+  async function probeOnce() {
     try {
       if (!/^https?:$/.test(window.location.protocol)) { coreReady = false; return false; }
       const base = new URL(window.location.origin);
       if (coreUrl && coreUrl !== base.origin) { coreReady = false; return false; }
-      const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(3500) : undefined;
+      const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(9000) : undefined;
       const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit', signal });
       const health = await response.json();
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
-        coreReady = false; coreIssue = 'El servicio del origen no es JANUS CORE';
-        return false;
+        return lost('El servicio del origen no es JANUS CORE');
       }
-      coreUrl = base.origin; coreReady = true; coreIssue = '';
+      coreUrl = base.origin; coreReady = true; coreIssue = ''; misses = 0;
       return true;
     } catch (error) {
-      coreReady = false; coreIssue = String((error && error.message) || error).slice(0, 160);
-      return false;
+      return lost(String((error && error.message) || error).slice(0, 160));
     } finally {
       if (typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('janus:core-health'));
     }
@@ -83,7 +85,7 @@ const JanusGateway = (() => {
     const user = [...(req.messages || [])].reverse().find(m => m.role === 'user' && typeof m.content === 'string' && m.content.trim());
     if (!user) throw new Error('Falta el mensaje del usuario.');
     const signal = req.signal;
-    if (!credentials().authorization) throw new Error('Primero toca «Identificarme» y entra como Founder.');
+    if (!credentials().authorization) throw new Error('Todavía no he entrado en este dispositivo. Abre la portada y toca «Identificarme».');
     const turn = req.turn && req.turn.items.length ? req.turn : null, sent = turn ? await uploadTurn(turn, signal) : null;
     const words = turn ? turn.text.trim() || 'Te envío estos archivos. Dime qué son.' : user.content;
     const start = await fetch(coreUrl + '/api/command', {

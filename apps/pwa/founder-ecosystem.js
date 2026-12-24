@@ -1,14 +1,14 @@
 // JANUS · «Mi ecosistema» y «Conexiones» en las dashboards A/B: los productos reales, su estado, sus textos y las claves que los abren.
 // Los cambios entran como una orden normal (/api/command): misma aprobación, mismo historial que por voz. Ninguna clave se guarda en el navegador.
-import { authHeaders, sessionToken } from './founder-session.js';
+import { authHeaders, coreAnswers, sessionToken } from './founder-session.js';
 import { currentLanguage } from './language-buttons.js';
 
 const T = {
-  es: { title: 'Mi ecosistema', products: 'Productos', links: 'Conexiones', close: 'Cerrar', signin: 'Toca «Identificarme» para ver tu ecosistema.', wait: 'Comprobando…', fail: 'No pude hacerlo ahora. Inténtalo otra vez.',
+  es: { title: 'Mi ecosistema', products: 'Productos', links: 'Conexiones', close: 'Cerrar', signin: 'Toca «Identificarme» para ver tu ecosistema.', wait: 'Comprobando…', fail: 'No pude hacerlo ahora. Inténtalo otra vez.', pause: 'Janus se está reiniciando. Espero y lo intento otra vez…', gone: 'Janus no responde en este aparato. Abre Termux unos segundos y vuelve a intentarlo.', kept: 'La clave no se ha rechazado.',
     up: 'En línea', down: 'No responde', open: 'Abrir', edit: 'Cambiar texto', undo: 'Deshacer', from: 'Texto que ves ahora', to: 'Texto nuevo', go: 'Continuar', cancel: 'Cancelar', approve: 'Aprobar', reject: 'No',
     ask: 'Revísalo. Nada cambia hasta que apruebes.', symbols: 'Escribe solo texto normal, sin comillas ni símbolos < > { }.', short: 'Escribe la frase completa, no una sola palabra.', last: (item) => `Último cambio: «${item.to}»`,
     say: 'También puedes decírselo a Janus: «en RutaGo cambia “Reserva ahora” por “Pide tu taxi”».', on: 'Conectado', off: 'Sin conectar', key: 'Pega aquí la clave', connect: 'Conectar', change: 'Cambiar clave', more: 'Añadir otro', where: 'Crear la clave', again: 'Conectar de nuevo', look: 'Buscando… Mira la tele y elige «Permitir» con el mando.', secret: 'La clave se comprueba, se guarda solo en este dispositivo y no se vuelve a mostrar.', live: 'EN VIVO', count: (n, all) => `${n} de ${all} en línea` },
-  nl: { title: 'Mijn ecosysteem', products: 'Producten', links: 'Verbindingen', close: 'Sluiten', signin: 'Tik op “Inloggen” om je ecosysteem te zien.', wait: 'Controleren…', fail: 'Dat lukt nu niet. Probeer het opnieuw.',
+  nl: { title: 'Mijn ecosysteem', products: 'Producten', links: 'Verbindingen', close: 'Sluiten', signin: 'Tik op “Inloggen” om je ecosysteem te zien.', wait: 'Controleren…', fail: 'Dat lukt nu niet. Probeer het opnieuw.', pause: 'Janus start opnieuw op. Ik wacht en probeer het nog eens…', gone: 'Janus reageert niet op dit apparaat. Open Termux een paar seconden en probeer het opnieuw.', kept: 'De sleutel is niet geweigerd.',
     up: 'Online', down: 'Reageert niet', open: 'Openen', edit: 'Tekst wijzigen', undo: 'Ongedaan maken', from: 'Tekst die je nu ziet', to: 'Nieuwe tekst', go: 'Doorgaan', cancel: 'Annuleren', approve: 'Goedkeuren', reject: 'Nee',
     ask: 'Controleer het. Er verandert niets zonder jouw goedkeuring.', symbols: 'Gebruik alleen gewone tekst, zonder aanhalingstekens of de tekens < > { }.', short: 'Typ de hele zin, niet één woord.', last: (item) => `Laatste wijziging: “${item.to}”`,
     say: 'Je kunt het Janus ook zeggen (in het Spaans): “en RutaGo cambia…”.', on: 'Verbonden', off: 'Niet verbonden', key: 'Plak hier de sleutel', connect: 'Verbinden', change: 'Sleutel wijzigen', more: 'Nog een toevoegen', where: 'Sleutel maken', again: 'Opnieuw verbinden', look: 'Zoeken… Kijk naar de tv en kies “Toestaan” met de afstandsbediening.', secret: 'De sleutel wordt gecontroleerd, alleen op dit apparaat bewaard en niet meer getoond.', live: 'LIVE', count: (n, all) => `${n} van ${all} online` },
@@ -39,14 +39,33 @@ function el(tag, props = {}, ...children) {
   node.append(...children.filter((child) => child !== null && child !== undefined)); return node;
 }
 async function api(path, body) {
-  const response = await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { ...authHeaders(), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(90000) });
+  const response = await send(path, body);
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.ok === false) throw new Error(response.status === 422 && data.error ? data.error : tr().fail);
   return data;
 }
+/** Sin respuesta del Core el navegador dice «Failed to fetch»: aquí se traduce a algo que se entienda. */
+async function send(path, body) {
+  try { return await fetch(path, { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { ...authHeaders(), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(90000) }); }
+  catch (error) { throw error?.name === 'TypeError' ? Object.assign(new Error(tr().gone), { offline: true }) : new Error(tr().fail); }
+}
+/** Espera a que el Core vuelva (hasta 90 s) y renueva la sesión: al reiniciarse, la anterior ya no vale. */
+async function coreBack() {
+  for (let turn = 0; turn < 30; turn += 1) {
+    if (await coreAnswers()) { await renewSession(); return true; }
+    await new Promise((next) => setTimeout(next, 3000));
+  }
+  return false;
+}
+async function renewSession() {
+  const token = sessionToken(), alive = token && await fetch('/api/auth/session', { cache: 'no-store', headers: authHeaders() }).then((response) => response.status !== 401, () => true);
+  if (alive) return;
+  document.dispatchEvent(new CustomEvent('janus:core-restarted')); // la entrada automática de siempre (dashboard-access.js)
+  for (let turn = 0; turn < 40 && (!sessionToken() || sessionToken() === token); turn += 1) await new Promise((next) => setTimeout(next, 250));
+}
 
 export function mountFounderEcosystem() {
-  let data = null, dialog = null, body = null, tab = 'products', editing = '', linking = '', loading = null, run = null;
+  let data = null, dialog = null, body = null, tab = 'products', editing = '', linking = '', loading = null, run = null, busy = '';
   const notes = new Map(); // estado por fila: se conserva al repintar
 
   async function load(force = false) {
@@ -93,12 +112,19 @@ export function mountFounderEcosystem() {
     const sent = { id: link.id };
     for (const input of form.querySelectorAll('input')) { sent[input.name] = input.value; if (input.type === 'password') input.value = ''; }
     if (!link.action && !sent.key?.trim()) return;
-    form.querySelector('[type="submit"]').disabled = true; notes.set(link.id, link.action ? tr().look : tr().wait); paintNote(link.id);
+    if (busy) return;
+    busy = link.id; form.querySelector('[type="submit"]').disabled = true; notes.set(link.id, link.action ? tr().look : tr().wait); paintNote(link.id);
     try {
-      const result = await api('/api/ecosystem/connections', sent); notes.set(link.id, result.message); if (!link.several) linking = ''; document.dispatchEvent(new CustomEvent('janus:connected', { detail: link.id }));
-      if (result.restarting) { paint(); for (let turn = 0; turn < 30; turn += 1) { await new Promise((next) => setTimeout(next, 3000)); if (turn > 0 && (await fetch('/health', { cache: 'no-store' }).catch(() => ({ ok: false }))).ok) break; } }
-    } catch (error) { notes.set(link.id, error.message); paint(); return; }
-    await load();
+      // Comprobar y guardar una clave se puede repetir sin efecto doble; por eso aquí, y solo aquí, se reintenta.
+      const result = await api('/api/ecosystem/connections', sent).catch(async (error) => {
+        if (!error.offline) throw error;
+        notes.set(link.id, tr().pause); paintNote(link.id);
+        if (!await coreBack()) throw error;
+        return api('/api/ecosystem/connections', sent);
+      }); notes.set(link.id, result.message); if (!link.several) linking = ''; document.dispatchEvent(new CustomEvent('janus:connected', { detail: link.id }));
+      if (result.restarting) { paint(); await new Promise((next) => setTimeout(next, 4000)); await coreBack(); }
+    } catch (error) { busy = ''; notes.set(link.id, error.offline && sent.key ? `${error.message} ${tr().kept}` : error.message); paint(); return; }
+    busy = ''; await load();
   }
 
   const button = (label, name, onclick, extra = {}) => el('button', { type: 'button', textContent: label, 'aria-label': `${label}: ${name}`, onclick, ...extra });
@@ -130,9 +156,9 @@ export function mountFounderEcosystem() {
       el('div', { className: 'janus-eco-tx' }, el('strong', { textContent: name }), el('small', { className: link.connected ? 'ok' : '', textContent: link.connected ? t.on : t.off }), el('small', { textContent: nl?.[1] ?? link.gives })),
       open ? null : el('div', { className: 'janus-eco-act' }, button(link.connected ? (link.several ? t.more : link.action ? t.again : t.change) : t.connect, name, () => { linking = link.id; notes.delete(link.id); paint(); }, link.connected ? {} : { className: 'go' })),
       open ? el('form', { className: 'janus-eco-form', autocomplete: 'off', onsubmit: (event) => { event.preventDefault(); void connect(link, event.currentTarget); } },
-        el('p', { textContent: link.steps }), link.where ? el('a', { href: link.where, target: '_blank', rel: 'noopener', textContent: t.where, 'aria-label': `${t.where}: ${name}` }) : null,
+        el('p', { textContent: link.steps }), link.links ? el('div', { className: 'janus-eco-act' }, ...link.links.map((item) => el('a', { href: item.url, target: '_blank', rel: 'noopener', textContent: item.label }))) : link.where ? el('a', { href: link.where, target: '_blank', rel: 'noopener', textContent: t.where, 'aria-label': `${t.where}: ${name}` }) : null,
         ...fields.map((field) => el('label', {}, el('span', { textContent: nl?.[3]?.[field.name] ?? field.label }), el('input', { name: field.name, type: field.secret ? 'password' : 'text', required: !field.optional, autocomplete: 'off', spellcheck: false, autocapitalize: 'off' }))),
-        el('div', { className: 'janus-eco-act' }, el('button', { type: 'submit', className: 'go', textContent: link.action ? nl?.[2] ?? link.action : t.connect }), button(t.cancel, name, () => { linking = ''; notes.delete(link.id); paint(); }))) : null,
+        el('div', { className: 'janus-eco-act' }, el('button', { type: 'submit', className: 'go', disabled: Boolean(busy), textContent: link.action ? nl?.[2] ?? link.action : t.connect }), button(t.cancel, name, () => { linking = ''; notes.delete(link.id); paint(); }))) : null,
       note(link.id));
   }
   function paint() {
@@ -164,7 +190,7 @@ export function mountFounderEcosystem() {
     document.body.append(dialog); dialog.showModal(); paint(); void load(true).then(() => { body?.querySelector('form')?.scrollIntoView({ block: 'nearest' }); });
   }
   document.addEventListener('click', (event) => { const target = event.target.closest?.('[data-janus-ecosystem]'); if (target) { event.preventDefault(); open(target.dataset.janusEcosystem || 'products'); } });
-  document.addEventListener('janus:founder-session-changed', () => { data = null; notes.clear(); if (dialog || document.querySelector('[data-eco-live]')) void load(); });
+  document.addEventListener('janus:founder-session-changed', () => { data = null; if (!busy) notes.clear(); if (dialog || document.querySelector('[data-eco-live]')) void load(); });
   document.addEventListener('janus:language-changed', paint);
   let last = 0;
   const root = document.getElementById('app');

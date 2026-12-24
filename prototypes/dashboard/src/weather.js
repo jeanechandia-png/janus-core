@@ -75,22 +75,72 @@ function parseOpenMeteo(j, place) {
 }
 
 const WX = { status: 'idle', err: '', live: null, ex: exampleRaw() };
+/* Internet va y viene: la última previsión buena se queda guardada y se lee con la hora de ahora. Nunca se vuelve al ejemplo por un corte. */
+const WX_KEY = 'janus.wx.last', wxSame = (v, s) => !!v && Math.abs(v.lat - s.lat) < .02 && Math.abs(v.lon - s.lon) < .02;
+let wxKept; // undefined: sin leer todavía
+function wxLast() {
+  if (wxKept === undefined) { try { wxKept = JSON.parse(localStorage.getItem(WX_KEY)); } catch (e) { wxKept = null; } }
+  return wxSame(wxKept, ST.settings) ? wxKept : null;
+}
+function wxKeep(j, s) { wxKept = { lat: s.lat, lon: s.lon, place: s.place, at: Date.now(), j }; try { localStorage.setItem(WX_KEY, JSON.stringify(wxKept)); } catch (e) { /* sin sitio: queda en memoria */ } }
+/** La previsión guardada vista desde ahora: quita los días pasados y no presenta una medición vieja como actual. */
+function wxFrom(v, now) {
+  const local = new Date(now + (Number(v.j.utc_offset_seconds) || 0) * 1000).toISOString().slice(0, 16), D = v.j.daily, H = v.j.hourly, d = D.time.indexOf(local.slice(0, 10)), h = H.time.findIndex((t) => t.slice(0, 10) === local.slice(0, 10));
+  if (d < 0 || h < 0) return null;
+  const cut = (o, n) => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, Array.isArray(a) ? a.slice(n) : a]));
+  const raw = parseOpenMeteo({ daily: cut(D, d), hourly: cut(H, h), current: Object.assign({}, now - v.at < 5400000 ? v.j.current : null, { time: local }) }, v.place);
+  raw.savedAt = v.at; return raw;
+}
+function wxRestore() { const v = wxLast(); if (!v) return false; try { const raw = wxFrom(v, Date.now()); if (!raw) return false; WX.live = raw; return true; } catch (e) { return false; } }
+/** Vacío si está al día; si no, de cuándo es lo que se ve. */
+function wxAge() {
+  if (WX.status !== 'saved' || !WX.live || !WX.live.savedAt) return '';
+  const at = new Date(WX.live.savedAt), hm = pad2(at.getHours()) + ':' + pad2(at.getMinutes());
+  return ft('Sin internet · guardado') + ' ' + (at.toDateString() === new Date().toDateString() ? '' : pad2(at.getDate()) + '/' + pad2(at.getMonth() + 1) + ' ') + hm;
+}
 function wxUrl(lat, lon) {
   const hv = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,uv_index,visibility,cloud_cover,is_day';
   return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=' + hv + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,sunrise,sunset&timezone=auto&forecast_days=16&wind_speed_unit=kmh';
 }
 async function loadLiveWeather() {
-  const s = ST.settings;
+  const s = Object.assign({}, ST.settings);
   WX.status = 'loading';
+  if (!wxRestore()) WX.live = null;
   try {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const tm = setTimeout(() => ctl && ctl.abort(), 9000);
     const res = await fetch(wxUrl(s.lat, s.lon), ctl ? { signal: ctl.signal } : {});
     clearTimeout(tm);
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    WX.live = parseOpenMeteo(await res.json(), s.place);
-    WX.status = 'ok'; WX.err = '';
-  } catch (e) { WX.status = 'error'; WX.err = String(e && e.message || e); WX.live = null; }
+    const j = await res.json(), fresh = parseOpenMeteo(j, s.place);
+    if (!wxSame(ST.settings, s)) return;
+    WX.live = fresh; wxKeep(j, s); WX.status = 'ok'; WX.err = '';
+    document.dispatchEvent(new CustomEvent('janus:weather-place', { detail: { lat: s.lat, lon: s.lon, place: s.place, picked: !!WX.picked } })); WX.picked = false;
+  } catch (e) { if (!wxSame(ST.settings, s)) return; WX.err = String(e && e.message || e); WX.status = wxRestore() ? 'saved' : 'error'; if (WX.status === 'error') WX.live = null; }
+}
+/** Viento para la carpa: tramos con rachas por encima del límite, de ahora en adelante. Funciona también con lo guardado sin internet. */
+function windAhead(M) {
+  const s = ST.settings, out = []; if (M.src !== 'vivo') return out;
+  M.raw.hourly.forEach((x, i) => {
+    const f = Math.max(x.g, x.w), last = out[out.length - 1]; if (i < M.raw.nowIdx || f < s.tentWarn) return;
+    if (last && i - last.b <= 2) { last.b = i + 1; last.peak = Math.max(last.peak, f); } else out.push({ a: i, b: i + 1, peak: f });
+  });
+  out.forEach((w) => { w.bad = w.peak >= s.tentBad; });
+  return out;
+}
+/** «ahora – 19:00», «mañana 14:00 – 19:00», «vie 26 02:00 – 05:00». */
+function windWhen(M, w) {
+  const day = (i) => { const d = Math.floor(i / 24) - M.nowDay; return d <= 0 ? ft('hoy') : d === 1 ? ft('mañana') : dateLabel(M.raw.today + Math.floor(i / 24)).split(' ').slice(0, 2).join(' ').toLowerCase(); }, h = (i) => pad2(i % 24) + ':00', next = Math.floor((w.b - 1) / 24) !== Math.floor(w.a / 24);
+  return (w.a <= M.raw.nowIdx ? ft('ahora') : day(w.a) + ' ' + h(w.a)) + ' – ' + (next ? day(w.b) + ' ' : '') + h(w.b);
+}
+function tentPanel(M) {
+  if (M.src !== 'vivo') return '';
+  const s = ST.settings, list = windAhead(M), T = WX.tent, top = list.some((w) => w.bad) ? 'no' : list.length ? 'wa' : 'ok', max = Math.max(0, ...M.raw.hourly.slice(M.raw.nowIdx, M.raw.nowIdx + 48).map((x) => Math.max(x.g, x.w)));
+  const sl = (key, label) => '<label class="sl"><span>' + esc(ft(label)) + '</span><input type="range" min="20" max="80" step="1" value="' + s[key] + '" data-set="' + key + '"><b class="mono" data-out="' + key + '">' + s[key] + ' km/h</b></label>';
+  const heads = !T ? '' : T.devices || T.iphone ? '🔔 ' + ft('Aviso dos días antes, si ya se ve venir, y tres horas antes.') : ft('Para que te avise con la pantalla apagada, activa los avisos.');
+  return panel('wxtent', '⛺', ft('Viento y carpa'), ft('rachas'), '<div class="a2dr ' + top + '"><b>' + (top === 'ok' ? '✔' : top === 'wa' ? '!' : '✕') + '</b><span>' + esc(ft(top === 'ok' ? 'La carpa puede quedarse' : top === 'wa' ? 'Asegura la carpa' : 'Recoge la carpa')) + '</span><small>' + esc(top === 'ok' ? ft('Racha máxima en 48 h: ') + max + ' km/h' : '') + '</small></div>' +
+    list.slice(0, 5).map((w) => '<div class="kvr tent' + (w.bad ? ' bad' : '') + ' go"' + act('clH', 'a' + w.a, windWhen(M, w)) + '><span class="bb s">💨</span><span>' + esc(windWhen(M, w)) + '</span><b class="mono">' + w.peak + ' km/h</b></div>').join('') +
+    sl('tentWarn', 'Avisar desde') + sl('tentBad', 'Viento fuerte desde') + (heads ? '<div class="note mono">' + esc(heads) + '</div>' : '') + (T && !T.devices ? '<div class="rdb"><button type="button" class="btn go2" data-janus-agenda="1">🔔 ' + esc(ft('Activar avisos')) + '</button></div>' : ''));
 }
 async function geocode(q) {
   const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=es&format=json&name=' + encodeURIComponent(q));

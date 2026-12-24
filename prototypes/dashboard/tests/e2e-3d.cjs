@@ -48,7 +48,7 @@ window.SpeechRecognition = FakeSR; window.webkitSpeechRecognition = FakeSR;`;
   ok(/^#trabajo\//.test(await p.evaluate(() => location.hash)), 'tocar el robot abre la Sala: ' + await p.evaluate(() => location.hash));
   ok(await p.$$eval('canvas', (e) => e.filter((c) => c.offsetParent).length) >= 1, 'Sala con 3D visible');
   // Sala: micro 3D girable
-  const mbox = await (await p.$('[data-id="mic-hero"] canvas, .mic-hero canvas, [data-3d="mic"] canvas')).boundingBox(); ok(!!mbox, 'micrófono 3D de la Sala montado');
+  const mbox = await (await p.$('.empty .j3mic')).boundingBox(); ok(!!mbox, 'micrófono de «Hablar con Janus» visible en la Sala');
   // 3) clima: toca → detalle 15 días
   await p.evaluate(() => { location.hash = ''; }); await p.waitForTimeout(800);
   await p.tap('.a2wx2'); await p.waitForTimeout(900);

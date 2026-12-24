@@ -1,5 +1,5 @@
 import { mountAppInstall } from './app-install.js';
-import { mountAssistantVoiceControls, selectAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
+import { mountAssistantVoiceControls, selectFounderFigure, selectedFounderFigure } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
 import { authFailure, authHeaders, autoEntryAllowed, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
@@ -80,8 +80,8 @@ install.type = 'button';
 install.textContent = uiLabel('founder', 'install');
 install.setAttribute('data-app-install', '');
 accessList.append(install);
-// Una sola selección decide qué NEXO aparece y qué voz reproduce su respuesta.
-const nexoChoice = () => selectedAssistantVoice() === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
+// La figura es solo el aspecto. La voz se elige aparte, en «Voz de Janus»: cambiar de robot nunca cambia quién habla.
+const nexoChoice = selectedFounderFigure;
 const robot = document.createElement('button');
 robot.type = 'button'; robot.textContent = 'JANUS 02 NEXO · 3D';
 robot.addEventListener('click', () => {
@@ -100,7 +100,7 @@ robot.addEventListener('click', () => {
   };
   for (const [id,label] of [['nexo-masculino','Janus NEXO'],['nexo-femenino','Melanie NEXO']]) {
     const button = document.createElement('button'); button.type = 'button'; button.dataset.nexo = id; button.textContent = label;
-    button.addEventListener('click', () => { selectAssistantVoice(id === 'nexo-femenino' ? 'melanie' : 'janus'); selected = nexoChoice(); paint(); });
+    button.addEventListener('click', () => { selectFounderFigure(id); selected = nexoChoice(); paint(); });
     choices.append(button);
   }
   dialog.append(title, choices, stage); paint();
@@ -201,8 +201,7 @@ async function lookForFounder() {
   faceLooking = true; faceLookedAt = Date.now();
   try { const { lookAtOwner } = await import('./face-tablet.js'); if (await lookAtOwner({ headers: authHeaders })) seeFounder(); } catch { /* sin cámara o sin conexión: la entrada normal no cambia */ } finally { faceLooking = false; }
 }
-// El rostro de la portada aprobada abre la configuración original, sin duplicar el panel.
-document.addEventListener('click', (event) => { if (event.target.closest?.('[data-founder-robot]')) robot.click(); });
+// Tocar a Janus en la portada empieza a hablar con él (data-act="hablar"); su aspecto 3D se abre desde ☰.
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
 const FOUNDER_NEXO_MOTION = ['idle', 'saluda', 'habla'];
 function mountFounderNexo() {
@@ -220,6 +219,7 @@ function mountFounderNexo() {
 }
 window.addEventListener('janus:characters-changed', mountFounderNexo);
 window.addEventListener('janus:voice-profile', mountFounderNexo);
+window.addEventListener('janus:founder-figure', mountFounderNexo);
 document.addEventListener('janus:founder-session-changed', () => { mountFounderNexo(); void initApprovedPresence().then(() => syncCharacters()); });
 if (sessionToken()) void initApprovedPresence();
 const status = document.createElement('span');
@@ -253,7 +253,7 @@ function paintFounderEntry() {
   const greeting = document.querySelector('[data-founder-welcome]');
   if (greeting) {
     greeting.hidden = !valid;
-    const line = !valid ? '' : founderSeen ? founderCopy('Hola, Jean. Te he reconocido. ¿Cómo estás?', 'Hallo, Jean. Ik herkende je. Hoe gaat het?') : founderCopy('Hola, Jean. ¿Cómo estás?', 'Hallo, Jean. Hoe gaat het?');
+    const line = !valid ? '' : founderSeen ? window.JanusGreeting?.() + founderCopy(' Te he reconocido.', ' Ik herkende je.') : window.JanusGreeting?.() ?? '';
     if (greeting.textContent !== line) greeting.textContent = line;
   }
   const link = linkNodes.get('signIn');
@@ -301,6 +301,20 @@ async function autoEnterFounder() {
   if (!await loadDeviceKey()) return;
   await enterFounder(true);
 }
+// El chat y la voz piden la sesión en vez de mandar a Jean a buscar un botón: true cuando ya se puede contestar.
+async function founderReady(limitMs = 12_000) {
+  const until = Date.now() + limitMs;
+  while (Date.now() < until) {
+    if (sessionToken() && founderVerifiedToken === sessionToken()) return true;
+    if (showFounderSetup || (autoEntryBlocked && !founderAuthBusy)) return false;
+    if (!sessionToken() && !await loadDeviceKey()) return false;
+    if (sessionToken()) await checkFounderEntry(); else await autoEnterFounder();
+    if (sessionToken() && founderVerifiedToken === sessionToken()) return true;
+    await new Promise(resolve => setTimeout(resolve, 400));
+  }
+  return Boolean(sessionToken());
+}
+window.JanusEntry = { ready: founderReady };
 async function enterFounder(silent) {
   if (founderAuthBusy) return;
   founderAuthBusy = true; showFounderSetup = false;
@@ -360,6 +374,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); void noticeIfCoreIsOff();
 });
+// Janus se reinició (por ejemplo, al conectar las voces): la sesión anterior ya no vale y se vuelve a entrar sola.
+document.addEventListener('janus:core-restarted', () => { founderCheckedToken = null; void checkFounderEntry().then(autoEnterFounder); });
 // Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 

@@ -51,6 +51,11 @@ import {
 import { GoogleWorkspaceAdapter } from '../../packages/adapters/src/google-workspace-adapter.js';
 import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
+import { OffersRuntime } from './offers-runtime.js';
+import { WeatherRuntime } from './weather-runtime.js';
+import { PlansRuntime } from './plans-runtime.js';
+import { searchPlans } from '../../packages/adapters/src/plan-search-adapter.js';
+import { searchOffers } from '../../packages/adapters/src/offer-search-adapter.js';
 import { MailRuntime } from './mail-runtime.js';
 import { FileReaderRuntime } from './file-reader-runtime.js';
 import { userTextOutsideAttachmentBlock } from '../../packages/orchestrator/src/attachment-block.js';
@@ -1564,12 +1569,22 @@ rollRepeatingReminders();
 setInterval(rollRepeatingReminders, 60_000).unref();
 
 // Calendarios del Founder (Google e iPhone). Las citas viven solo en memoria; los recordatorios se copian al iPhone con su alarma.
+/** Última lectura de calendarios y correo, para seguir viéndola sin Internet. Solo cifrada: sin llave no se guarda. */
+const offlineCopy = (key: string) => ({
+  load: () => { const saved = privateTextKey ? store.getBooksSetting(key) : null; return saved ? openPrivateText(saved, privateTextKey) || null : null; },
+  save: (value: string) => { if (privateTextKey) store.setBooksSetting(key, sealPrivateText(value, privateTextKey)); },
+});
+const privateSetting = (key: string) => ({
+  load: () => { const saved = store.getBooksSetting(key); return saved ? openPrivateText(saved, privateTextKey) || null : null; },
+  save: (value: string) => store.setBooksSetting(key, sealPrivateText(value, privateTextKey)),
+});
 const calendars = new CalendarHub({
+  offline: offlineCopy('calendar-last'),
   zone: timeZone ?? 'Europe/Amsterdam',
   ...(dbPath === ':memory:' ? {} : { statePath: join(dirname(dbPath), 'iphone-reminders.json') }),
   secret: (source) => credentialBroker.accessToken(`${source}-calendar`),
   configured: (source) => credentialConfigured(`${source}-calendar`),
-  reminders: () => store.listWorkAgendaItems('founder').filter((item) => item.kind === 'reminder' && !isCalendarPaymentReminder(item.id)).map(agendaOpen),
+  reminders: () => [...store.listWorkAgendaItems('founder').filter((item) => item.kind === 'reminder' && !isCalendarPaymentReminder(item.id)).map(agendaOpen), ...weather.reminders()],
 });
 const syncCalendars = () => { void calendars.refresh().then(() => calendars.sync()); };
 setTimeout(syncCalendars, 3_000).unref();
@@ -1593,6 +1608,7 @@ const payments = new PaymentsRuntime({
   calendarEvents: (from, to) => calendars.events(from, to),
   agenda: { list: () => store.listWorkAgendaItems('founder').map(agendaOpen), upsert: (item) => store.upsertWorkAgendaItem(agendaSeal(item)), remove: (id) => { store.deleteWorkAgendaItem(id, 'founder'); }, changed: () => calendarChanged() },
   elevenLabsKey: () => credentialBroker.accessToken('elevenlabs'),
+  hostingerToken: () => credentialBroker.accessToken('hostinger'),
 });
 const sweepPayments = () => { try { payments.refreshReminders(); } catch (error) { console.warn(`Payments: ${error instanceof Error ? error.message.slice(0, 160) : 'error'}`); } };
 setTimeout(sweepPayments, 10_000).unref();
@@ -1933,6 +1949,7 @@ async function checkCaseMail(current: PriorityCase): Promise<{ case: PriorityCas
 }
 // Correo del Founder (Google, iCloud y otros): solo lectura. Las claves, en la bóveda; los mensajes, en memoria.
 const mail = new MailRuntime({
+  offline: offlineCopy('mail-last'),
   load: () => { const saved = store.getBooksSetting('mail'); return saved ? openPrivateText(saved, privateTextKey) : null; },
   save: (value) => store.setBooksSetting('mail', sealPrivateText(value, privateTextKey)),
   secret: () => credentialBroker.accessToken('founder-mail'),
@@ -1943,6 +1960,44 @@ const mail = new MailRuntime({
 const sweepMail = () => { void mail.sweep().catch((error: unknown) => console.warn(`Mail: ${error instanceof Error ? error.message.slice(0, 120) : 'error'}`)); };
 setTimeout(sweepMail, 6_000).unref();
 setInterval(sweepMail, 5 * 60_000).unref();
+const offers = new OffersRuntime({
+  ...privateSetting('offers'),
+  today: () => localDateTime(new Date().toISOString(), timeZone).date,
+  ready: () => resolveModelProviders(process.env).some((provider) => provider.id === 'anthropic'),
+  search: async (product, today) => {
+    const provider = resolveModelProviders(process.env).find((item) => item.id === 'anthropic'); if (!provider) throw new Error('Falta conectar «Conversación libre».');
+    return await searchOffers(product, today, { baseUrl: provider.baseUrl, model: provider.model, token: () => credentialBroker.accessToken('anthropic') });
+  },
+  mail: () => mail.offers(),
+});
+const weather = new WeatherRuntime({
+  ...privateSetting('weather'),
+  timeZone: timeZone ?? 'Europe/Amsterdam',
+  local: () => localDateTime(new Date().toISOString(), timeZone),
+  fetchDays: ({ lat, lon }) => fetchHourlyForecast({ lat, lon, timeZone: timeZone ?? 'Europe/Amsterdam', days: 7 }),
+});
+// La previsión se renueva sola mientras haya red, para que un corte encuentre algo reciente.
+const plans = new PlansRuntime({
+  ...privateSetting('plans'),
+  today: () => localDateTime(new Date().toISOString(), timeZone).date,
+  ready: () => resolveModelProviders(process.env).some((provider) => provider.id === 'anthropic'),
+  search: async (input) => {
+    const provider = resolveModelProviders(process.env).find((item) => item.id === 'anthropic'); if (!provider) throw new Error('Falta conectar «Conversación libre».');
+    return await searchPlans(input, { baseUrl: provider.baseUrl, model: provider.model, token: () => credentialBroker.accessToken('anthropic') });
+  },
+  hour: () => Number(localDateTime(new Date().toISOString(), timeZone).time.slice(0, 2)),
+  home: () => weather.home(),
+  sky: () => weather.daily(),
+});
+setInterval(() => { void plans.watch(pushToFoundersConfirmed).catch(() => undefined); }, 60 * 60_000).unref();
+// Cada cinco minutos se repasa el viento, también con la previsión guardada si no hay red.
+let windSweeping = false;
+const sweepWeather = async () => {
+  if (windSweeping) return; windSweeping = true;
+  try { await weather.refresh().catch(() => undefined); await weather.watch(pushToFoundersConfirmed); } catch { /* se repite en la próxima vuelta */ } finally { windSweeping = false; }
+};
+setTimeout(() => { void sweepWeather(); }, 20_000).unref();
+setInterval(() => { void sweepWeather(); }, 5 * 60_000).unref();
 let caseSweepRunning = false;
 async function sweepPriorityCases(): Promise<void> {
   if (caseSweepRunning) return;
@@ -2548,6 +2603,17 @@ function createConfiguredModelGateway(): ModelGateway | undefined {
   return new FallbackModelRouter(providers);
 }
 
+/** El motivo real, en claro: sin esto Janus se callaba y no se sabía por qué. Nunca incluye la clave ni el texto hablado. */
+function voiceFailureText(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'budget_exhausted') return 'Se ha llegado al tope de voz de hoy; la voz vuelve mañana.';
+  if (code === 'not_configured') return 'Falta la clave de voz: ☰ → Conexiones → Voces.';
+  if (code === 'auth') return 'ElevenLabs no acepta la clave: pega una nueva en ☰ → Conexiones → Voces.';
+  if (code === 'rate_limited') return 'ElevenLabs está saturado o sin saldo ahora mismo.';
+  if (code === 'network') return 'No hay conexión con ElevenLabs.';
+  return 'No se pudo reproducir la voz configurada; revise la credencial y el presupuesto de voz.';
+}
+
 function createConfiguredTtsGateway(): TextToSpeechGateway | undefined {
   const wantsElevenLabs = ttsProviderSetting === 'elevenlabs';
   const mappedProfiles = assistantVoiceProfiles.filter(profile => profile.providerVoiceId);
@@ -3043,11 +3109,31 @@ function paymentSteps(command: string, runId: string, principal: AuthorityPrinci
   if (!intent) return null;
   return [{ id: 'payments', label: 'Tus pagos', run: async ({ emit, checkpoint }) => {
     await checkpoint();
-    if (principal && intent.type === 'list') await freshCalendars();
+    if (principal?.role === 'founder_director' && intent.type === 'list') await Promise.all([freshCalendars(), payments.refreshUsage()]);
     const reply = !principal ? 'Para ver tus pagos necesito que te identifiques primero en este dispositivo.'
       : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Los pagos solo los abro cuando me habla su dueño.' : payments.answer(intent);
     await emit('artifact.updated', reply, { preview: reply });
   } }];
+}
+
+/** Lo que Janus sabe de sí mismo y del momento sin necesitar un modelo: visto bueno pendiente, hora, fecha, quién es y qué hace. */
+function selfSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const text = command.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, ' ').replace(/^\s*(?:(?:hola|oye|hey|hallo)\s+)?(?:janus\s+)?/, '').replace(/\s+/g, ' ').trim();
+  const now = new Date(), show = (options: Intl.DateTimeFormatOptions, nl: boolean) => new Intl.DateTimeFormat(nl ? 'nl-NL' : 'es-ES', { timeZone, ...options }).format(now);
+  let label = 'Janus', reply = '';
+  if (/^(?:que|cuantas?) (?:cosas? )?(?:espera|esperan|hay|tengo|falta)\b.*\b(?:visto bueno|aprobar|aprobaciones|aprobacion)\b|^(?:mis )?aprobaciones(?: pendientes)?$|^wat wacht op mijn goedkeuring$/.test(text)) {
+    const nl = text.startsWith('wat '), pending = approvalQueue.pending(); label = 'Tu visto bueno';
+    reply = principal?.role !== 'founder_director' || runLearners.has(runId) ? 'Lo que espera el visto bueno solo se lo digo a su dueño.'
+      : !pending.length ? (nl ? 'Er wacht niets op je goedkeuring.' : 'Nada espera tu visto bueno ahora mismo.')
+        : `${nl ? 'Wacht op je goedkeuring' : 'Espera tu visto bueno'}:\n${pending.slice(0, 8).map((item) => `· ${item.label}`).join('\n')}\n${nl ? 'Open «Jouw goedkeuring» om te beslissen.' : 'Se decide en «Tu visto bueno».'}`;
+  } else if (/^(?:me dices |dime )?(?:que|la) hora (?:es|son)?$|^hoe laat is het$/.test(text)) reply = text.startsWith('hoe') ? `Het is ${show({ hour: '2-digit', minute: '2-digit' }, true)}.` : `Son las ${show({ hour: '2-digit', minute: '2-digit' }, false)}.`;
+  else if (/^(?:que (?:dia|fecha)|a (?:que|cuanto)) (?:es|estamos)(?: hoy)?$|^welke dag is het(?: vandaag)?$/.test(text)) { const nl = text.startsWith('welke'); reply = `${nl ? 'Vandaag is het' : 'Hoy es'} ${show({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, nl)}.`; }
+  else if (/^(?:como estas|que tal(?: estas)?)$/.test(text)) reply = 'Aquí estoy, en marcha. ¿Qué necesitas?';
+  else if (/^(?:quien eres|que puedes hacer|que sabes hacer|en que me (?:puedes )?ayudas?|en que puedes ayudarme)$/.test(text)) {
+    reply = 'Soy Janus, tu asistente. Puedo decirte lo que tienes hoy, apuntar recordatorios, leer tus correos importantes, avisarte de los pagos, contarte el tiempo y avisarte del viento, proponerte planes con tu hija, buscar ofertas, revisar y cambiar tus webs con tu visto bueno, publicar en tus redes conectadas, leer tus archivos y manejar tu casa cuando esté conectada.';
+  }
+  if (!reply) return null;
+  return [{ id: 'self', label, run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', reply, { preview: reply, direct: true }); } }];
 }
 
 /** Archivos: los que acaba de enviar con «+», o uno que señala («lee la última foto»). `files`: adjuntos de esta orden. */
@@ -3077,6 +3163,18 @@ function mailSteps(command: string, runId: string, principal: AuthorityPrincipal
     const reply = !principal ? 'Para ver tu correo necesito que te identifiques primero en este dispositivo.'
       : principal.role !== 'founder_director' || runLearners.has(runId) ? 'El correo solo lo abro cuando me habla su dueño.'
         : await mail.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude leer el correo ahora.'));
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
+}
+
+/** El tiempo, los planes y las ofertas: contestan sin modelo y, sin Internet, con lo último guardado. */
+function dailySteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const sky = weather.intent(command), plan = sky ? null : plans.intent(command), deal = sky || plan ? null : offers.intent(command); if (!sky && !plan && !deal) return null;
+  return [{ id: sky ? 'weather' : plan ? 'plans' : 'offers', label: sky ? 'El tiempo' : plan ? 'Planes con la niña' : 'Tus ofertas', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = !principal ? 'Para eso necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Eso solo lo abro cuando me habla su dueño.'
+        : await (sky ? weather.answer(sky) : plan ? plans.answer(plan) : offers.answer(deal!)).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude mirarlo ahora.'));
     await emit('artifact.updated', reply, { preview: reply });
   } }];
 }
@@ -3971,7 +4069,9 @@ function startRun(
         // Con archivos adjuntos: primero lo que se pide hacer con ellos (recordar, publicar, cambiar una web); si no, se leen.
         steps = (files.length ? reminderSteps(said, runId, who) ?? socialSteps(said, runId, who) ?? ecosystemSteps(said, runId, who)
           ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
+          ?? selfSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
+          ?? dailySteps(said, runId, who)
           ?? socialSteps(said, runId, who)
           ?? mailSteps(said, runId, who)
           ?? reminderSteps(said, runId, who)
@@ -7864,6 +7964,32 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // ── Ofertas y lugar del tiempo (solo Founder) ───────────────────────────────────────────────────────────
+  if (url.pathname === '/api/plans' || url.pathname.startsWith('/api/plans/') || url.pathname === '/api/offers' || url.pathname.startsWith('/api/offers/') || url.pathname === '/api/weather/place' || url.pathname === '/api/weather/wind') {
+    try {
+      const { principal } = requireFounderAuthority(request);
+      if (principal.role !== 'founder_director') throw new HttpRequestError(403, 'founder only');
+      if (request.method === 'POST') {
+        const body = await readJson(request);
+        try {
+          if (url.pathname === '/api/weather/place') { weather.place(body); void sweepWeather(); }
+          if (url.pathname === '/api/weather/wind') { weather.setLimits(body.warn, body.danger); void sweepWeather(); }
+          if (url.pathname.startsWith('/api/weather/')) { json(response, 200, { ok: true, ...weather.limits(), devices: pushKeys ? store.listPushSubscriptions(principal.id).length : 0, iphone: credentialConfigured('iphone-calendar') }); return; }
+          if (url.pathname === '/api/plans/search') await plans.refresh();
+          else if (url.pathname === '/api/plans/age') plans.setAge(body.age);
+          else if (url.pathname === '/api/plans/hide') plans.hide(String(body.id ?? ''));
+          else if (url.pathname === '/api/offers/add') offers.add(body.name, body.kind);
+          else if (url.pathname === '/api/offers/size') offers.size(body.brand, body.size);
+          else if (url.pathname === '/api/offers/remove') offers.remove(String(body.id ?? ''));
+          else if (url.pathname === '/api/offers/search') await offers.search(String(body.id ?? ''));
+          else throw new HttpRequestError(404, 'not found');
+        } catch (error) { if (error instanceof HttpRequestError) throw error; throw new HttpRequestError(422, error instanceof Error ? error.message : 'No se pudo buscar.'); }
+      } else if (request.method !== 'GET' || (url.pathname !== '/api/offers' && url.pathname !== '/api/plans')) throw new HttpRequestError(404, 'not found');
+      json(response, 200, { ok: true, ...(url.pathname.startsWith('/api/plans') ? plans.view() : offers.view()), sealedAtRest: !!privateTextKey });
+    } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
   // ── Correo (solo Founder, solo lectura): bandeja, lista prioritaria, seguimiento y archivos adjuntos ─────────
   if (url.pathname === '/api/mail' || url.pathname.startsWith('/api/mail/')) {
     try {
@@ -7877,7 +8003,7 @@ const server = createServer(async (request, response) => {
             'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" });
           response.end(Buffer.from(file.bytes)); return;
         }
-        if (request.method === 'GET' && url.pathname === '/api/mail') await mail.refresh(url.searchParams.get('refresh') === '1');
+        if (request.method === 'GET' && url.pathname === '/api/mail') await mail.ready(url.searchParams.get('refresh') === '1');
         else if (request.method === 'POST') {
           const body = await readJson(request);
           if (url.pathname === '/api/mail/open') extra = { message: await mail.open(String(body.id ?? '')) };
@@ -9240,7 +9366,7 @@ const server = createServer(async (request, response) => {
     } catch (error) {
       if (response.headersSent) response.destroy();
       else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
-      else json(response, 503, { ok: false, error: 'No se pudo reproducir la voz configurada; revise la credencial y el presupuesto de voz.' });
+      else json(response, 503, { ok: false, error: voiceFailureText(error) });
     }
     return;
   }

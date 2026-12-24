@@ -213,6 +213,14 @@
 }
 /* «Vincular este dispositivo» solo aparece cuando de verdad hace falta: el estilo de botón anulaba su hidden. */
 [data-founder-setup][hidden]{display:none!important}
+/* Selector de voz del menú ☰: mismo contraste que el resto del menú en Obsidiana y Platino. */
+.janus-access-menu .janus-voice-pick:not([hidden]){display:grid;gap:7px;margin-top:4px;padding-top:9px;border-top:1px solid #8f9fca55}
+.janus-access-menu .janus-voice-pick>*{margin:0!important}
+.janus-access-menu .janus-voice-title{color:#c8d6f5;font-weight:700}
+.janus-access-menu .janus-voice-pick>select{box-sizing:border-box;inline-size:100%;min-block-size:46px;padding:8px 4px 8px 6px;border-radius:10px;border:2px solid #6ce1ff;background:#0a57cf;color:#fff;color-scheme:dark;font:inherit;font-weight:700}
+.janus-access-menu .janus-voice-pick option{background:#0c1220;color:#fff}
+.janus-access-menu .janus-voice-pick>[role=status]{color:#c8d6f5}
+.janus-access-menu .janus-voice-pick>[role=status]:empty{display:none}
 .janus-face-dialog p{margin:0 0 10px;font:400 15px/1.5 system-ui;color:#e9e4dc}
 .janus-face-dialog button+button{margin-inline-start:8px}
 .janus-face-dialog .janus-face-status:empty{display:none}
@@ -221,3 +229,13 @@
 .janus-face-frame[hidden]{display:none}
 .janus-face-frame video{inline-size:100%;block-size:100%;object-fit:cover;transform:scaleX(-1)}
 .janus-face-dialog progress{inline-size:100%;accent-color:#d4aa74}
+/* Tablet: el menú cabe entero en la ventana, en dos columnas; la página no se mueve al abrirlo. */
+@media(min-width:760px){
+  .jh-shell .janus-access-links{display:grid;grid-template-columns:1fr 1fr;inline-size:440px;max-width:none;max-block-size:calc(100dvh - 90px);overflow:hidden auto;overscroll-behavior:contain;box-sizing:border-box}
+  .jh-shell .janus-access-links>:not(button,a){grid-column:1/-1}
+  .jh-shell .janus-access-menu .janus-voice-pick:not([hidden]){grid-template-columns:repeat(3,1fr)}
+  .jh-shell .janus-access-menu .janus-voice-pick>:not(button){grid-column:1/-1}
+}
+/* Platino: letra oscura sobre claro también en «Mi equipo» del teléfono. */
+.stage.b .janus-team-card{color:#15223c;border-color:#8fa9d2;background:linear-gradient(180deg,#fff,#eaf1fc)}
+.stage.b .janus-team-card :is(.jtp-title,.jtp-go){color:#0c2f7a}.stage.b .janus-team-card :is(small,.jtp-empty,.jtp-none,.jtp-more){color:#46546e}

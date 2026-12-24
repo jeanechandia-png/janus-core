@@ -1,3 +1,28 @@
+## 24-dic-2026 · Portada rehecha con estudio de mercado, conversación clara y Melanie protegida
+
+**Orden Founder (23/24-dic):** estudio de la competencia y aplicarlo aquí; nada de desplazamientos; botones a la vista; que la voz de Melanie no se pierda. Estudio: `docs/research/2026-12-23-competencia-dashboard.md`.
+**Portada** (`src/portada.css`, `src/dash.js`): todo se mide desde el alto y ancho de la ventana (`--u`), así cabe sin deslizar. Antes las filas tenían mínimos fijos y no se había probado en el tamaño real de la tablet.
+**Hablar y dictar** (`src/escucha.js`): «Hablar con Janus» conversa; «Dictar» escribe en directo y no envía. Saludo automático o manual. Sin sesión, Janus entra solo o enseña el botón allí mismo, y contesta después a lo que se le escribió.
+**La voz de Melanie** (`apps/pwa/assistant-voice.js`). Tres caminos la quitaban en silencio: (1) el saludo salía sin sesión y hablaba la voz genérica del aparato; (2) elegir el robot masculino cambiaba la voz; (3) para oír la muestra de Jean había que dejarla elegida. **Regla nueva: la voz solo cambia en «Voz de Janus»; la voz genérica ya no habla por Janus; si la oficial falla se dice el motivo.** La tablet recupera Melanie una vez. La portada enseña «Voz: Melanie». Lo protege `tests/assistant-voice-official.test.mjs`.
+**Tope de voz:** `JANUS_ELEVENLABS_DAILY_CHARS`, 3000 letras al día por defecto, sin cambiar. El saludo se guarda y no gasta dos veces.
+**Velocidad:** los brillos decorativos repintaban la pantalla sin parar; en táctil pasan una vez. El robot 3D reduce su ritmo si el aparato va justo.
+**Pagos:** Hostinger se lee con la clave que ya usa Conexiones.
+**Día a día sin internet** (`weather-runtime.ts`, `offers-runtime.ts`, `mail-runtime.ts`, `ofertas-vivo.js`): el tiempo, el correo, el calendario y las ofertas se quedan con lo último leído y su hora, y se ponen al día solos al volver la red. Con JANUS encendido ya no hay ofertas ni datos de muestra en la portada, tampoco en el teléfono.
+**Correos prioritarios:** un aviso no entregado se repite hasta que llega; sin responder, recuerda cada dos días; los dos más urgentes salen los primeros en la portada.
+**Viento y carpa:** aviso desde 35 km/h y peligro desde 40 (se cambian en Clima). Mira rachas; avisa hasta 48 h antes y otra vez 3 h antes. Franja en la portada y tarjeta arriba en Clima.
+**Ofertas:** lista propia, tallas por marca (solo en la bóveda, nunca aquí) y tiendas con la búsqueda hecha. Buscar solo necesita «Conversación libre» y gasta por uso.
+**Planes con la niña** (`plans-runtime.ts`, `plans-seed.ts`, `plan-search-adapter.ts`, `src/planes.js`, `/api/plans`): opción A y B con día, clima, distancia, transporte, alojamiento y coste; «A mi agenda» deja dos recordatorios. Trae siete planes leídos en resultados de búsqueda el 24-12-2026, sin abrir sus páginas: fechas y precios por confirmar; caducan solos. Con «Conversación libre» busca cada semana y avisa de lo nuevo; salen la edad y la zona aproximada, nunca el nombre.
+**Intacto y comprobado:** voz de Melanie, Sala, Redes, Pagos, Archivos, reparto de tarjetas y los otros productos (no se han tocado).
+**Siguiente:** unir a `main` con permiso del Founder; él conecta Gmail e iCloud con contraseña de app, toca «Usar mi ubicación» en Clima y activa los avisos.
+**No comprobado:** micrófono, voz y velocidad en la Samsung real; iPhone; tiempo real, buzones y búsquedas con sus cuentas.
+
+## 23-dic-2026 · Voces funcionando en la tablet; selector visible y reconexión sola
+
+**Confirmado por el Founder en su Samsung:** la voz oficial de Melanie y la suya clonada están conectadas y se oyen bien.
+**Corregido** (fallos vistos en sus fotos): el selector «Voz de Janus» del menú ☰ salía con letra oscura sobre fondo oscuro; ahora tiene título y contraste propio en A y B. Al conectar una clave con Janus reiniciándose salía «Failed to fetch»; ahora espera hasta 90 s, entra solo y repite. Solo se repite la conexión de claves, nunca una orden o publicación. Caché PWA v59 (la v58 es de la rama `claude/janus-ojos-20261223`).
+También se cortaban los botones de la cabecera cuando aparecía «Aprobar»: ahora bajan a su propia fila.
+**QA:** `npm test` 1049 correctas; `tablet:browser` 21/21, con contraste y recorte medidos y un corte real de sesión durante la conexión.
+
 ## 23-dic-2026 · Janus lee fotos, PDF y documentos, y reconoce la cara de su dueño
 
 Orden Founder (23-12): nada de «guardado pero no leído» ni «reconocimiento pendiente»; terminarlo.

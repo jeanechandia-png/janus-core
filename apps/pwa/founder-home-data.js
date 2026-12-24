@@ -17,7 +17,10 @@ export function homeCardLines(data, language='es') {
     const n=item.daysLeft, when=n<0?t('atrasado','te laat'):n===0?t('hoy','vandaag'):n===1?t('mañana','morgen'):t('en '+n+' días','over '+n+' dagen');
     return t('Pago ','Betaling ')+when+': '+[item.name,item.amount].filter(Boolean).join(' · ');
   });
-  const priorities=[...due], mail=data.mail;
+  const mail=data.mail;
+  // El seguimiento va primero: quién espera respuesta y desde cuándo.
+  const waiting=(Array.isArray(mail?.next)?mail.next:[]).slice(0,2).map(item=>'✉ '+(item.days>0?t(item.days+(item.days===1?' día':' días')+' sin responder',item.days+(item.days===1?' dag':' dagen')+' onbeantwoord'):item.state==='new'?t('Nuevo','Nieuw'):t('Por responder','Te beantwoorden'))+' · '+[item.from,item.subject].filter(Boolean).join(': '));
+  const priorities=[...waiting,...due];
   if(mail && Number.isSafeInteger(mail.unread) && Number.isSafeInteger(mail.priority)) priorities.push(t('Correos prioritarios: ','Prioriteitsmail: ')+mail.priority+' · '+t('sin leer: ','ongelezen: ')+mail.unread+(mail.stale?t(' · revisa un buzón',' · controleer een mailbox'):''));
   else if(data.mail===null) priorities.push(t('Correo sin conectar · ☰ → Conexiones','E-mail niet verbonden · ☰ → Verbindingen'));
   if(Number.isSafeInteger(approvals?.pending)) priorities.push(t('Aprobaciones: ','Goedkeuringen: ')+approvals.pending);
@@ -34,6 +37,12 @@ export function mountFounderHomeData() {
   let data=null, token='', generation=0, pending=false, checkedAt=0;
   const cards=['dia','prioridades','ingresos','clientes'];
   const signatures=new WeakMap();
+  // Solo líneas enteras: la que no cabe se guarda para la pestaña, nunca se ve cortada por la mitad.
+  function fit(node) {
+    const lines=[...node.children]; for(const line of lines)line.hidden=false;
+    for(let i=lines.length-1;i>0&&node.clientHeight&&node.scrollHeight>node.clientHeight+1;i--)lines[i].hidden=true;
+  }
+  addEventListener('resize',()=>{for(const node of document.querySelectorAll('[data-home-card="prioridades"] .jh-card-body'))fit(node);});
   function paint() {
     const lang=currentLanguage('founder');
     const valid=token && token===sessionToken() && Date.now()-checkedAt<90000;
@@ -46,7 +55,14 @@ export function mountFounderHomeData() {
         signatures.set(node,signature);
         const elements=values.map((line,i)=>{const p=document.createElement('p');p.className=i===0?'jh-empty':'jh-note';p.textContent=line;return p;});
         node.replaceChildren(...elements);
+        fit(node);
       }
+    }
+    const counts={requests:data?.feeds?.newRequests,approvals:data?.approvals?.pending,mail:data?.mail?.unread};
+    for(const node of document.querySelectorAll('[data-home-badge]')){
+      const n=valid&&data?.ok?counts[node.dataset.homeBadge]:null, text=Number.isSafeInteger(n)&&n>0?(n>99?'99+':String(n)):'';
+      if(node.textContent!==text)node.textContent=text;
+      if(node.hidden!==!text)node.hidden=!text;
     }
   }
   async function refresh(){

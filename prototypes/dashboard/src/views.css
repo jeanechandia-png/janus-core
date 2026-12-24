@@ -263,7 +263,7 @@ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!impo
 .wxr{flex-wrap:wrap;row-gap:10px}.sd{flex:1 1 40%}.md{order:3;flex:1 1 100%!important}.fc{flex-wrap:wrap;justify-content:center}
 .dw{width:80px}
 .tp{font-size:40px}
-.hrs{overflow-x:auto;scrollbar-width:none;min-height:120px}
+.hrs{overflow-x:clip;min-height:120px}
 .hc{min-width:52px}
 .ftr{flex-wrap:wrap}
 .evs .ev{min-height:30px}
@@ -275,7 +275,7 @@ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!impo
 #view{position:fixed!important;inset:0;display:block!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;padding:10px}
 .vh{flex-wrap:wrap;position:sticky;top:0;z-index:5;background:#0d0c11}
 .vh h1{font-size:18px}
-.tabs{order:5;flex:1 1 100%;margin-left:0;overflow-x:auto;scrollbar-width:none}
+.tabs{order:5;flex:1 1 100%;margin-left:0;overflow-x:clip;scrollbar-width:none}
 .tb2{flex:none}
 .vb{display:flex!important;flex-direction:column;margin-top:10px}
 .col3,.cright,.two2{display:flex!important;flex-direction:column;gap:10px}
@@ -320,11 +320,12 @@ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!impo
 .vb-ofertas .li2 .tm{flex:none;min-width:70px}
 /* Barra de pestañas: nunca ensancha la vista; se desplaza en horizontal si no caben (fix desbordamiento 22-10) */
 .vh{min-width:0;max-width:100%}
-.vh .tabs{flex:1 1 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.vh .tabs{flex:1 1 0;overflow:hidden;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .vh .tabs::-webkit-scrollbar{display:none}
 .vh .tabs .tb2{flex:none}
 /* 15 días: tira desplazable (22-10) */
-.d7{display:grid!important;grid-auto-flow:column;grid-template-columns:none!important;grid-auto-columns:minmax(58px,1fr);overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
+.d7{display:grid!important;grid-template-columns:repeat(var(--d7,8),minmax(0,1fr))!important;gap:6px}
+.d7c:first-child{grid-column:span var(--d7a,2)}
 
 /* ---------- Radar de oportunidades ---------- */
 .vb-radar{grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1fr)}
@@ -439,3 +440,5 @@ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!impo
     border-radius:6px
   }
 }
+.wxpl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.wxpl>span:first-child{flex:1 1 120px;min-width:0}
+.of-pr{font-size:17px;text-align:end}.of-pr small{display:block;font-size:12px;font-weight:500;text-decoration:line-through;opacity:.8}
