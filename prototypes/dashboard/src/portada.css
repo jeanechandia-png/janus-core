@@ -197,3 +197,5 @@
 .pa2 .a2wind{margin:0;padding:10px 14px;border-radius:14px;font:800 16px/1.25 Inter,system-ui,sans-serif;background:#ffd48a;color:#3a2200;border:1.5px solid #7a4a00}.pa2 .a2wind.bad{background:#a5101c;color:#fff;border-color:#ffb3b3}
 @media (max-aspect-ratio:1/1){.jh-shell .jh-card-body:has(.jh-wind) .jh-gauge{display:none!important}.jh-shell .jh-card-body:has(.jh-wind) .jh-weather>div{display:flex;align-items:baseline;gap:calc(1*var(--u))}.jh-shell .jh-card-body:has(.jh-wind) strong{font-size:calc(3*var(--u))}}
 @media (max-aspect-ratio:1/1){.jh-shell .jh-card-body:has(.jh-wind){padding-block:calc(.4*var(--u));gap:0}.jh-shell .jh-card-body:has(.jh-wind) .jh-weather{min-height:0;line-height:1}.jh-shell .jh-card-body:has(.jh-wind) .jh-weather p{margin:0}}
+/* La última hora de la agenda queda dentro de su tarjeta, no sobre el marco. */
+#view .tlp{margin-bottom:22px}
