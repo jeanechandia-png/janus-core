@@ -8,12 +8,21 @@
 **Filtro nuevo, obligatorio:** `prototypes/dashboard/tests/efecto.mjs` (`PARTE=1/3`, `SOLO_PORTADA=1`, `SOLO_BOTONES=1`). El inventario anterior solo comprobaba registro, no efecto.
 **No comprobado:** Samsung real, micrófono, voz con su cuenta. **Siguiente:** unir a `main` con permiso del Founder.
 
+## 24-dic-2026 (noche) · La cabeza es la del robot, y Janus oye también una voz baja
+
+**Orden Founder:** «Dije la cabeza del robot, expresiva. No una cara»; «aún no responde». Prohibido poner imágenes que no se han pedido: se usa lo que el producto ya tiene.
+**Cabeza** (`lego/janus-activity` 0.3.1): fuera el rostro de bronce. Es la cabeza dorada de «Estado de Janus» (`janus-gold/assets/obj/bot.webp`) con nueve gestos en el visor: atento, parpadeo, boca a media y abierta, alegre, pensativo, triste, sorprendido y concentrado. Se generan con `tools/cabeza-robot.cjs`; el orden es el de `GESTO`.
+**Por qué no contestaba:** en la cuenta de voz no consta ninguna conversación abierta desde la tablet. HECHO: la puerta de voz exigía un volumen fijo que una voz a cierta distancia no alcanza, y cada intento fallido la subía. INFERENCIA, sin comprobar en la Samsung: esa era la causa.
+**Cambios** (`apps/pwa/janus-live.js`, `src/vivo.js`): umbral según el ruido de la casa; una voz floja se sube antes de enviarla; tras el saludo o al tocar a Janus la charla se abre al momento (15 s de espera); tocar a Janus ya nunca lo apaga (para eso están «Terminar» y «Parar»); un micrófono mudo se vuelve a pedir y, si sigue mudo, se dice. Lo que impida conversar queda en el registro de la tablet como «Conversación en directo: …»; `sh status.sh` enseña las últimas líneas.
+**QA:** voz a menos de una décima parte del volumen normal, con el servicio real en Chromium: entendida y contestada. `tests/janus-live.test.ts` y `tests/janus-vivo-browser.mjs` cubren voz floja, toque y micrófono mudo.
+**No comprobado:** la Samsung real.
+
 ## 24-dic-2026 · Janus en directo: saluda, escucha y conversa solo
 
 **Orden Founder (24-dic):** que al abrir reconozca, salude y escuche sin tocar botones; que la charla no se corte al abrir pantallas; Sala a la vista; clima útil con su ubicación; «actualízate» sin Termux; nunca más «Failed to fetch»; fuera el robot de la franja, solo una cabeza que exprese lo que siente.
 **Conversación** (`apps/pwa/janus-live.js`, `src/vivo.js`, `apps/runtime/live-voice.ts`, `POST /api/voice/live`): el micrófono espera en el aparato sin enviar nada; al oír una voz abre la charla con el agente propio de ElevenLabs y manda también el segundo y medio anterior. Se cierra tras 25 s de silencio. El agente se busca por nombre con la clave de la tablet: ningún identificador en Git. Órdenes a Janus con la herramienta `janus`; pantallas con `abrir_pantalla`. Tope: `JANUS_LIVE_DAILY_MINUTES`, 15 al día. Sin ese servicio se sigue como antes, frase a frase.
 **Saludo:** una vez por sesión, o tras 30 min fuera. El navegador no deja sonar sin un toque salvo en la app instalada: fuera de ella vale tocar en cualquier sitio. Si se para a mano, se queda parado.
-**Cabeza** (`lego/janus-activity` 0.3.0, `assets/cabeza.webp`): nueve gestos del busto de Janus. Parpadea, mueve la boca con la voz y enseña la emoción que el propio agente marca al hablar. Sustituye al robot en la franja y en los mensajes.
+**Cabeza** (`lego/janus-activity`, `assets/cabeza.webp`): corregida, ver la entrada siguiente en el tiempo («La cabeza es la del robot»).
 **Escribir:** «abre…» y «conecta…» llevan a la pantalla; lo que no es una función lo contesta conversando. Si Janus se reinicia, la página espera, entra otra vez y reenvía con la misma marca (`requestId`): una orden no se ejecuta dos veces.
 **«Actualízate»** (`self-update.ts`): el mismo actualizador de la tablet; solo reinicia el proceso que lanzó su supervisor.
 **Gestos con la mano:** se encienden al entrar; el botón los apaga y se recuerda.

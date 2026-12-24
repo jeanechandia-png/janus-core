@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { LIVE_AGENT_NAME, LiveVoiceRuntime } from '../apps/runtime/live-voice.js';
+import { LIVE_AGENT_NAME, LiveVoiceRuntime, liveVoiceNote } from '../apps/runtime/live-voice.js';
 import { isUpdateOrder, selfUpdate } from '../apps/runtime/self-update.js';
 
 const live = await import(pathToFileURL(resolve('apps/pwa/janus-live.js')).href);
@@ -16,6 +16,22 @@ test('la puerta de voz ignora el ruido de casa y abre con una voz', () => {
   for (let i = 0; i < 400; i++) opened ||= gate.push(0.008 + (i % 5) * 0.0005);
   assert.equal(opened, false); for (let i = 0; i < 3; i++) opened ||= gate.push(0.3); assert.equal(opened, false, 'un golpe suelto no es una voz');
   for (let i = 0; i < 10; i++) opened ||= gate.push(0.12); assert.equal(opened, true);
+});
+test('una voz baja o lejana también abre la charla, y Janus no se vuelve sordo por no entender', () => {
+  const speech = (level: number, i: number) => (i % 12 < 8 ? level * (0.7 + 0.6 * ((i * 7) % 5) / 4) : level * 0.15); // sílabas con sus huecos
+  const hears = (gate: { push: (rms: number) => boolean }, level: number, noise = 0.002) => { for (let i = 0; i < 200; i++) if (gate.push(noise)) return -1; for (let i = 0; i < 150; i++) if (gate.push(Math.hypot(noise, speech(level, i)))) return i * 20; return Infinity; };
+  for (const level of [0.2, 0.05, 0.02, 0.012]) { const ms = hears(live.createVoiceGate(), level); assert.ok(ms > 0 && ms < 700, level + ': ' + ms + ' ms'); }
+  const tired = live.createVoiceGate(); for (let i = 0; i < 20; i++) tired.harder(); assert.ok(hears(tired, 0.03) < 900, 'veinte ruidos seguidos no lo dejan sordo');
+  for (let i = 0; i < 6000; i++) tired.push(0.002); assert.ok(hears(tired, 0.012) < 700, 'al rato vuelve a oír como al principio');
+});
+test('a una voz floja se le sube el volumen; a una normal no se la toca y nunca se satura', () => {
+  const pcm = (value: number) => new Int16Array(320).fill(value).buffer, peak = (buffer: ArrayBuffer) => Math.max(...new Int16Array(buffer).map(Math.abs));
+  const low = live.createBooster(); for (let i = 0; i < 300; i++) low.hear(0.012, 0.006); assert.ok(peak(low.apply(pcm(400))) > 2000); assert.ok(peak(low.apply(pcm(30000))) <= 32768);
+  const normal = live.createBooster(); for (let i = 0; i < 300; i++) normal.hear(0.1, 0.006); assert.equal(peak(normal.apply(pcm(3000))), 3000);
+  const noise = live.createBooster(); for (let i = 0; i < 300; i++) noise.hear(0.003, 0.006); assert.equal(peak(noise.apply(pcm(100))), 100);
+});
+test('si no se puede conversar, la tablet deja escrito el motivo y nada más', () => {
+  assert.match(liveVoiceNote('mic_silent'), /no llega sonido/); assert.match(text('apps/runtime/server.ts'), /\/\^\[a-z_\]\{2,20\}\$\/\.test\(why\)/);
 });
 test('el audio va y vuelve sin cambiar', () => {
   const bytes = Uint8Array.from({ length: 20000 }, (_, i) => i % 256); assert.deepEqual(new Uint8Array(live.fromBase64(live.toBase64(bytes.buffer))), bytes);

@@ -323,7 +323,7 @@ import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gatewa
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
 import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
-import { LiveVoiceError, LiveVoiceRuntime } from './live-voice.js';
+import { LiveVoiceError, LiveVoiceRuntime, liveVoiceNote } from './live-voice.js';
 import { isUpdateOrder, selfUpdate } from './self-update.js';
 import { FACE_TABLET_FILES, VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, faceTabletAssetsDir, verifyVisionTabletAssets, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
@@ -9357,9 +9357,10 @@ const server = createServer(async (request, response) => {
       requireFounderAuthority(request);
       const body = await readJson(request);
       if (body.seconds !== undefined) { json(response, 200, { ok: true, ...liveVoice.tick(body.seconds) }); return; }
+      if (body.note !== undefined) { const why = String(body.note); if (!/^[a-z_]{2,20}$/.test(why)) throw new Error('Motivo no válido.'); console.warn(`Conversación en directo: ${liveVoiceNote(why)}`); json(response, 200, { ok: true }); return; }
       json(response, 200, { ok: true, ...await liveVoice.open(body.profile === 'janus' ? 'janus' : 'melanie', body.text === true) });
     } catch (error) {
-      if (error instanceof LiveVoiceError) json(response, 503, { ok: false, code: error.code, error: error.message });
+      if (error instanceof LiveVoiceError) { console.warn(`Conversación en directo: ${error.message}`); json(response, 503, { ok: false, code: error.code, error: error.message }); }
       else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
       else json(response, 400, { ok: false, error: 'No se pudo abrir la conversación.' });
     }

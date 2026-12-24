@@ -3,7 +3,7 @@
  * Janus saluda solo al abrir y se queda escuchando. La charla vive fuera de las pantallas: se puede abrir cualquier pestaña
  * o ventana mientras se habla y el robot sigue a la vista. El motor es apps/pwa/janus-live.js; aquí solo se dibuja y se decide.
  */
-const VIVO = { it: null, off: false, sr: false, starting: false, back: false, last: 0, hiddenAt: 0, bye: 0, float: null };
+const VIVO = { it: null, off: false, sr: false, starting: false, back: false, auto: false, last: 0, hiddenAt: 0, bye: 0, float: null };
 const LONG_AWAY = 30 * 60000;
 const voiceTags = (t) => String(t || '').replace(/\[[^\]\n]{1,30}\]\s*/g, '').trim();
 
@@ -64,7 +64,10 @@ function vivo() {
       mouth: (n) => vivoBoca(n),
       level: (n) => vivoNivel(n),
       trouble: (code, message) => {
+        VIVO.it.note(code);
         if (code === 'mic_lost') { escStop('audio-capture'); return; }
+        if (code === 'mic_silent') { UI.micMsg = escT(...MIC_ERRORS['audio-capture']); refreshSala(); return; }
+        if (code === 'unheard') { if (VIVO.auto) return; UI.micMsg = escT('No te he oído. Acércate un poco a la tablet y háblame; sigo escuchando.', 'Ik heb je niet gehoord. Kom iets dichterbij en praat; ik luister nog.'); refreshSala(); return; }
         if (NO_VOICE[code]) { // la conversación en directo no está disponible: se sigue como antes, frase a frase
           VIVO.sr = true; VIVO.it.stop(); const had = ESC.mode === 'hablar'; escStop(); if (had && !document.hidden) void escStart('hablar'); UI.micMsg = message || ''; refreshSala(); return;
         }
@@ -78,23 +81,25 @@ function vivo() {
 window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; });
 
 async function vivoStart(auto) {
-  const it = vivo(), turn = ++ESC.turn, mine = () => ESC.turn === turn && ESC.mode === 'hablar';
+  VIVO.auto = auto; const it = vivo(), turn = ++ESC.turn, mine = () => ESC.turn === turn && ESC.mode === 'hablar';
   Object.assign(ESC, { mode: 'hablar', engine: 'vivo', done: '', live: '', quick: 0, base: '' }); UI.micMsg = '';
   it.deaf(true); escState('abre');
   const opened = it.start().then(() => '', (e) => e.code || 'mic'); // el micrófono se prepara mientras saluda
-  if (greetPending()) {
+  const greeted = greetPending();
+  if (greeted) {
     ESC.live = dayGreeting(); escState('saluda');
     await Promise.race([window.JanusEntry?.look?.() ?? null, new Promise((ok) => setTimeout(ok, 2500))]); if (!mine()) return true;
     await Promise.race([greetNow(), new Promise((ok) => setTimeout(ok, 14000))]); if (!mine()) return true;
   }
   const why = await opened; if (!mine()) return true;
   if (why) {
+    it.note(why);
     it.stop(); Object.assign(ESC, { mode: '', engine: '', live: '' });
     if (why === 'needs_touch') { escState(''); vivoToque(); return true; }
     if (auto) { VIVO.off = true; escState(''); if (why === 'denied') { UI.micMsg = escT(...MIC_ERRORS['not-allowed']); refreshSala(); } return true; }
     return false;
   }
-  it.deaf(false); ESC.live = ''; VIVO.last = Date.now(); escState('escucha'); return true;
+  it.deaf(false); ESC.live = ''; VIVO.last = Date.now(); escState('escucha'); if (!auto || greeted) void it.wake(); return true; // lo ha pedido o lo acaban de saludar: la charla ya está abierta cuando hable
 }
 /** Al abrir, al volver y al entrar: saluda y se queda escuchando, sin tocar nada. */
 async function vivoAuto() {
@@ -111,7 +116,7 @@ const isPhoneChild = () => /^\/kendra/.test(location.pathname);
 let touchWait = false;
 function vivoToque() {
   if (touchWait) return; touchWait = true;
-  const tap = (ev) => { if (ev.target.closest?.('[data-act="hablar"],[data-act="mic"],textarea,input')) return; document.removeEventListener('pointerup', tap); touchWait = false; setTimeout(vivoAuto, 50); };
+  const tap = (ev) => { if (ev.target.closest?.('[data-act="hablar"],[data-act="despierta"],[data-act="mic"],textarea,input')) return; document.removeEventListener('pointerup', tap); touchWait = false; setTimeout(vivoAuto, 50); };
   document.addEventListener('pointerup', tap);
 }
 
@@ -133,7 +138,7 @@ function vivoFloat() {
   if (!ESC.mode || inline) { f?.remove(); return; }
   if (!f) {
     f = VIVO.float = document.createElement('div'); f.id = 'janus-float'; f.setAttribute('popover', 'manual');
-    f.addEventListener('click', (ev) => { ev.stopPropagation(); if (ev.target.closest('[data-act="escStop"]')) SALA_ACTS.escStop(); });
+    f.addEventListener('click', (ev) => { ev.stopPropagation(); if (ev.target.closest('[data-act="escStop"]')) SALA_ACTS.escStop(); else if (ev.target.closest('[data-act="despierta"]')) SALA_ACTS.despierta(); });
   }
   const host = dialog || document.body, moved = f.parentElement !== host || !f.isConnected; if (moved) host.append(f);
   const key = ESC.state + '|' + escTitle(); if (f.dataset.key !== key) { f.dataset.key = key; f.innerHTML = escStrip(); }
