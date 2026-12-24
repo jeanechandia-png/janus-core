@@ -65,7 +65,10 @@ export class PcmTtsPlayer {
     const startAt = Math.max(context.currentTime + 0.015, this.nextStartTime);
     source.start(startAt);
     this.nextStartTime = startAt + buffer.duration;
-    this.sources.set(source, { startAt, endAt: this.nextStartTime });
+    // Fuerza del sonido cada 50 ms: con ella la boca de Janus se mueve al compás de lo que suena.
+    const samples = buffer.getChannelData(0), step = Math.max(1, Math.round(format.sampleRate / 20)), loud = [];
+    for (let from = 0; from < samples.length; from += step) { let sum = 0; const to = Math.min(samples.length, from + step); for (let i = from; i < to; i += 1) sum += samples[i] * samples[i]; loud.push(Math.sqrt(sum / (to - from))); }
+    this.sources.set(source, { startAt, endAt: this.nextStartTime, loud });
     source.onended = () => this.sources.delete(source);
   }
 
@@ -74,6 +77,17 @@ export class PcmTtsPlayer {
     const time = this.context.currentTime;
     return Array.from(this.sources.values()).some(({ startAt, endAt }) => time >= startAt && time < endAt);
   }
+
+  /** Fuerza (0–1) de lo que suena ahora mismo. */
+  level() {
+    if (this.context?.state !== 'running') return 0;
+    const time = this.context.currentTime;
+    for (const { startAt, endAt, loud } of this.sources.values()) if (time >= startAt && time < endAt) return loud?.[Math.floor((time - startAt) * 20)] ?? 0;
+    return 0;
+  }
+
+  /** Queda sonido por oír, también el que aún no ha empezado. */
+  pending() { return this.sources.size > 0; }
 
   interrupt() {
     this.generation += 1;

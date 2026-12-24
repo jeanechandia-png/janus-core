@@ -43,7 +43,7 @@ const lateral = () => { const bad = []; if (document.documentElement.scrollWidth
     const mic = p.locator('.jh-shell .jh-mic'), box = p.locator('.jh-shell textarea[data-f=msg]'), live = () => p.evaluate(() => window.__sr.filter((r) => r.on).length);
     const speak = (...t) => p.evaluate((t) => window.__sr.filter((r) => r.on).at(-1).say(...t), t), end = (error) => p.evaluate((error) => { const r = window.__sr.filter((x) => x.on).at(-1); if (error) r.onerror({ error }); r.end(); }, error);
     await mic.click(); await speak('compra', 'compra pan'); ok(await box.inputValue() === 'compra pan', skin + ': dictar escribe mientras hablas y no repite palabras');
-    ok(await p.locator('.esc .mjw').isVisible(), skin + ': el robot pequeño se ve mientras escucha');
+    ok(await p.locator('.esc .mjw').isVisible(), skin + ': la cabeza de Janus se ve mientras escucha');
     await end('aborted'); await p.waitForTimeout(400); ok(await live() === 1 && !(await p.locator('.jh-shell .mmsg').count()), skin + ': «aborted» no se enseña y sigue escuchando');
     await speak('y leche'); ok(await box.inputValue() === 'compra pan y leche', skin + ': la frase siguiente se suma');
     await mic.click(); ok(await live() === 0 && await box.inputValue() === 'compra pan y leche' && !(await p.locator('.jh-thread .msg').count()), skin + ': segundo toque para, conserva el texto y no envía nada');

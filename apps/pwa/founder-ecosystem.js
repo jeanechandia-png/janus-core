@@ -189,7 +189,7 @@ export function mountFounderEcosystem() {
     dialog.addEventListener('close', () => { dialog.remove(); dialog = null; body = null; editing = ''; linking = ''; if (!run) notes.clear(); });
     document.body.append(dialog); dialog.showModal(); paint(); void load(true).then(() => { body?.querySelector('form')?.scrollIntoView({ block: 'nearest' }); });
   }
-  document.addEventListener('click', (event) => { const target = event.target.closest?.('[data-janus-ecosystem]'); if (target) { event.preventDefault(); open(target.dataset.janusEcosystem || 'products'); } });
+  document.addEventListener('click', (event) => { const target = event.target.closest?.('[data-janus-ecosystem]'); if (target) { event.preventDefault(); event.stopPropagation(); open(target.dataset.janusEcosystem || 'products'); } }, true);
   document.addEventListener('janus:founder-session-changed', () => { data = null; if (!busy) notes.clear(); if (dialog || document.querySelector('[data-eco-live]')) void load(); });
   document.addEventListener('janus:language-changed', paint);
   let last = 0;

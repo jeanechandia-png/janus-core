@@ -93,7 +93,7 @@ test('Founder: recordatorio hablado o escrito → agenda propia cifrada, conjunt
     const plain = await call('/api/work/agenda', token, { kind: 'reminder', text: 'Beber agua', date: later, time: '02:26' });
     assert.deepEqual([plain.body.item.text, plain.body.item.date, plain.body.item.time], ['Beber agua', later, '02:26']);
     for (const item of [phrase, plain]) await call('/api/work/agenda/' + item.body.item.id, token, undefined, 'DELETE');
-    assert.match(await ask('Hola', token), /Estoy en marcha/);
+    assert.match(await ask('Hola', token), /Aquí estoy/);
 
     // Panel: repetición; al pasar el día avanza sola a hoy y vuelve a estar pendiente.
     const past = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);

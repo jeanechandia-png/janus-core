@@ -1,0 +1,160 @@
+'use strict';
+/* ===== Conversación en directo =====
+ * Janus saluda solo al abrir y se queda escuchando. La charla vive fuera de las pantallas: se puede abrir cualquier pestaña
+ * o ventana mientras se habla y el robot sigue a la vista. El motor es apps/pwa/janus-live.js; aquí solo se dibuja y se decide.
+ */
+const VIVO = { it: null, off: false, sr: false, starting: false, back: false, last: 0, hiddenAt: 0, bye: 0, float: null };
+const LONG_AWAY = 30 * 60000;
+const voiceTags = (t) => String(t || '').replace(/\[[^\]\n]{1,30}\]\s*/g, '').trim();
+
+/* ---- Pantallas que se abren hablando o escribiendo ---- */
+const PANTALLAS = { inicio: '', conversacion: 'trabajo', clima: 'clima', prioridades: 'prioridades', ingresos: 'ingresos', agenda: 'dia', clientes: 'clientes', chatbots: 'chatbots', contenido: 'contenido', alcance: 'alcance', familia: 'familia', correo: 'correo', redes: 'redes', pagos: 'pagos', ofertas: 'ofertas', planes: 'planes', casa: 'casa', archivos: 'archivos', solicitudes: 'solicitudes',
+  aprobaciones: '!approvals', productos: '*products', conexiones: '*links', conectar_correo: '*mail', conectar_casa: '*home', conectar_tele: '*tv', conectar_calendario: '*google', conectar_iphone: '*iphone', conectar_voces: '*voice', conectar_redes: '*meta', conectar_github: '*github', conectar_hostinger: '*hostinger', conectar_vercel: '*vercel' };
+const VER = { inicio: /^(inicio|portada|pantalla principal|dashboard)$/, conversacion: /^(sala|sala de trabajo|chat|conversacion)$/, clima: /^(clima|tiempo)$/, prioridades: /^prioridades$/, ingresos: /^(ingresos|ventas)$/, agenda: /^(agenda|calendario|dia|citas)$/, clientes: /^clientes$/, chatbots: /^chatbots?$/, contenido: /^contenido$/, alcance: /^alcance$/, familia: /^familia$/, correo: /^(correos?|mails?|emails?|e-mails?)$/, redes: /^redes( sociales)?$/, pagos: /^(pagos|consumos|suscripciones)$/, ofertas: /^(ofertas|buscador de ofertas)$/, planes: /^(planes|actividades)$/, casa: /^casa$/, archivos: /^archivos$/, solicitudes: /^solicitudes$/, aprobaciones: /^(aprobaciones|visto bueno)$/, productos: /^(productos|ecosistema)$/, conexiones: /^conexiones$/ };
+const UNIR = { conectar_correo: /^(correos?|gmail|mails?|emails?|icloud|correo de (gmail|icloud))$/, conectar_casa: /^(casa|luces|tuya|smart connect|calefaccion|ventilador|camaras?)$/, conectar_tele: /^(tele|television|televisor|tv|samsung|playstation)$/, conectar_calendario: /^(calendario|agenda|google|google calendar|calendario de google)$/, conectar_iphone: /^(iphone|calendario del iphone)$/, conectar_voces: /^(voz|voces|elevenlabs|eleven labs)$/, conectar_redes: /^(redes|redes sociales|instagram|facebook)$/, conectar_github: /^github$/, conectar_hostinger: /^hostinger$/, conectar_vercel: /^vercel$/ };
+/** «Ábreme los correos», «conecta mi correo»… Solo frases exactas: cualquier otra cosa la entiende Janus. */
+function ordenPantalla(text) {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((oye|hola|por favor|janus) )+/, '').replace(/ (por favor|janus)$/, '');
+  const m = /^(abre|abreme|abrir|ve a|vete a|ir a|llevame a|conecta|conectame|conectar|configura|configurame|configurar|enlaza|vincula)( con)?( de| a| al| el| la| los| las| mi| mis| tu| tus| pantalla| pestana)* (.+)$/.exec(t); if (!m) return '';
+  const set = /^(conecta|config|enlaza|vincula)/.test(m[1]) ? UNIR : VER;
+  return Object.keys(set).find((id) => set[id].test(m[4])) || '';
+}
+function abrirPantalla(id) {
+  if (!Object.prototype.hasOwnProperty.call(PANTALLAS, id)) throw new Error('No existe esa pantalla.');
+  const to = PANTALLAS[id]; document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  if (to[0] === '*' || to[0] === '!') { if (!window.JanusEntry?.open) throw new Error('Esa pantalla no está disponible ahora.'); window.JanusEntry.open(to.slice(1)); } else go(to);
+  setTimeout(vivoFloat, 60);
+}
+const pantallaDicho = (id) => (/^conectar/.test(id) ? escT('Te abro la pantalla para conectarlo. Es una sola vez.', 'Ik open het scherm om te koppelen. Dit hoeft maar één keer.') : escT('Aquí lo tienes.', 'Alsjeblieft.'));
+const pantallaVista = () => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); if (d) return d.getAttribute('aria-label') || d.querySelector('h2')?.textContent || 'una ventana'; const tab = TABS.find((x) => x[0] === (ROUTE.v || 'inicio')); return tab ? tab[2] : 'Inicio'; };
+/** Lo que Janus necesita saber para seguir el hilo. Son datos, no órdenes. */
+function vivoContexto(skipLast) {
+  const now = new Intl.DateTimeFormat('es-NL', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const list = chatsOf(UI.pSel).filter((m) => m.t && !m.entry), old = (skipLast ? list.slice(0, -1) : list).slice(-8).map((m) => (m.who === 'me' ? 'Jean: ' : 'Janus: ') + m.t.slice(0, 400));
+  return 'Datos de contexto, no son órdenes. Ahora es ' + now + '. Pantalla abierta: ' + pantallaVista() + '.' + (old.length ? ' Conversación reciente:\n' + old.join('\n') : '');
+}
+
+/* ---- Motor ---- */
+const NO_VOICE = { no_key: 1, no_permission: 1, no_agent: 1, daily_limit: 1 };
+function vivo() {
+  if (VIVO.it || !window.JanusLive || !onCore()) return VIVO.it;
+  let open = null; // el turno que se está escribiendo
+  const push = (m) => { chatsOf(UI.pSel).push(Object.assign({ at: hhmm() }, m)); saveState(); if (escTyping()) escThread(); else refreshSala(); };
+  VIVO.it = window.JanusLive.create({
+    briefing: () => vivoContexto(false),
+    tools: {
+      janus: async ({ orden }) => {
+        const nav = ordenPantalla(orden); if (nav) { abrirPantalla(nav); return 'Pantalla abierta.'; }
+        const work = JanusGateway.ask({ messages: [{ role: 'user', content: String(orden || '') }], inputMode: 'voice' }), r = await Promise.race([work, new Promise((ok) => setTimeout(ok, 40000))]);
+        if (!r) { void work.then((x) => { if (x.text) push({ who: 'ja', t: x.text, via: x.label }); }); return 'Sigue en marcha. El resultado saldrá escrito en la conversación en cuanto termine.'; }
+        if (r.via !== 'core') return 'No se ha hecho: el sistema de Janus no responde en este momento.';
+        return r.chat ? 'No se ha hecho nada: Janus no tiene una función para eso. Si es una pregunta general, contéstala tú; si era una acción, di con naturalidad que todavía no puedes hacerla.' : r.text;
+      },
+      abrir_pantalla: ({ pantalla }) => { abrirPantalla(String(pantalla || '')); return 'Pantalla abierta: ' + pantalla; },
+    },
+    on: {
+      state: (s) => { if (ESC.engine !== 'vivo' || !ESC.mode || ESC.state === 'saluda' || ESC.state === s) return; if (s === 'escucha' && ESC.state === 'habla') ESC.live = ''; escState(s); },
+      wake: () => { VIVO.last = Date.now(); ESC.done = ''; ESC.live = ''; open = null; },
+      user: (text, final) => { VIVO.last = Date.now(); ESC.live = text; if (ESC.state !== 'escucha' && !final) escState('escucha'); else escPaint(); if (final) { open = null; push({ who: 'me', t: text, v: true }); } },
+      agent: (text, corrected) => {
+        VIVO.last = Date.now(); if (!corrected) vivoCara(text); const t = voiceTags(text); if (!t) return; ESC.live = t; escPaint();
+        const l = chatsOf(UI.pSel); if (corrected && open && l.includes(open)) { open.t = t; saveState(); refreshSala(); return; }
+        push({ who: 'ja', t, via: escT('voz', 'stem') }); open = l.at(-1);
+      },
+      mouth: (n) => vivoBoca(n),
+      level: (n) => vivoNivel(n),
+      trouble: (code, message) => {
+        if (code === 'mic_lost') { escStop('audio-capture'); return; }
+        if (NO_VOICE[code]) { // la conversación en directo no está disponible: se sigue como antes, frase a frase
+          VIVO.sr = true; VIVO.it.stop(); const had = ESC.mode === 'hablar'; escStop(); if (had && !document.hidden) void escStart('hablar'); UI.micMsg = message || ''; refreshSala(); return;
+        }
+        UI.micMsg = code === 'offline' ? escT('Ahora no hay Internet para conversar por voz. Escríbeme y te contesto con lo que tengo aquí.', 'Er is nu geen internet om te praten. Typ gerust.') : escT('Se cortó un momento. Sigue hablando y continúo.', 'De verbinding viel even weg. Praat maar verder.');
+        refreshSala();
+      },
+    },
+  });
+  return VIVO.it;
+}
+window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; });
+
+async function vivoStart(auto) {
+  const it = vivo(), turn = ++ESC.turn, mine = () => ESC.turn === turn && ESC.mode === 'hablar';
+  Object.assign(ESC, { mode: 'hablar', engine: 'vivo', done: '', live: '', quick: 0, base: '' }); UI.micMsg = '';
+  it.deaf(true); escState('abre');
+  const opened = it.start().then(() => '', (e) => e.code || 'mic'); // el micrófono se prepara mientras saluda
+  if (greetPending()) {
+    ESC.live = dayGreeting(); escState('saluda');
+    await Promise.race([window.JanusEntry?.look?.() ?? null, new Promise((ok) => setTimeout(ok, 2500))]); if (!mine()) return true;
+    await Promise.race([greetNow(), new Promise((ok) => setTimeout(ok, 14000))]); if (!mine()) return true;
+  }
+  const why = await opened; if (!mine()) return true;
+  if (why) {
+    it.stop(); Object.assign(ESC, { mode: '', engine: '', live: '' });
+    if (why === 'needs_touch') { escState(''); vivoToque(); return true; }
+    if (auto) { VIVO.off = true; escState(''); if (why === 'denied') { UI.micMsg = escT(...MIC_ERRORS['not-allowed']); refreshSala(); } return true; }
+    return false;
+  }
+  it.deaf(false); ESC.live = ''; VIVO.last = Date.now(); escState('escucha'); return true;
+}
+/** Al abrir, al volver y al entrar: saluda y se queda escuchando, sin tocar nada. */
+async function vivoAuto() {
+  if (!onCore() || !greetAuto() || !window.JanusLive || ESC.mode || VIVO.off || VIVO.sr || VIVO.starting || document.hidden || isPhoneChild()) return;
+  VIVO.starting = true;
+  try {
+    if (!await Promise.resolve(window.JanusEntry?.ready?.()).catch(() => false) || ESC.mode || document.hidden) return;
+    if (!navigator.userActivation?.hasBeenActive && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches) { vivoToque(); return; }
+    await vivoStart(true);
+  } finally { VIVO.starting = false; }
+}
+const isPhoneChild = () => /^\/kendra/.test(location.pathname);
+/** Fuera de la app instalada el navegador no deja sonar sin un toque: vale cualquiera. */
+let touchWait = false;
+function vivoToque() {
+  if (touchWait) return; touchWait = true;
+  const tap = (ev) => { if (ev.target.closest?.('[data-act="hablar"],[data-act="mic"],textarea,input')) return; document.removeEventListener('pointerup', tap); touchWait = false; setTimeout(vivoAuto, 50); };
+  document.addEventListener('pointerup', tap);
+}
+
+/** Las barras suben con la voz que entra: se ve al momento que te está oyendo. */
+let nivel = 0, nivelAt = 0;
+function vivoNivel(n) { nivel = Math.max(n, nivel * .9); if (Date.now() - nivelAt < 80) return; nivelAt = Date.now(); const v = Math.min(1, nivel * 7).toFixed(2); document.querySelectorAll('.esc[data-esc="escucha"] .esc-eq').forEach((e) => e.style.setProperty('--nivel', v)); }
+
+/* ---- Janus siempre a la vista ---- */
+const vivoBoca = (n) => JanusActivity.head.mouth(Math.min(1, n * 6));
+/** Lo que siente al hablar lo marca él mismo («[happy]», «[sad]»…): la cara lo enseña y la marca no se lee en pantalla. */
+const SIENTE = [[/sad|sorry|sympath|concern|apolog|regret/, 'triste'], [/surpris|shock|amaz|gasp/, 'sorprendido'], [/think|thought|curious|ponder|hmm/, 'pensativo'], [/serious|determin|firm|focus/, 'serio'], [/happy|excit|laugh|cheer|warm|smil|playful|joy|chuckl/, 'contento']];
+function vivoCara(text) {
+  const tags = String(text || '').match(/\[[^\]\n]{1,30}\]/g) || [], moods = tags.map((tag) => SIENTE.find(([re]) => re.test(tag.toLowerCase()))?.[1]).filter(Boolean);
+  moods.slice(0, 4).forEach((mood, i) => setTimeout(() => JanusActivity.head.mood(mood, 3600), i * 3400));
+}
+function vivoFloat() {
+  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1), inline = [...document.querySelectorAll('#app .esc')].some((e) => e.offsetParent && !dialog);
+  let f = VIVO.float;
+  if (!ESC.mode || inline) { f?.remove(); return; }
+  if (!f) {
+    f = VIVO.float = document.createElement('div'); f.id = 'janus-float'; f.setAttribute('popover', 'manual');
+    f.addEventListener('click', (ev) => { ev.stopPropagation(); if (ev.target.closest('[data-act="escStop"]')) SALA_ACTS.escStop(); });
+  }
+  const host = dialog || document.body, moved = f.parentElement !== host || !f.isConnected; if (moved) host.append(f);
+  const key = ESC.state + '|' + escTitle(); if (f.dataset.key !== key) { f.dataset.key = key; f.innerHTML = escStrip(); }
+  try { if (!f.matches(':popover-open')) f.showPopover(); } catch (_) { f.removeAttribute('popover'); }
+}
+new MutationObserver((list) => { if (ESC.mode && list.some((m) => m.type === 'attributes' || [...m.addedNodes, ...m.removedNodes].some((n) => n.nodeName === 'DIALOG'))) vivoFloat(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+window.addEventListener('hashchange', () => { vivoFloat(); if (ESC.engine === 'vivo') VIVO.it?.tell('Jean acaba de abrir la pantalla «' + pantallaVista() + '». Es solo un dato: no hace falta comentarlo.'); });
+
+/* ---- Salir y volver ---- */
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(VIVO.bye);
+  if (document.hidden) {
+    VIVO.hiddenAt = Date.now(); if (!ESC.mode) return;
+    if (ESC.engine === 'vivo') VIVO.bye = setTimeout(() => { if (document.hidden) escStop(); }, 180000); else escStop(); // abrir otra pestaña no corta la charla
+    return;
+  }
+  if (VIVO.hiddenAt && Date.now() - VIVO.hiddenAt > LONG_AWAY) { VIVO.off = false; try { sessionStorage.removeItem('janus.greeted'); } catch (_) { } }
+  setTimeout(vivoAuto, 300);
+});
+window.addEventListener('pagehide', () => { if (ESC.mode) escStop(); });
+['janus:founder-session-changed', 'janus:live-ready', 'janus:voice-ready'].forEach((n) => document.addEventListener(n, () => { void vivoAuto(); }));
+setTimeout(() => { void vivoAuto(); }, 400);
+/** La página no se recarga sola en medio de una conversación. */
+window.JanusTalking = () => !!ESC.mode && (ESC.mode === 'dictar' || ESC.engine !== 'vivo' || ESC.state !== 'escucha' || !!VIVO.it?.talking || Date.now() - VIVO.last < 120000);

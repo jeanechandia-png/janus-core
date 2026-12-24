@@ -114,10 +114,16 @@ function askModel(P, list) {
   UI.js = 'pensando'; saveState();
   const parts = typeof attModelParts === 'function' ? attModelParts(list) : Promise.resolve({ messages: list.slice(-14).filter((m) => m.t).map((m) => ({ role: m.who === 'me' ? 'user' : 'assistant', content: m.t })), images: [], asked: 0 });
   parts.then((pp) => JanusGateway.ask({ system: janusSystem(P), messages: pp.messages, images: pp.images, turn: pp.turn, inputMode: list[list.length - 1]?.v ? 'voice' : 'text' }).then((r) => { r.noImg = pp.asked && (r.imagesSent || 0) < pp.asked; return r; })).then((r) => {
+    // El núcleo no tiene función para esto: lo contesta conversando, como una persona. Si no hay Internet, vale lo que dijo el núcleo.
+    const said = list.filter((m) => m.who === 'me').at(-1);
+    if (r.chat && said && !said.att && vivo()) return vivo().ask(said.t, { context: vivoContexto(true) }).then((t) => ({ ...r, text: voiceTags(t) || r.text, label: 'Janus' }), () => r);
+    return r;
+  }).then((r) => {
+    if (r.off) { WAITING = { P, list }; list.push({ who: 'ja', off: true, t: r.text, at: hhmm(), via: 'Janus' }); UI.js = 'listo'; saveState(); refreshSala(); return; }
     if (r.via === 'local' || !r.text) { list.push({ who: 'ja', t: 'No pude consultar al modelo' + (r.skipped && r.skipped[0] ? ' (' + r.skipped[0].error + ')' : '') + '. Esta es una respuesta de la vista previa: en la app real trabajaría sobre ' + P.n + ' (' + projNext(P) + ').', at: hhmm(), via: 'simulado' }); }
     else list.push({ who: 'ja', t: r.text, at: hhmm(), via: r.label + (r.kept ? ' · 📎 ' + r.kept + (r.kept === 1 ? ' guardado en Archivos' : ' guardados en Archivos') : r.noImg ? ' · fotos no enviadas' : ''), fromCore: r.via === 'core' });
     UI.js = 'listo'; saveState(); refreshSala();
-  }).catch((e) => { list.push({ who: 'ja', t: 'No pude consultar al modelo: ' + String((e && e.message) || e).slice(0, 120), at: hhmm(), via: 'error' }); UI.js = 'listo'; saveState(); refreshSala(); });
+  }).catch((e) => { list.push({ who: 'ja', t: escT('No me ha llegado bien. Vuelve a escribírmelo, por favor.', 'Dat kwam niet goed door. Typ het nog een keer, alsjeblieft.'), at: hhmm(), via: 'Janus' }); UI.js = 'listo'; saveState(); refreshSala(); });
 }
 let WAITING = null;
 async function answerWhenReady(P, list) {
@@ -128,15 +134,19 @@ async function answerWhenReady(P, list) {
   saveState(); refreshSala();
 }
 // En cuanto hay sesión, se contesta lo que quedó esperando: no hay que volver a escribirlo.
-document.addEventListener('janus:founder-session-changed', () => {
-  if (!WAITING || !hasSession()) return; const { P, list } = WAITING; WAITING = null;
-  const i = list.findLastIndex((m) => m.entry); if (i >= 0) list.splice(i, 1); askModel(P, list); refreshSala();
-});
+const answerWaiting = () => {
+  if (!WAITING || !hasSession() || !JanusGateway.coreConnected()) return; const { P, list } = WAITING; WAITING = null;
+  const i = list.findLastIndex((m) => m.entry || m.off); if (i >= 0) list.splice(i, 1); askModel(P, list); refreshSala();
+};
+document.addEventListener('janus:founder-session-changed', answerWaiting);
+window.addEventListener('janus:core-health', answerWaiting);
 function reply(pid, text, voice, tray) {
   const P = projById(pid), list = chatsOf(pid), id = 'm' + Date.now();
   const atts = tray && typeof JanusAttach !== 'undefined' ? JanusAttach.take() : [], msg = { who: 'me', t: text, at: hhmm(), v: !!voice };
   if (atts.length) { msg.att = atts.map(JanusAttach.meta); ATT_MODEL.set(msg, atts); }
   list.push(msg);
+  const pantalla = !atts.length && ordenPantalla(text);
+  if (pantalla) { list.push({ who: 'ja', t: pantallaDicho(pantalla), at: hhmm(), via: 'Janus' }); saveState(); setTimeout(() => abrirPantalla(pantalla), 30); return; }
   UI.js = 'pensando'; saveState(); clearSim(); if (window.Janus3D) { Janus3D.state.thinking = true; setTimeout(() => { Janus3D.state.thinking = false; }, 3400); }
   const onDash = /^\/dashboard(?:\/|$)/.test(location.pathname);
   const coreOperational = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected() && (!onDash || hasSession());

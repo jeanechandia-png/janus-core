@@ -92,7 +92,7 @@ const JanusGateway = (() => {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', ...credentials() },
       // v1.2 (aditivo): contexto de proyecto/tarea opcional. El Core valida el acceso; sin estos campos el cuerpo es idéntico al de v1.1.
-      body: JSON.stringify({ text: words.slice(0, 30000), inputMode: req.inputMode === 'voice' ? 'voice' : 'text', ...(sent ? { attachments: sent.ids, scans: sent.scans } : {}), ...coreContext(req) }),
+      body: JSON.stringify({ text: words.slice(0, 30000), ...(req.requestId ? { requestId: req.requestId } : {}), inputMode: req.inputMode === 'voice' ? 'voice' : 'text', ...(sent ? { attachments: sent.ids, scans: sent.scans } : {}), ...coreContext(req) }),
     });
     const result = await start.json().catch(() => ({}));
     if (!start.ok || !result.runId) {
@@ -102,7 +102,7 @@ const JanusGateway = (() => {
     }
     const runId = String(result.runId);
     const events = [];
-    let lastPreview = '', answer = ''; // answer: la respuesta real; los avisos de progreso no la sustituyen
+    let lastPreview = '', answer = '', chat = false; // answer: la respuesta real; los avisos de progreso no la sustituyen
     let terminal = null;
     // EventSource no acepta headers; el endpoint de eventos solo lee estados,
     // todas las mutaciones siguen protegidas por el Core.
@@ -121,7 +121,7 @@ const JanusGateway = (() => {
           text: text || (state === 'completed'
             ? 'JANUS CORE finalizó la ejecución ' + runId + '. Revisa el historial verificable de esta tarea.'
             : 'JANUS CORE requiere atención para la ejecución ' + runId + '.'),
-          runId, coreStatus: state, imagesSent: 0, kept: sent ? sent.ids.length : 0,
+          runId, coreStatus: state, chat: chat && state === 'completed', imagesSent: 0, kept: sent ? sent.ids.length : 0,
         });
       };
       const abort = () => fail('La visualización fue interrumpida. Verifica el estado del proceso ' + runId + ' en JANUS CORE.');
@@ -139,7 +139,7 @@ const JanusGateway = (() => {
         const proposalId = payload.tool === 'knowledge' && (payload.proposalId || payload.result?.output?.proposalId);
         if (proposalId) window.dispatchEvent(new CustomEvent('janus:knowledge-proposal', { detail: { proposalId } }));
         if (event.type === 'artifact.updated' && typeof payload.preview === 'string' && payload.preview.trim()) {
-          answer = payload.preview.slice(0, 4000);
+          answer = payload.preview.slice(0, 4000); chat = payload.chat === true; // el núcleo no tiene función para esto: que lo converse
           if (typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('janus:core-answer', { detail: { runId } }));
         }
         const summary = String(event.payload?.preview || event.summary || '').slice(0, 1200);
@@ -226,25 +226,44 @@ const JanusGateway = (() => {
       return { text, imagesSent: sent };
     }
   });
-  register('core', { label: 'JANUS CORE', available: coreConnected, ask: askCore });
+  register('core', { label: 'JANUS CORE', available: coreConnected, ask: askCoreAgain });
   register('local', { label: 'Simulado', available: () => true, async ask() { return { text: '' }; } });
+
+  const BACK = 'Janus se está reiniciando y todavía no responde. En cuanto vuelva te contesto; no hace falta que lo repitas.';
+  /** Janus se reinicia al actualizarse: se espera un poco antes de decir que no está. */
+  async function waitCore(limitMs) { for (const until = Date.now() + limitMs; Date.now() < until;) { if (await probeCore()) return true; await new Promise((ok) => setTimeout(ok, 1500)); } return false; }
+  const cutOff = (e) => e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String((e && e.message) || e));
+  async function askCoreAgain(asked) {
+    // Misma marca en cada reenvío: el núcleo no repite una orden que ya empezó.
+    const req = { ...asked, requestId: asked.requestId || (window.crypto?.randomUUID ? window.crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)) };
+    for (let turn = 0; ; turn++) {
+      try { return await askCore(req); }
+      catch (e) {
+        const entry = /requiere sesión/.test(String(e && e.message));
+        if (turn >= 2 || !(cutOff(e) || entry) || (req.signal && req.signal.aborted)) throw e;
+        if (cutOff(e) && !await waitCore(45000)) throw Object.assign(new Error(BACK), { code: 'core_off' });
+        // Tras reiniciarse, la sesión anterior ya no vale: se entra otra vez sola.
+        if (window.document) window.document.dispatchEvent(new CustomEvent('janus:core-restarted')); if (window.JanusEntry) await window.JanusEntry.ready().catch(() => false);
+      }
+    }
+  }
 
   async function ask(req) {
     const skipped = [];
     // A Core-served page never falls back to a remote Artifact while health is pending/offline.
     if (window.document?.querySelector('meta[name="janus-runtime"]') && !coreReady) {
-      if (!await probeCore()) return { text: 'JANUS CORE no está disponible. Revisa la conexión con tu servidor.', via: 'core-error', label: 'JANUS CORE', skipped, imagesSent: 0 };
+      if (!await waitCore(45000)) return { text: BACK, via: 'core-error', label: 'Janus', off: true, skipped, imagesSent: 0 };
     }
     for (const id of order) {
       const p = providers[id]; if (!p || !p.available()) continue;
       if (id === 'local') return { text: '', via: 'local', label: p.label, skipped };
-      try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0, kept: r.kept || 0 }; }
+      try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0, kept: r.kept || 0, chat: r.chat === true }; }
       catch (e) {
-        const message = String((e && e.message) || e).slice(0, 240);
+        const raw = String((e && e.message) || e).slice(0, 240), message = cutOff(e) ? BACK : raw;
         skipped.push({ id, error: message, code: e && e.code });
         // Fallo cerrado: si el Core autentificado está disponible no desviamos
         // contenido de trabajo privado hacia Claude u otro proveedor por accidente.
-        if (id === 'core') return { text: message, via: 'core-error', label: 'JANUS CORE · acceso pendiente', skipped, imagesSent: 0 };
+        if (id === 'core') return { text: message, via: 'core-error', label: 'Janus', off: message === BACK, skipped, imagesSent: 0 };
       }
     }
     return { text: '', via: 'local', label: 'Simulado', skipped };
