@@ -46,7 +46,7 @@ const ESC_JS = { abre: 'pensando', escucha: 'escuchando', piensa: 'pensando', ha
 /** Janus en pequeño: escucha, piensa, habla y saluda con la cara, junto a lo que va oyendo. */
 function escStrip() {
   if (!ESC.mode) return '';
-  return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" data-js="' + (ESC_JS[ESC.state] || 'escuchando') + '" role="status" aria-live="polite"><div class="mjw">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
+  return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" data-js="' + (ESC_JS[ESC.state] || 'escuchando') + '" role="status" aria-live="polite"><div class="mjw go" data-act="despierta" role="button" tabindex="0" aria-label="' + wakeLabel() + '">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
     '<span class="esc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="b3d jh-cta esc-stop" data-act="escStop">' + escT('Parar', 'Stoppen') + '</button></div>';
 }
 function escPaint() { // solo el texto: sin redibujar la pantalla en cada palabra
@@ -163,10 +163,13 @@ async function escStart(mode) {
 
 /** El botón de conversación: el mismo en la portada, junto al Estado de Janus y en la cabecera de la Sala. */
 const talkLabel = () => (escOn('hablar') ? escT('Terminar de hablar', 'Gesprek stoppen') : escT('Hablar con Janus', 'Met Janus spreken'));
+const wakeLabel = () => escT('Hablar con Janus', 'Met Janus spreken');
 const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '" aria-label="' + talkLabel() + '"><img src="' + IMG.mic + '" alt="">' + (cls === 'mini' ? '' : '<span>' + talkLabel() + '</span>') + '</button>';
 const dictateButton = () => '<button type="button" class="jh-mic dict' + (escOn('dictar') ? ' on' : '') + '" data-act="mic" aria-pressed="' + escOn('dictar') + '" aria-label="' + (escOn('dictar') ? escT('Parar el dictado', 'Dicteren stoppen') : escT('Dictar: escribe lo que dices', 'Dicteren: schrijft wat je zegt')) + '"><img src="' + IMG.mic + '" alt=""><span>' + (escOn('dictar') ? escT('Parar', 'Stop') : escT('Dictar', 'Dicteren')) + '</span></button>';
 const ESC_ACTS = {
-  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
+  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); },
+  // Tocar a Janus siempre es para que atienda, nunca lo apaga: para eso están «Terminar» y «Parar».
+  despierta: () => { if (ESC.mode !== 'hablar') void escStart('hablar'); else if (ESC.engine === 'vivo' && ESC.state === 'escucha') { VIVO.auto = false; UI.micMsg = ''; VIVO.it?.wake(); refreshSala(); } }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
   voicePick: () => setTimeout(() => {
     const menu = document.querySelector('.jh-shell .janus-access-menu'), pick = menu?.querySelector('select[aria-label="Voz de Janus"]'); if (!pick) return;
     menu.open = true; const list = pick.closest('.janus-access-links'); if (list) list.scrollTop = pick.offsetTop; pick.focus({ preventScroll: true });

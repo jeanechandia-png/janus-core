@@ -26,10 +26,10 @@ const fakes = (token) => {
     send(text) { const m = JSON.parse(text); this.sent.push(m); if (m.type === 'user_message') setTimeout(() => this.push({ type: 'agent_response', agent_response_event: { agent_response: '[happy] Te recomiendo algo ligero.' } }), 100); }
     push(data) { this.onmessage?.({ data: JSON.stringify(data) }); } close() { this.closed = true; }
   };
-  let gain; window.__voice = (on) => { gain.gain.value = on ? 0.4 : 0; };
+  let gain; window.__voice = (on) => { gain.gain.value = on === true ? 0.4 : on === 'mudo' ? 0 : Number(on) || 0.0005; }; // una habitación en silencio nunca es cero
   navigator.mediaDevices.getUserMedia = async (ask) => {
     if (ask.video) throw new DOMException('sin cámara', 'NotAllowedError');
-    const c = new AudioContext(); await c.resume(); const tone = c.createOscillator(), out = c.createMediaStreamDestination(); gain = c.createGain(); gain.gain.value = 0; tone.frequency.value = 220; tone.connect(gain).connect(out); tone.start(); window.__mics = (window.__mics || 0) + 1; return out.stream;
+    const c = new AudioContext(); await c.resume(); const tone = c.createOscillator(), out = c.createMediaStreamDestination(); gain = c.createGain(); gain.gain.value = 0.0005; tone.frequency.value = 220; tone.connect(gain).connect(out); tone.start(); window.__mics = (window.__mics || 0) + 1; window.__ask = ask.audio; return out.stream;
   };
 };
 const sound = Buffer.alloc(32000 * 3); for (let i = 0; i < sound.length / 2; i++) sound.writeInt16LE(Math.round(9000 * Math.sin(i / 8)), i * 2);
@@ -48,7 +48,8 @@ try {
   await p.goto(base + '/dashboard/b'); await p.locator('.jh-shell').waitFor(); await p.waitForTimeout(1500);
   await p.touchscreen.tap(640, 8); // un toque cualquiera: ningún botón
   await esc('escucha'); assert.equal(await ws(() => window.__mics), 1); ok('un toque en cualquier sitio y ya está escuchando, sin pulsar ningún botón');
-  assert.equal(await ws(() => window.__ws.length), 0); ok('en silencio no se abre ni se gasta nada');
+  await p.waitForFunction(() => window.__ws.length === 1); ok('tras el saludo la charla ya está abierta: no hay que hablar fuerte para que atienda');
+  await ws(() => { window.__ws[0].onclose({ code: 1000, reason: '' }); window.__ws = []; }); await esc('escucha'); await p.waitForTimeout(1500); assert.equal(await ws(() => window.__ws.length), 0); ok('después, en silencio, no se abre ni se gasta nada');
   assert.match(asked, /51\.93.*5\.94/); assert.equal(await p.locator('[data-home-card="clima"]').innerText().then((t) => /Ámsterdam/.test(t)), false); ok('el tiempo se pide para donde está, no para Ámsterdam');
   await p.locator('.jh-shell .janus-access-menu summary').click(); await p.evaluate(() => { const h = document.querySelector('.jh-shell .jh-header'); h.replaceWith(h.cloneNode(false)); }); await p.waitForTimeout(150);
   assert.equal(await p.locator('.janus-access-menu').evaluate((m) => m.open), true); await p.locator('.janus-access-menu summary').click(); await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:founder-session-changed'))); ok('un redibujado no cierra el menú que se está usando');
@@ -81,7 +82,13 @@ try {
 
   await box().focus(); await box().pressSequentially('escribo mientras'); await ws(() => window.__ws[0].push({ type: 'agent_response', agent_response_event: { agent_response: 'Sigo aquí.' } })); await p.waitForTimeout(300);
   assert.equal(await box().inputValue(), 'escribo mientras'); assert.ok(await box().evaluate((e) => e === document.activeElement)); await says(/Sigo aquí\./); ok('se puede escribir mientras Janus contesta: ni borra ni cierra el teclado'); await box().fill('');
-  await p.locator('.jh-shell .talk').click(); await p.waitForTimeout(500); assert.equal(await p.locator('.esc').count(), 0); assert.equal(await ws(() => window.__ws[0].closed), true); await ws(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(800); assert.equal(await p.locator('.esc').count(), 0); ok('si lo paras, se queda parado');
-  await p.locator('.jh-shell .jh-robot').click(); await esc('escucha'); dayLeft = false; await ws(() => window.__voice(true)); await p.waitForFunction(() => /minutos de conversación/.test(document.body.innerText)); ok('al acabarse los minutos del día lo dice en claro');
+  await ws(() => { const w = window.__ws[0]; w.onclose({ code: 1000, reason: '' }); }); await esc('escucha'); await p.waitForTimeout(300); const before = await ws(() => window.__ws.length);
+  await ws(() => window.__voice(0.02)); await p.waitForFunction((n) => window.__ws.length === n + 1, before); await p.waitForFunction(() => { const m = window.__ws.at(-1).sent.filter((x) => x.user_audio_chunk).at(-1); if (!m) return false; const raw = atob(m.user_audio_chunk); let top = 0; for (let i = 0; i + 1 < raw.length; i += 2) { const v = (raw.charCodeAt(i) | raw.charCodeAt(i + 1) << 8) << 16 >> 16; top = Math.max(top, Math.abs(v)); } return top > 2000; }); ok('una voz floja también abre la charla y llega con volumen suficiente');
+  await ws(() => { window.__voice(0); window.__ws.at(-1).onclose({ code: 1000, reason: '' }); }); await esc('escucha'); await p.waitForTimeout(400);
+  await p.locator('.jh-shell .jh-robot').click(); await p.waitForFunction((n) => window.__ws.length === n + 2, before); assert.equal(await p.locator('.jh-shell .talk.on').count(), 1); ok('tocar a Janus mientras escucha no lo apaga: abre la charla al momento');
+  await ws(() => { window.__ws.at(-1).onclose({ code: 1000, reason: '' }); window.__voice('mudo'); }); const mics = await ws(() => window.__mics); await p.waitForFunction((n) => window.__mics === n + 1, mics, { timeout: 12000 }); assert.equal(await ws(() => window.__ask.noiseSuppression), false); await ws(() => window.__voice('mudo'));
+  await p.waitForFunction(() => /No llega sonido del micrófono/.test(document.body.innerText), null, { timeout: 12000 }); assert.equal(await p.locator('.jh-shell .talk.on').count(), 1); ok('un micrófono mudo se vuelve a pedir solo y, si sigue igual, lo dice y sigue escuchando'); await ws(() => window.__voice(false));
+  await p.locator('.jh-shell .talk').click(); await p.waitForTimeout(500); assert.equal(await p.locator('.esc').count(), 0); assert.equal(await ws(() => window.__ws.at(-1).closed), true); await ws(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(800); assert.equal(await p.locator('.esc').count(), 0); ok('si lo paras, se queda parado');
+  dayLeft = false; await p.locator('.jh-shell .jh-robot').click(); await p.waitForFunction(() => /minutos de conversación/.test(document.body.innerText)); ok('al acabarse los minutos del día lo dice en claro');
   assert.deepEqual(errors, []); console.log('JANUS en directo: todo bien');
 } finally { await browser?.close(); core.kill(); rmSync(dir, { recursive: true, force: true }); }

@@ -7,22 +7,38 @@
 // - No toca pantallas: avisa con funciones (`on`) y la página decide. Por eso sobrevive a cambiar de pantalla.
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 
-export const FRAME_MS = 20, PRE_ROLL = 75, QUIET_MS = 25_000, UNHEARD_MS = 9_000, TICK_S = 15;
+export const FRAME_MS = 20, PRE_ROLL = 75, QUIET_MS = 25_000, UNHEARD_MS = 9_000, CALLED_MS = 15_000, DEAD_MS = 6_000, TICK_S = 15;
 
-/** Distingue una voz cercana del ruido de la casa: el umbral sube con el ruido de fondo. Pura, para poder probarla. */
-export function createVoiceGate({ min = 0.018, ratio = 3.2, need = 8, window = 14 } = {}) {
+/** Distingue una voz del ruido de la casa: el umbral sigue al ruido de fondo, así vale también hablar bajo o lejos. Pura, para poder probarla. */
+export function createVoiceGate({ min = 0.0055, ratio = 2.6, need = 7, window = 16 } = {}) {
   let floor = 0.004, hard = 1; const recent = [];
+  const bar = () => Math.max(min, floor * ratio);
   return {
     push(rms) {
-      const loud = rms > Math.max(min, floor * ratio) * hard;
+      const loud = rms > bar() * hard;
       floor += (rms - floor) * (rms > floor ? (loud ? 0.004 : 0.02) : 0.08);
+      hard = Math.max(1, hard - 0.0002); // en un minuto y medio vuelve a oír como al principio
       recent.push(loud); if (recent.length > window) recent.shift();
       return recent.filter(Boolean).length >= need;
     },
     clear() { recent.length = 0; },
-    /** Lo oído no era para Janus (tele, ruido): la próxima vez hace falta más voz. */
-    harder() { hard = Math.min(3, hard * 1.5); recent.length = 0; },
+    /** Lo oído no era para Janus (tele, ruido): durante un rato hace falta algo más de voz. Nunca se queda sordo. */
+    harder() { hard = Math.min(1.8, hard * 1.3); recent.length = 0; },
     easier() { hard = 1; },
+    get bar() { return bar(); },
+  };
+}
+/** Sube una voz floja hasta un volumen que el servicio entiende bien. No toca una voz normal ni sube el puro ruido. */
+export function createBooster({ target = 0.09, most = 8 } = {}) {
+  let level = target;
+  return {
+    hear(rms, bar) { if (rms > bar) level += (rms - level) * (rms > level ? 0.3 : 0.03); },
+    get gain() { return Math.min(most, Math.max(1, target / Math.max(level, 0.001))); },
+    apply(buffer) {
+      const gain = this.gain; if (gain < 1.15) return buffer;
+      const pcm = new Int16Array(buffer.slice(0)); for (let i = 0; i < pcm.length; i += 1) pcm[i] = Math.max(-32768, Math.min(32767, Math.round(pcm[i] * gain)));
+      return pcm.buffer;
+    },
   };
 }
 export function toBase64(buffer) { const bytes = new Uint8Array(buffer); let out = ''; for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(out); }
@@ -78,6 +94,10 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     throw fault(data.code || 'refused', data.error);
   }
 
+  let noted = '';
+  /** Deja en el registro de ESTE aparato por qué no se pudo conversar. Solo el motivo, nunca lo que se dice. */
+  function note(why) { if (!why || noted === why) return; noted = why; api({ note: why }).catch(() => {}); }
+
   /** Una pregunta escrita, contestada por escrito. No usa minutos de voz. */
   async function ask(text, { timeoutMs = 25_000, context = briefing() } = {}) {
     if (win.navigator?.onLine === false) throw fault('offline');
@@ -98,19 +118,19 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
 
   let mic = null, player = null, context = null, talk = null, opening = 0, frames = [], running = false, deaf = false, rate = 16000;
   let lastVoice = 0, openedAt = 0, heardUser = false, tick = 0, watch = 0, meter = 0, run = 0, tools_ = 0;
-  const gate = createVoiceGate();
+  let called = false, alive = 0, plain = false; const gate = createVoiceGate(), boost = createBooster();
   const state = (name) => { if (running) on.state?.(name); };
   const speaking = () => Boolean(player?.pending());
 
   function frame({ pcm, rms }) {
     if (!running || deaf) { frames.length = 0; return; }
     if (speaking()) lastVoice = Date.now();
-    on.level?.(rms);
+    on.level?.(rms); if (rms > 0.00002) alive = Date.now(); if (!speaking()) boost.hear(rms, gate.bar);
     if (talk) {
       // Mientras Janus suena, lo flojo es su propio eco: solo una voz clara lo interrumpe.
       const quiet = speaking() && rms < 0.03;
-      if (rms > 0.02) lastVoice = Date.now();
-      talk.send({ user_audio_chunk: toBase64(quiet ? new ArrayBuffer(pcm.byteLength) : pcm) }); return;
+      if (rms > Math.max(0.01, gate.bar)) lastVoice = Date.now();
+      talk.send({ user_audio_chunk: toBase64(quiet ? new ArrayBuffer(pcm.byteLength) : boost.apply(pcm)) }); return;
     }
     frames.push(pcm);
     if (opening) return; // lo dicho mientras se abre la charla se guarda entero
@@ -118,11 +138,12 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     if (gate.push(rms) && Date.now() > blockedUntil) void begin();
   }
   /** Junta trozos de 20 ms en envíos de 100 ms. */
-  function flush() { const batch = frames; frames = []; for (let i = 0; i < batch.length; i += 5) { const part = batch.slice(i, i + 5), size = part.reduce((n, b) => n + b.byteLength, 0), all = new Uint8Array(size); let at = 0; for (const b of part) { all.set(new Uint8Array(b), at); at += b.byteLength; } talk?.send({ user_audio_chunk: toBase64(all.buffer) }); } }
+  function flush() { const batch = frames; frames = []; for (let i = 0; i < batch.length; i += 5) { const part = batch.slice(i, i + 5), size = part.reduce((n, b) => n + b.byteLength, 0), all = new Uint8Array(size); let at = 0; for (const b of part) { all.set(new Uint8Array(b), at); at += b.byteLength; } talk?.send({ user_audio_chunk: toBase64(boost.apply(all.buffer)) }); } }
 
-  async function begin() {
-    if (talk || opening || !running) return;
-    const mine = opening = ++run; lastVoice = Date.now(); heardUser = false; on.wake?.();
+  /** `asked`: Jean ha tocado o acaba de ser saludado. Se abre ya, sin esperar a medir su voz. */
+  async function begin(asked = false) {
+    if (asked) called = true; if (talk || opening || !running) return;
+    const mine = opening = ++run; lastVoice = Date.now(); heardUser = false; if (!asked) on.wake?.();
     try {
       if (win.navigator?.onLine === false) throw fault('offline');
       const { url, voiceId } = await api({ profile: profile() }); if (mine !== opening) return;
@@ -143,12 +164,29 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
   /** Cierra la charla y vuelve a esperar con el micrófono abierto solo en el aparato. */
   function rest(why) {
     clearInterval(tick); if (openedAt) { const used = Math.round((Date.now() - openedAt) / 1000) % TICK_S; if (used) api({ seconds: used }).catch(() => {}); } openedAt = 0;
-    const had = talk; talk = null; opening = 0; tools_ = 0; had?.close(); frames.length = 0; gate.clear(); if (had && !heardUser) gate.harder();
+    const had = talk, missed = had && !heardUser && !why, wasCalled = called; talk = null; opening = 0; tools_ = 0; called = false; had?.close(); frames.length = 0; gate.clear(); if (missed && !wasCalled) gate.harder();
+    if (missed && wasCalled) on.trouble?.('unheard');
     if (why) on.trouble?.(why); on.rest?.(); state('escucha');
   }
 
   /** Permisos ya concedidos: puede empezar sin que nadie toque nada. */
   async function mayStart() { try { return (await win.navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch { return false; } }
+
+  const listen = () => win.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: !plain, autoGainControl: true, channelCount: 1 } });
+  function plug(stream) {
+    const node = new win.AudioWorkletNode(context, 'janus-pcm-capture', { numberOfOutputs: 1, processorOptions: { targetSampleRate: 16000, frameMs: FRAME_MS } });
+    const source = context.createMediaStreamSource(stream); source.connect(node); node.connect(context.destination);
+    node.port.onmessage = (event) => { if (event.data?.type === 'pcm') frame(event.data); };
+    mic = { stream, node, source }; alive = Date.now();
+    stream.getAudioTracks()[0]?.addEventListener('ended', () => { if (mic?.stream === stream) { stop(); on.trouble?.('mic_lost'); } });
+  }
+  function unplug() { if (!mic) return; const old = mic; mic = null; old.node.port.onmessage = null; old.source.disconnect(); old.node.disconnect(); old.stream.getTracks().forEach((track) => track.stop()); }
+  /** El micrófono está abierto pero no entrega nada (otra app lo tiene, o el aparato lo dio mudo): se vuelve a pedir una vez y, si sigue igual, se dice. */
+  async function revive() {
+    alive = Date.now(); if (plain) { on.trouble?.('mic_silent'); alive += 60_000; return; }
+    plain = true; const mine = run; unplug();
+    try { const stream = await listen(); if (!running || mine !== run) { stream.getTracks().forEach((track) => track.stop()); return; } plug(stream); } catch { stop(); on.trouble?.('mic_lost'); }
+  }
 
   async function start() {
     if (running) return true;
@@ -157,38 +195,36 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     try {
       context = context && context.state !== 'closed' ? context : new win.AudioContext({ latencyHint: 'interactive' });
       const wake = context.resume(); // el navegador solo deja sonar en la app instalada o tras un toque
-      const stream = await win.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+      const stream = await listen();
       if (!running || mine !== run) { stream.getTracks().forEach((track) => track.stop()); return false; }
       await Promise.race([wake, later(700)]);
       if (context.state !== 'running') { stream.getTracks().forEach((track) => track.stop()); throw fault('needs_touch'); }
       await context.audioWorklet.addModule('/pcm-capture-worklet.js');
-      const node = new win.AudioWorkletNode(context, 'janus-pcm-capture', { numberOfOutputs: 1, processorOptions: { targetSampleRate: 16000, frameMs: FRAME_MS } });
-      const source = context.createMediaStreamSource(stream); source.connect(node); node.connect(context.destination);
-      node.port.onmessage = (event) => { if (event.data?.type === 'pcm') frame(event.data); };
-      mic = { stream, node, source }; player = new PcmTtsPlayer({ audioContextFactory: () => context });
-      stream.getAudioTracks()[0]?.addEventListener('ended', () => { if (mic?.stream === stream) { stop(); on.trouble?.('mic_lost'); } });
+      plug(stream); player = new PcmTtsPlayer({ audioContextFactory: () => context });
     } catch (error) {
       if (mine === run) { running = false; mic = null; }
       const name = error?.name; throw error?.code ? error : fault(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'mic', error?.message);
     }
     clearInterval(watch); let sounding = false;
     watch = setInterval(() => {
-      if (!talk) return; const now = Date.now();
+      const now = Date.now(); if (context?.state === 'suspended') void context.resume().catch(() => {}); if (deaf || speaking()) alive = Math.max(alive, now); else if (mic && now - alive > DEAD_MS) void revive();
+      if (!talk) return;
       if (speaking()) { sounding = true; lastVoice = now; } else if (sounding) { sounding = false; state('escucha'); }
-      if (!tools_ && now - lastVoice > QUIET_MS) rest(''); else if (!heardUser && openedAt && now - openedAt > UNHEARD_MS && !speaking()) rest('');
+      if (!tools_ && now - lastVoice > QUIET_MS) rest(''); else if (!heardUser && openedAt && now - openedAt > (called ? CALLED_MS : UNHEARD_MS) && !speaking()) rest('');
     }, 200);
     clearInterval(meter); meter = setInterval(() => { if (speaking()) on.mouth?.(player.level()); }, 80);
     state('escucha'); return true;
   }
   function stop() {
     if (!running) return; if (talk || opening) rest(''); running = false; run += 1; opening = 0; clearInterval(watch); clearInterval(meter); clearInterval(tick); frames.length = 0;
-    player?.interrupt(); if (mic) { mic.node.port.onmessage = null; mic.source.disconnect(); mic.node.disconnect(); mic.stream.getTracks().forEach((track) => track.stop()); mic = null; }
+    called = false; plain = false; player?.interrupt(); unplug();
   }
   return {
-    ask, start, stop, mayStart, wake: () => begin(),
+    ask, start, stop, mayStart, wake: () => begin(true),
     /** Janus habla por otro altavoz (saludo, lectura): no debe oírse a sí mismo. */
     deaf(value) { deaf = Boolean(value); frames.length = 0; gate.clear(); },
     tell(text) { if (talk && text) talk.send({ type: 'contextual_update', text }); },
+    note,
     hush() { player?.interrupt(); },
     get running() { return running; }, get talking() { return Boolean(talk || opening); }, get blocked() { return blockedUntil > Date.now() ? blockedCode || 'offline' : ''; },
     get left() { return blockedCode; },

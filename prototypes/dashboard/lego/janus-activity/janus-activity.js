@@ -1,6 +1,6 @@
-/* ===== Pieza LEGO: janus-activity v0.3.0 =====
- * Señal de actividad de Janus: medallón del logo (gira y se ilumina) + cabeza de Janus que expresa lo que siente.
- * La cabeza (assets/cabeza.webp) son nueve gestos del mismo busto: escucha, parpadea, habla con la boca al ritmo de la voz,
+/* ===== Pieza LEGO: janus-activity v0.3.1 =====
+ * Señal de actividad de Janus: medallón del logo (gira y se ilumina) + cabeza del robot de Janus que expresa lo que siente.
+ * La cabeza (assets/cabeza.webp) son nueve gestos del robot dorado del producto (janus-gold, obj/bot), sacados con tools/cabeza-robot.cjs: escucha, parpadea, habla con la boca al ritmo de la voz,
  * piensa, se alegra, lo siente, se sorprende y se concentra. JanusActivity.head.mood('contento', 3000) y .mouth(0–1).
  * El robot de cuerpo entero (robotSvg) queda para quien lo use fuera; en Janus se retiró por orden del Founder (24-12-2026).
  * Sin dependencias. Cualquier landing o producto la monta igual:
@@ -76,5 +76,5 @@
     el.innerHTML = o.kind === 'medallion' ? medallionHtml(o.medalSrc || '', o.cls) : o.kind === 'head' ? headHtml(o.cls) : robotSvg(o.cls);
     return { set: (s) => { if (STATES.indexOf(s) >= 0) el.setAttribute('data-js', s); }, get: () => el.getAttribute('data-js'), destroy: () => { el.innerHTML = ''; el.removeAttribute('data-js'); } };
   }
-  root.JanusActivity = { version: '0.3.0', STATES, robotSvg, headHtml, head, medallionHtml, mount };
+  root.JanusActivity = { version: '0.3.1', STATES, robotSvg, headHtml, head, medallionHtml, mount };
 })(typeof window !== 'undefined' ? window : globalThis);

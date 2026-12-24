@@ -21,6 +21,13 @@ export interface LiveVoiceOptions {
 }
 export class LiveVoiceError extends Error { constructor(readonly code: 'no_key' | 'no_permission' | 'no_agent' | 'offline' | 'daily_limit', message: string) { super(message); } }
 
+/** Lo que la pantalla cuenta cuando no puede conversar, en palabras para el registro de la tablet. */
+const NOTES: Record<string, string> = {
+  denied: 'el micrófono está bloqueado para Janus.', mic: 'no se pudo abrir el micrófono.', mic_lost: 'el micrófono se cerró; puede tenerlo otra app.', mic_silent: 'el micrófono está abierto pero no llega sonido.',
+  unheard: 'se abrió la charla y no se oyó ninguna voz.', needs_touch: 'falta un toque para poder sonar.', unsupported: 'este navegador no puede conversar en directo.', offline: 'sin conexión.', cut: 'la charla se cortó.', refused: 'el servicio de voz no la aceptó.',
+};
+export const liveVoiceNote = (why: string): string => NOTES[why] ?? why;
+
 export class LiveVoiceRuntime {
   private found: { agentId: string; at: number; key: string } | null = null;
   constructor(private readonly options: LiveVoiceOptions) {}

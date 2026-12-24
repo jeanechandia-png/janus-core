@@ -61,7 +61,7 @@ async function greetNow() { setGreeted(); try { return await escSay(dayGreeting(
   if (greeted() || onCore()) return; // con el núcleo saluda vivo.js y, además, se queda escuchando
   const say = () => { if (greeted() || !greetAuto()) return; speakBriefing(true); if (BRIEF_SPOKEN) setGreeted(); };
   const tap = (ev) => { // el primer toque sobre un botón de hablar ya saluda por su cuenta y después escucha
-    if (ev.target.closest?.('[data-act="hablar"],[data-act="mic"],textarea,input')) return;
+    if (ev.target.closest?.('[data-act="hablar"],[data-act="despierta"],[data-act="mic"],textarea,input')) return;
     say(); if (greeted() || !greetAuto()) document.removeEventListener('pointerup', tap);
   };
   document.addEventListener('pointerup', tap);

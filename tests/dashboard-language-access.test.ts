@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v63/);
+  assert.match(sw, /janus-shell-v64/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -189,7 +189,7 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
     skinNow: () => skin, localStorage: { getItem: () => lang }, iconAsset: () => null, esc: String,
     sessionStorage: { getItem: () => null }, document: { querySelector: () => null },
     projById: () => ({ id: 'janus' }), UI: { pSel: 'janus', js: 'listo', draft: 'texto de prueba' },
-    chatsOf: () => [], attBtn: () => '', attChips: () => '', ESC: { state: '' }, escStrip: () => '', dictateButton: () => '', talkButton: () => '', talkLabel: () => '', voiceChip: () => '',
+    chatsOf: () => [], attBtn: () => '', attChips: () => '', ESC: { state: '' }, escStrip: () => '', dictateButton: () => '', talkButton: () => '', talkLabel: () => '', wakeLabel: () => '', voiceChip: () => '',
     WX: { status: 'ok' }, wxHome: () => '', navUso: (list: unknown[]) => list,
     IMG: { mic: 'mic', medal: 'medal' }, GOLD: { wm: 'wm' },
     ST: { localEv: [], done: {} }, TABS: [['inicio','','Inicio'], ['correo','','Correo']],
