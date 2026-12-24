@@ -5,7 +5,7 @@
  * Un solo reconocimiento abierto a la vez. Chrome en Android corta cada frase, así que se vuelve a abrir solo;
  * «aborted» y «no-speech» son parte de ese ciclo y nunca se enseñan como un fallo.
  */
-const ESC = { mode: '', state: '', rec: null, done: '', live: '', base: '', started: 0, quick: 0, timer: 0, turn: 0 };
+const ESC = { mode: '', engine: '', state: '', rec: null, done: '', live: '', base: '', started: 0, quick: 0, timer: 0, turn: 0 };
 const escNl = () => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } };
 const escT = (es, nl) => (escNl() ? nl : es);
 const escOn = (mode) => (mode ? ESC.mode === mode : !!ESC.mode);
@@ -36,26 +36,41 @@ const voiceChip = () => {
 };
 window.addEventListener('janus:voice-profile', () => rerender());
 function escTitle() {
+  if (ESC.state === 'abre') return escT('Un segundo…', 'Een moment…');
   if (ESC.state === 'saluda') return escT('Janus te saluda…', 'Janus begroet je…');
   if (ESC.state === 'piensa') return escT('Janus está pensando…', 'Janus denkt na…');
   if (ESC.state === 'habla') return escT('Janus te contesta con la voz de ', 'Janus antwoordt met de stem van ') + voiceName() + '…';
   return ESC.mode === 'dictar' ? escT('Te escucho y lo escribo', 'Ik luister en schrijf mee') : escT('Te escucho, habla', 'Ik luister, praat maar');
 }
-/** Janus en pequeño, moviéndose, con lo que va oyendo palabra por palabra. */
+const ESC_JS = { abre: 'pensando', escucha: 'escuchando', piensa: 'pensando', habla: 'hablando', saluda: 'saludando' };
+/** Janus en pequeño: escucha, piensa, habla y saluda con el cuerpo, junto a lo que va oyendo palabra por palabra. */
 function escStrip() {
   if (!ESC.mode) return '';
-  return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" role="status" aria-live="polite"><div class="mjw">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
+  return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" data-js="' + (ESC_JS[ESC.state] || 'escuchando') + '" role="status" aria-live="polite"><div class="mjw">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
     '<span class="esc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="b3d jh-cta esc-stop" data-act="escStop">' + escT('Parar', 'Stoppen') + '</button></div>';
 }
 function escPaint() { // solo el texto: sin redibujar la pantalla en cada palabra
   document.querySelectorAll('[data-esc-live]').forEach((p) => { p.textContent = escHeard() || '…'; p.scrollTop = p.scrollHeight; });
   if (ESC.mode === 'dictar') { UI.draft = joinWords(ESC.base, escHeard()); document.querySelectorAll('[data-f="msg"]').forEach((ta) => { ta.value = UI.draft; ta.scrollTop = ta.scrollHeight; }); }
 }
+/** Mientras se escribe no se redibuja la portada: se cambian solo la franja y los mensajes, y el teclado no se cierra. */
+const escTyping = () => document.activeElement?.matches?.('[data-f="msg"]') && document.activeElement.isConnected;
+function escThread() {
+  const thr = document.getElementById('thr'), msgs = chatsOf(UI.pSel); if (!thr) return;
+  if (!msgs.length || thr.querySelector('.jh-greeting,.empty')) { thr.innerHTML = msgs.map((m) => (m.who === 'me' ? meMsg(m) : jaMsg(m))).join(''); }
+  else msgs.slice(thr.querySelectorAll(':scope>.msg:not(.gen)').length).forEach((m) => thr.insertAdjacentHTML('beforeend', m.who === 'me' ? meMsg(m) : jaMsg(m)));
+  openThreadAtEnd();
+}
+function escSwap() {
+  const now = document.querySelector('#app .esc'), box = document.querySelector('.jh-shell .jh-composer,#view .cmp-card,.a2sala textarea[data-f="msg"]');
+  if (now) { if (ESC.mode) now.outerHTML = escStrip(); else now.remove(); } else if (ESC.mode && box?.matches('.jh-composer,.cmp-card')) box.insertAdjacentHTML('beforebegin', escStrip());
+}
 function escState(state) {
   ESC.state = state; UI.listening = !!ESC.mode && state === 'escucha';
   if (window.Janus3D) { Janus3D.state.listening = UI.listening; Janus3D.state.talking = state === 'habla' || state === 'saluda'; }
   if (ESC.mode && state === 'escucha') UI.js = 'escuchando'; else if (UI.js === 'escuchando') UI.js = 'listo';
-  refreshSala();
+  if (escTyping()) escSwap(); else refreshSala();
+  if (typeof vivoFloat === 'function') vivoFloat();
 }
 const MIC_ERRORS = {
   'not-allowed': ['El micrófono está bloqueado para Janus. Toca el candado junto a la dirección → Permisos → Micrófono → Permitir.', 'De microfoon is geblokkeerd voor Janus. Tik op het slotje naast het adres → Rechten → Microfoon → Toestaan.'],
@@ -66,13 +81,15 @@ const MIC_ERRORS = {
 };
 function escStop(why) {
   const rec = ESC.rec; ESC.turn++; ESC.rec = null; clearTimeout(ESC.timer);
-  const wasTalking = ESC.state === 'habla' || ESC.state === 'saluda';
+  const wasTalking = ESC.state === 'habla' || ESC.state === 'saluda', was = ESC.mode;
+  if (ESC.engine === 'vivo') VIVO.it?.stop();
   if (ESC.mode === 'dictar') UI.draft = joinWords(ESC.base, escHeard());
-  Object.assign(ESC, { mode: '', done: '', live: '', base: '', quick: 0 });
+  Object.assign(ESC, { mode: '', engine: '', done: '', live: '', base: '', quick: 0 });
   if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (_) { } }
   if (wasTalking) { try { window.JanusAssistantVoice?.stop(); } catch (_) { } }
   const text = why && MIC_ERRORS[why]; UI.micMsg = text ? escT(text[0], text[1]) : '';
   escState('');
+  if (was === 'dictar' && VIVO.back) { VIVO.back = false; setTimeout(() => { if (!VIVO.off) void vivoAuto(); }, 400); } // acabado el dictado, vuelve a escuchar
 }
 function escListen() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -81,8 +98,9 @@ function escListen() {
   rec.lang = escNl() ? 'nl-NL' : 'es-ES'; rec.interimResults = true; rec.continuous = !(navigator.maxTouchPoints > 0);
   ESC.rec = rec; ESC.started = Date.now();
   const mine = () => ESC.turn === turn && ESC.rec === rec;
+  rec.onaudiostart = () => { if (mine() && ESC.state === 'abre') escState('escucha'); }; // hasta aquí Chrome no graba: se avisa para no perder palabras
   rec.onresult = (ev) => {
-    if (!mine()) return;
+    if (!mine()) return; if (ESC.state === 'abre') ESC.state = 'escucha';
     ESC.live = heardText(ev.results); heard = heard || !!ESC.live; escPaint();
     if (ESC.mode === 'hablar') { clearTimeout(ESC.timer); if (escHeard()) ESC.timer = setTimeout(escSubmit, ESC_SILENCE); }
   };
@@ -93,7 +111,7 @@ function escListen() {
     if (fatal) { escStop(fatal); return; }
     ESC.quick = heard || Date.now() - ESC.started > 2500 ? 0 : ESC.quick + 1;
     if (ESC.quick > 6) { escStop('silent'); return; }
-    setTimeout(() => { if (ESC.turn === turn && ESC.mode && !ESC.rec && ESC.state === 'escucha') escListen(); }, 120 + ESC.quick * 150);
+    setTimeout(() => { if (ESC.turn === turn && ESC.mode && !ESC.rec && (ESC.state === 'escucha' || ESC.state === 'abre')) escListen(); }, 120 + ESC.quick * 150);
   };
   try { rec.start(); } catch (_) { ESC.rec = null; ESC.quick++; if (ESC.quick > 6) escStop('silent'); else setTimeout(() => { if (ESC.turn === turn && ESC.mode && !ESC.rec) escListen(); }, 400); }
 }
@@ -126,29 +144,29 @@ function escSpoken(text) {
 async function escSay(text, keep) {
   const V = window.JanusAssistantVoice; if (!V || !V.say) return false;
   const how = await V.say(escSpoken(text), { keep }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  if (how === 'official') { await wait(150); while (V.playingCharacter && V.playingCharacter()) await wait(120); return true; }
+  if (how === 'official') { await wait(150); while (V.playingCharacter && V.playingCharacter()) { vivoBoca(V.level?.() || 0); await wait(80); } vivoBoca(0); return true; }
   return false;
 }
 async function escStart(mode) {
-  if (ESC.mode === mode) { escStop(); return; }
+  if (ESC.mode === mode) { VIVO.off = mode === 'hablar'; escStop(); return; }
+  if (mode === 'dictar') VIVO.back = ESC.mode === 'hablar' && ESC.engine === 'vivo'; else VIVO.off = false;
   if (ESC.mode) escStop();
+  if (mode === 'hablar' && !VIVO.sr && vivo()) { try { window.JanusAssistantVoice?.stop(); } catch (_) { } if (await vivoStart(false)) return; }
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { escStop('none'); return; }
   try { window.JanusAssistantVoice?.stop(); } catch (_) { }
-  const turn = ++ESC.turn; Object.assign(ESC, { mode, done: '', live: '', quick: 0, base: mode === 'dictar' ? (UI.draft || '') : '' }); UI.micMsg = '';
+  const turn = ++ESC.turn; Object.assign(ESC, { mode, engine: 'sr', done: '', live: '', quick: 0, base: mode === 'dictar' ? (UI.draft || '') : '' }); UI.micMsg = '';
   if (mode === 'hablar' && typeof greetPending === 'function' && greetPending()) {
     escState('saluda'); await greetNow(); if (ESC.turn !== turn || ESC.mode !== mode) return;
   }
-  escState('escucha'); escListen();
+  escState('abre'); escListen();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && ESC.mode) escStop(); });
-window.addEventListener('pagehide', () => { if (ESC.mode) escStop(); });
 
 /** El botón de conversación: el mismo en la portada, junto al Estado de Janus y en la cabecera de la Sala. */
 const talkLabel = () => (escOn('hablar') ? escT('Terminar de hablar', 'Gesprek stoppen') : escT('Hablar con Janus', 'Met Janus spreken'));
-const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '"><img src="' + IMG.mic + '" alt=""><span>' + talkLabel() + '</span></button>';
+const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '" aria-label="' + talkLabel() + '"><img src="' + IMG.mic + '" alt="">' + (cls === 'mini' ? '' : '<span>' + talkLabel() + '</span>') + '</button>';
 const dictateButton = () => '<button type="button" class="jh-mic dict' + (escOn('dictar') ? ' on' : '') + '" data-act="mic" aria-pressed="' + escOn('dictar') + '" aria-label="' + (escOn('dictar') ? escT('Parar el dictado', 'Dicteren stoppen') : escT('Dictar: escribe lo que dices', 'Dicteren: schrijft wat je zegt')) + '"><img src="' + IMG.mic + '" alt=""><span>' + (escOn('dictar') ? escT('Parar', 'Stop') : escT('Dictar', 'Dicteren')) + '</span></button>';
 const ESC_ACTS = {
-  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); }, escStop: () => escStop(),
+  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
   voicePick: () => setTimeout(() => {
     const menu = document.querySelector('.jh-shell .janus-access-menu'), pick = menu?.querySelector('select[aria-label="Voz de Janus"]'); if (!pick) return;
     menu.open = true; const list = pick.closest('.janus-access-links'); if (list) list.scrollTop = pick.offsetTop; pick.focus({ preventScroll: true });

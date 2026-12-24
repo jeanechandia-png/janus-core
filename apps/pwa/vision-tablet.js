@@ -2,7 +2,7 @@
 // (servido en /vision-gesture.js desde packages/modules/vision-gesture/src/index.js); aquí no se duplica la lógica.
 //
 // Límites deliberados:
-// - Solo se enciende por un toque explícito del Founder y solo en las dashboards A/B (nunca en Kendra).
+// - Se enciende al entrar el Founder (orden del 24-12-2026) o con su botón, y solo en las dashboards A/B (nunca en Kendra).
 // - Cámara frontal en memoria; ni imágenes ni coordenadas salen del dispositivo ni se guardan.
 // - Las intenciones actúan DENTRO de esta página (cursor, toque, desplazamiento, multimedia) y, para multimedia sin nada
 //   sonando aquí, en la tele Samsung conectada por /api/home con la sesión del Founder. No autorizan nada.
@@ -241,6 +241,7 @@ export async function prepareVisionAssets(headers = {}, fetchImpl = fetch) {
   } catch { return 'missing'; }
 }
 
+const REST_MS = 220, REST_AFTER_MS = 15_000; // sin manos a la vista mira con menos frecuencia: la tablet va más suelta
 const FRAME_MS = 80; // ~12 fps: suficiente para el motor (umbrales de 180–600 ms) y prudente con la batería.
 
 /** Arranca cámara + worker + motor. Devuelve { stop }. Nunca arranca sin una llamada explícita. */
@@ -281,7 +282,7 @@ export async function startTabletVision({ doc = document, win = window, status, 
   // Sin tocar la pantalla, la tablet se apagaría sola a media tarea.
   let awake = null;
   void win.navigator.wakeLock?.request('screen').then((lock) => { if (stopped) void lock.release(); else awake = lock; }, () => {});
-  let stopped = false, busy = false, timer = null, lastT = 0;
+  let stopped = false, busy = false, timer = null, lastT = 0, handAt = win.performance.now();
 
   function stop(reason = 'stopped') {
     if (stopped) return;
@@ -307,7 +308,7 @@ export async function startTabletVision({ doc = document, win = window, status, 
 
   async function pump() {
     if (stopped) return;
-    timer = setTimeout(pump, FRAME_MS);
+    timer = setTimeout(pump, win.performance.now() - handAt > REST_AFTER_MS ? REST_MS : FRAME_MS);
     if (busy || video.readyState < 2) return;
     busy = true;
     try {
@@ -322,7 +323,7 @@ export async function startTabletVision({ doc = document, win = window, status, 
     if (message.type === 'ready') { say('ready'); void video.play().then(pump, () => stop('error')); return; }
     if (message.type === 'result') {
       busy = false;
-      const now = win.performance.now();
+      const now = win.performance.now(); if (message.hands?.length) handAt = now;
       toFront();
       for (const intent of controller.step(tracker.frame(message.hands, now), now)) applier.apply(intent);
       return;

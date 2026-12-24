@@ -23,7 +23,7 @@ export function registerWithAutoUpdate(swUrl = '/sw.js', win = globalThis) {
   let reloaded = false;
 
   const reloadIfQuiet = () => {
-    if (!pending || reloaded) return;
+    if (!pending || reloaded || win.JanusTalking?.()) return; // nunca en mitad de una conversación
     if (!quietMoment({ hidden: doc?.visibilityState === 'hidden', lastInputAt, now: Date.now() })) return;
     reloaded = true;
     win.location.reload();

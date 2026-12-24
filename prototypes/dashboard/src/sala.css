@@ -93,7 +93,7 @@
 .pjp.pendiente i{background:#FFB454;box-shadow:0 0 8px #FFB454}
 .pjp.go:hover{box-shadow:0 0 0 1px rgba(255,233,176,.55),0 0 22px -6px rgba(232,195,122,.75)}
 
-@media (prefers-reduced-motion:reduce){.mdl-c,.mdl::after,.mj *,.ini-mic .sweep{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.mdl-c,.mdl::after,.ini-mic .sweep{animation:none!important}}
 @media (max-width:47.5em),(max-height:31.25em){
   .sala{display:flex;flex-direction:column;height:auto}
   .sala .chat{order:-1;min-height:560px}
@@ -108,7 +108,7 @@
 .vh .mdl.logo{width:38px;height:38px}
 /* Mini-Jano en la conversación: aparece donde va a llegar la respuesta mientras se genera */
 .msg.gen{flex-direction:row;align-items:flex-end;gap:8px;max-width:88%}
-.msg.gen .mjw{width:60px;height:74px;margin:0 0 -2px}
+.msg.gen .mjw{width:76px;height:76px;margin:0}
 .msg.gen>.bub{color:#E9DCC0;font-size:12px;display:flex;align-items:center;gap:8px;border-color:rgba(232,195,122,.3)!important;background:linear-gradient(180deg,rgba(232,195,122,.1),rgba(255,255,255,.03))!important}
 .msg.gen.appr>.msg{max-width:none}
 .tdots{display:inline-flex;gap:3px}

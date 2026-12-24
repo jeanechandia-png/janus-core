@@ -1,3 +1,18 @@
+## 24-dic-2026 · Janus en directo: saluda, escucha y conversa solo
+
+**Orden Founder (24-dic):** que al abrir reconozca, salude y escuche sin tocar botones; que la charla no se corte al abrir pantallas; Sala a la vista; clima útil con su ubicación; «actualízate» sin Termux; nunca más «Failed to fetch»; fuera el robot de la franja, solo una cabeza que exprese lo que siente.
+**Conversación** (`apps/pwa/janus-live.js`, `src/vivo.js`, `apps/runtime/live-voice.ts`, `POST /api/voice/live`): el micrófono espera en el aparato sin enviar nada; al oír una voz abre la charla con el agente propio de ElevenLabs y manda también el segundo y medio anterior. Se cierra tras 25 s de silencio. El agente se busca por nombre con la clave de la tablet: ningún identificador en Git. Órdenes a Janus con la herramienta `janus`; pantallas con `abrir_pantalla`. Tope: `JANUS_LIVE_DAILY_MINUTES`, 15 al día. Sin ese servicio se sigue como antes, frase a frase.
+**Saludo:** una vez por sesión, o tras 30 min fuera. El navegador no deja sonar sin un toque salvo en la app instalada: fuera de ella vale tocar en cualquier sitio. Si se para a mano, se queda parado.
+**Cabeza** (`lego/janus-activity` 0.3.0, `assets/cabeza.webp`): nueve gestos del busto de Janus. Parpadea, mueve la boca con la voz y enseña la emoción que el propio agente marca al hablar. Sustituye al robot en la franja y en los mensajes.
+**Escribir:** «abre…» y «conecta…» llevan a la pantalla; lo que no es una función lo contesta conversando. Si Janus se reinicia, la página espera, entra otra vez y reenvía con la misma marca (`requestId`): una orden no se ejecuta dos veces.
+**«Actualízate»** (`self-update.ts`): el mismo actualizador de la tablet; solo reinicia el proceso que lanzó su supervisor.
+**Gestos con la mano:** se encienden al entrar; el botón los apaga y se recuerda.
+**Portada:** Sala junto a Janus, hablar pasa a botón pequeño, abajo lo más usado primero. Clima: ahora, sensación, viento, rachas, lluvia, próximas horas y mañana; ubicación automática; sin el medidor redondo.
+**QA:** `tests/janus-live.test.ts`, `tests/janus-vivo-browser.mjs`. Además, conversación real en Chromium con voz sintetizada: frase completa entendida y respuesta hablada.
+**Límites:** el servicio de voz entrega la frase al terminarla, no palabra a palabra; las barras muestran que se oye. «Dictar» sí escribe palabra a palabra.
+**No comprobado:** micrófono, eco, cámara y velocidad en la Samsung real; iPhone.
+**Siguiente:** el Founder conecta casa, correo y calendario una vez por cuenta.
+
 ## 24-dic-2026 · Portada rehecha con estudio de mercado, conversación clara y Melanie protegida
 
 **Orden Founder (23/24-dic):** estudio de la competencia y aplicarlo aquí; nada de desplazamientos; botones a la vista; que la voz de Melanie no se pierda. Estudio: `docs/research/2026-12-23-competencia-dashboard.md`.

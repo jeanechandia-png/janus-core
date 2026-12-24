@@ -84,6 +84,7 @@ jobs:
         run: |
           npm run dashboard:build
           CHROMIUM_PATH="$CHROME_PATH" npm run tablet:browser
+          CHROMIUM_PATH="$CHROME_PATH" PLAYWRIGHT_MODULE="$PWD/node_modules/playwright/index.mjs" node tests/janus-vivo-browser.mjs
       - name: Prueba en Chromium móvil y tablet (NEXO, criaturas, GLB)
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright

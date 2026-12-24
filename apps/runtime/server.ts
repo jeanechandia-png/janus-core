@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ChatCompletionsModelAdapter } from '../../packages/adapters/src/chat-completions-model-adapter.js';
@@ -323,6 +323,8 @@ import { CompositeVoiceGateway } from '../../packages/voice/src/composite-gatewa
 import { FallbackTextToSpeechGateway } from '../../packages/voice/src/fallback-tts-gateway.js';
 import { VoiceSessionRegistry } from '../../packages/voice/src/registry.js';
 import { VisionVoiceBridge, parseVisionVoiceCommand } from '../../packages/modules/vision-gesture/src/voice-bridge.js';
+import { LiveVoiceError, LiveVoiceRuntime } from './live-voice.js';
+import { isUpdateOrder, selfUpdate } from './self-update.js';
 import { FACE_TABLET_FILES, VISION_TABLET_PREFIX, VISION_TABLET_WORKER_CSP, faceTabletAssetsDir, verifyVisionTabletAssets, resolveVisionTabletAsset, visionTabletAssetsDir } from '../../packages/adapters/src/vision-tablet-assets.js';
 import type { VoiceSpeakerHint } from '../../packages/voice/src/speaker-hint.js';
 import { SenecaToolAdapter } from '../../packages/adapters/src/seneca-tool-adapter.js';
@@ -1207,6 +1209,7 @@ let runtimeBlueprint = resolveActiveRuntimeBlueprint(
 const modelGateway = createConfiguredModelGateway();
 /** Adjuntos de una orden que acaba de entrar; los recoge su planificación. */
 const runFiles = new Map<string, string[]>();
+const commandRequests = new Map<string, string>(); // orden enviada → trabajo empezado (últimas 200)
 const fileReader = new FileReaderRuntime({
   store: attachmentStore,
   gateway: (localOnly) => (!localOnly && connectivity.state !== 'offline' ? modelGateway ?? null : modelGateway instanceof FallbackModelRouter ? modelGateway.only(['custom']) : configuredModelProviderIds[0] === 'custom' ? modelGateway ?? null : null),
@@ -3035,15 +3038,26 @@ function appendGovernanceDecision(input: {
   });
 }
 
-/** Lo que Janus todavía no sabe hacer, dicho en claro y con lo que sí puede. */
-const UNSUPPORTED_REPLY = 'Eso todavía no sé hacerlo. Puedo llevar tu agenda, revisar y cambiar tus webs y manejar tu casa cuando esté conectada.'
-  + (configuredModelProviderIds.length ? '' : ' Para hablar de cualquier tema, conecta «Conversación libre» en ☰ → Conexiones.');
+/** Lo que Janus todavía no sabe hacer, dicho en claro. `chat: true` avisa a la pantalla: con Internet lo contesta conversando. */
+const UNSUPPORTED_REPLY = 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.';
+
+/** «Actualízate»: por voz o por escrito, sin abrir Termux. */
+function updateSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  if (!isUpdateOrder(command)) return null;
+  return [{ id: 'update', label: 'Me actualizo', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    if (principal?.role !== 'founder_director' || runLearners.has(runId)) { const reply = 'Solo me actualizo cuando me lo pide mi dueño.'; await emit('artifact.updated', reply, { preview: reply, direct: true }); return; }
+    const { message, after } = await selfUpdate({ appDir: process.cwd(), lockDir: join(process.env.JANUS_DATA_DIR?.trim() || join(homedir(), 'janus-data'), 'janus.lock') });
+    await emit('artifact.updated', message, { preview: message, direct: true });
+    if (after) setTimeout(() => { try { after(); } catch (error) { console.warn('No se pudo reiniciar:', error instanceof Error ? error.message : 'error'); } }, 3000).unref();
+  } }];
+}
 
 function demoSteps(command: string): JanusStep[] {
   // Saludo sin modelo de conversación: respuesta fija y cierta, no un error de herramientas.
   if (/^[¿¡\s]*(?:hola|buenas|buenos d[ií]as|buenas (?:tardes|noches))(?:[\s,]+janus)?[\s!.?]*$/i.test(command)) {
-    const preview = 'Hola. Estoy en marcha. Puedo llevar tu agenda: prueba «recuérdame mañana a las 9 llamar al gestor» o «¿qué recordatorios tengo?».';
-    return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview, direct: true }); } }];
+    const preview = 'Hola, Jean. Aquí estoy. ¿Qué necesitas?';
+    return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview, direct: true, chat: true }); } }];
   }
   return [
     {
@@ -3067,6 +3081,7 @@ function demoSteps(command: string): JanusStep[] {
         await checkpoint();
         await emit('artifact.updated', 'Todavía no sé hacer esta tarea', {
           preview: UNSUPPORTED_REPLY,
+          chat: true,
           direct: true,
         });
       },
@@ -3259,6 +3274,16 @@ function homeSteps(command: string, runId: string, principal: AuthorityPrincipal
   } }];
 }
 
+// Conversación por voz en directo. El tope diario protege los créditos que también usan las webs de los clientes.
+const liveVoice = new LiveVoiceRuntime({
+  key: () => credentialBroker.accessToken('elevenlabs'),
+  voice: (profile) => assistantVoiceProfiles.find((item) => item.id === profile)?.providerVoiceId,
+  today: () => localDateTime(new Date().toISOString(), timeZone).date,
+  used: (day) => store.voiceProviderUsage('elevenlabs-live-seconds', day).charactersRequested,
+  spend: (day, seconds, limit) => store.reserveVoiceProviderUsage('elevenlabs-live-seconds', day, seconds, limit),
+  dailySeconds: (() => { const minutes = numericEnv('JANUS_LIVE_DAILY_MINUTES'); return Math.round((minutes !== undefined && minutes > 0 && minutes <= 600 ? minutes : 15) * 60); })(),
+});
+
 // El ecosistema: productos reales del titular, su estado y los cambios que pide por voz, texto o pantalla.
 const authorizeFounderOrder = (operation: string, principal: AuthorityPrincipal): string => {
   const decision = evaluateAuthority(principal, { id: `authority_instruction_${randomUUID()}`, principalId: principal.id, source: 'authenticated_human', authenticated: true, instruction: operation, requestedAt: new Date().toISOString() }, operation);
@@ -3319,7 +3344,7 @@ const homeStateLine = (name: string, state: HomeThingState | undefined) => `${na
 async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string }> {
   try {
     if (order.type === 'ask') return { message: order.message };
-    if (order.type === 'unconnected') return { message: order.what === 'tv' ? 'La tele todavía no está conectada a Janus. Se enlaza una sola vez desde Termux.' : 'Tu casa todavía no está conectada a Janus. Se enlaza una sola vez desde Termux.' };
+    if (order.type === 'unconnected') return { message: order.what === 'tv' ? 'Todavía no puedo manejar la tele porque falta conectarla. Dime «conecta la tele» y te abro la pantalla.' : 'Todavía no puedo manejar la casa porque falta conectar tus aparatos. Dime «conecta la casa» y te abro la pantalla.' };
     if (order.type === 'tv') return { message: await homeHub.tv(order.key, order.times) };
     if (order.type === 'camera') return { message: `Ábrela en Casa → ${order.name} → «Ver».`, cameraId: order.deviceId };
     const things = homeHub.things();
@@ -4069,6 +4094,7 @@ function startRun(
         // Con archivos adjuntos: primero lo que se pide hacer con ellos (recordar, publicar, cambiar una web); si no, se leen.
         steps = (files.length ? reminderSteps(said, runId, who) ?? socialSteps(said, runId, who) ?? ecosystemSteps(said, runId, who)
           ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
+          ?? updateSteps(said, runId, who)
           ?? selfSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
@@ -9280,6 +9306,10 @@ const server = createServer(async (request, response) => {
           return;
         }
       }
+      // La misma orden reenviada tras un corte de conexión no se ejecuta dos veces: devuelve el trabajo ya empezado.
+      const requestKey = typeof body.requestId === 'string' && /^[A-Za-z0-9-]{8,80}$/.test(body.requestId) ? `${commandPrincipal?.id ?? 'local'}:${body.requestId}` : '';
+      const already = requestKey ? commandRequests.get(requestKey) : undefined;
+      if (already) { json(response, 202, { ok: true, runId: already, repeated: true }); return; }
       const runId = startRun(
         text,
         body.inputMode === 'voice' ? 'voice' : 'text',
@@ -9289,6 +9319,7 @@ const server = createServer(async (request, response) => {
         projectLink,
         typeof body.effort === 'string' ? body.effort : undefined,
       );
+      if (requestKey) { commandRequests.set(requestKey, runId); if (commandRequests.size > 200) commandRequests.delete(commandRequests.keys().next().value as string); }
       if (attachmentIds.length) runFiles.set(runId, attachmentIds);
       if (commandPrincipal?.role === 'operator') {
         store.appendOperatorRun({ runId, principalId: commandPrincipal.id, at: new Date().toISOString() });
@@ -9317,6 +9348,21 @@ const server = createServer(async (request, response) => {
         profiles: assistantVoiceProfiles.map(profile => ({ id: profile.id, label: profile.label,
           configured: ttsProviderSetting === 'elevenlabs' ? Boolean(profile.providerVoiceId) : Boolean(ttsBaseUrl) })) });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
+  // Conversación en directo: abre (o apunta el tiempo de) la charla del dueño. La clave nunca sale del servidor.
+  if (request.method === 'POST' && url.pathname === '/api/voice/live') {
+    try {
+      requireFounderAuthority(request);
+      const body = await readJson(request);
+      if (body.seconds !== undefined) { json(response, 200, { ok: true, ...liveVoice.tick(body.seconds) }); return; }
+      json(response, 200, { ok: true, ...await liveVoice.open(body.profile === 'janus' ? 'janus' : 'melanie', body.text === true) });
+    } catch (error) {
+      if (error instanceof LiveVoiceError) json(response, 503, { ok: false, code: error.code, error: error.message });
+      else if (error instanceof HttpRequestError || error instanceof AuthorityAuthenticationError) json(response, authErrorStatus(error), authErrorBody(error));
+      else json(response, 400, { ok: false, error: 'No se pudo abrir la conversación.' });
+    }
     return;
   }
 

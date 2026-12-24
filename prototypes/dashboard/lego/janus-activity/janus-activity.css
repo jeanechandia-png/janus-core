@@ -1,4 +1,4 @@
-/* Pieza LEGO janus-activity v0.1.0 — estilos (unidades px; el dashboard las convierte a rem) */
+/* Pieza LEGO janus-activity v0.2.0 — estilos (unidades px; el dashboard las convierte a rem) */
 /* Medallón del logo con efecto de actividad (único medallón) */
 .mdl{flex:none;perspective:500px;position:relative}
 .mdl.logo{width:40px;height:40px}
@@ -10,6 +10,7 @@
 [data-js] .mdl::after{border-top-color:var(--jc);border-right-color:var(--jc2);animation:jspin 1.4s linear infinite}
 [data-js]{--jc:#E8C37A;--jc2:rgba(232,195,122,.35)}
 [data-js="escuchando"]{--jc:#86B6FF;--jc2:rgba(134,182,255,.35)}
+[data-js="hablando"],[data-js="saludando"]{--jc:#FFC94D;--jc2:rgba(255,201,77,.35)}
 [data-js="ejecutando"]{--jc:#5FD39A;--jc2:rgba(95,211,154,.35)}
 [data-js="aprobacion"]{--jc:#FFB454;--jc2:rgba(255,180,84,.35)}
 [data-js]:not([data-js="listo"]) .mdl::after{opacity:1}
@@ -56,7 +57,8 @@
 @keyframes mjspk{0%{transform:scale(.4);opacity:0}40%{opacity:1}100%{transform:scale(1.4);opacity:0}}
 .mjw{flex:none;width:64px;height:78px;margin:-14px 0 -6px}
 
-@media (prefers-reduced-motion:reduce){.mdl-c,.mdl::after,.mj *{animation:none!important}}
+/* Con «reducir movimiento» se quitan giros y volteretas; los gestos pequeños siguen: son lo que dice si te oye o te habla. */
+@media (prefers-reduced-motion:reduce){.mdl-c,.mdl::after,[data-js="ejecutando"] .mj *{animation:none!important}}
 
 /* ---- Articulaciones de Mini-Jano: hombro, codo, cadera y rodilla ---- */
 .mj [class^="mj-arm"],.mj [class^="mj-leg"]{transform-box:view-box}
@@ -100,4 +102,19 @@
 [data-js="aprobacion"] .mj .mj-armL{animation:none;transform:rotate(30deg)}
 [data-js="aprobacion"] .mj .mj-armL-2{animation:none;transform:rotate(-100deg)}
 @keyframes wave2{from{transform:rotate(-55deg)}to{transform:rotate(15deg)}}
-@media (prefers-reduced-motion:reduce){.mj [class^="mj-arm"],.mj [class^="mj-leg"]{animation:none!important}}
+
+
+/* Cabeza de Janus: nueve gestos del mismo busto. El gesto lo pone el JS; aquí, cómo se mueve el cuello. */
+.jh3{position:relative;display:block;width:100%;height:100%;transform-origin:50% 88%;filter:drop-shadow(0 .18em .25em #0007);animation:jh3rest 6.8s ease-in-out infinite}
+.jh3>i{position:absolute;inset:0;background:var(--jh3) 0 0/300% 300% no-repeat}.jh3>i+i{opacity:0}
+[data-js="escuchando"] .jh3{animation:jh3listen 3.4s ease-in-out infinite}
+[data-js="pensando"] .jh3{animation:jh3think 4.2s ease-in-out infinite}
+[data-js="hablando"] .jh3{animation:jh3talk 2.3s ease-in-out infinite}
+[data-js="saludando"] .jh3{animation:jh3hello 1.5s ease-in-out infinite}
+[data-js="ejecutando"] .jh3{animation:jh3work 1.1s ease-in-out infinite}
+@keyframes jh3rest{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2.5deg) translateY(1%)}}
+@keyframes jh3listen{0%,100%{transform:rotate(6deg)}25%{transform:rotate(6deg) translateY(4%)}40%{transform:rotate(6deg)}70%{transform:rotate(-3deg)}}
+@keyframes jh3think{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(-3deg) translateY(-2%)}}
+@keyframes jh3talk{0%,100%{transform:rotate(-4deg)}22%{transform:rotate(1deg) translateY(3%)}48%{transform:rotate(5deg)}74%{transform:rotate(0) translateY(3%)}}
+@keyframes jh3hello{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg) translateY(3%)}}
+@keyframes jh3work{0%,100%{transform:translateY(0)}50%{transform:translateY(4%)}}
