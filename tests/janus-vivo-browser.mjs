@@ -50,6 +50,8 @@ try {
   await esc('escucha'); assert.equal(await ws(() => window.__mics), 1); ok('un toque en cualquier sitio y ya está escuchando, sin pulsar ningún botón');
   assert.equal(await ws(() => window.__ws.length), 0); ok('en silencio no se abre ni se gasta nada');
   assert.match(asked, /51\.93.*5\.94/); assert.equal(await p.locator('[data-home-card="clima"]').innerText().then((t) => /Ámsterdam/.test(t)), false); ok('el tiempo se pide para donde está, no para Ámsterdam');
+  await p.locator('.jh-shell .janus-access-menu summary').click(); await p.evaluate(() => { const h = document.querySelector('.jh-shell .jh-header'); h.replaceWith(h.cloneNode(false)); }); await p.waitForTimeout(150);
+  assert.equal(await p.locator('.janus-access-menu').evaluate((m) => m.open), true); await p.locator('.janus-access-menu summary').click(); await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:founder-session-changed'))); ok('un redibujado no cierra el menú que se está usando');
   assert.equal(await p.locator('.esc svg.mj').count(), 0); assert.equal(await p.locator('.esc .jh3 > i').first().evaluate(async (e) => { const im = new Image(); im.src = getComputedStyle(e).backgroundImage.slice(5, -2); await im.decode().catch(() => {}); return im.naturalWidth; }), 792); const faces = new Set(); for (let i = 0; i < 90 && faces.size < 2; i++) { faces.add(await p.locator('.esc .jh3').getAttribute('data-g')); await p.waitForTimeout(60); }
   assert.ok(faces.has('atento') && faces.has('parpado'), [...faces].join()); assert.equal(await p.locator('.esc .jh3').evaluate((e) => getComputedStyle(e).animationName), 'jh3listen'); ok('solo la cabeza de Janus: atiende, parpadea y se mueve aun con «reducir movimiento»');
 

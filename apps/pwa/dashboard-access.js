@@ -360,7 +360,7 @@ async function enterFounder(silent) {
     const session = await signIn(key);
     founderVerifiedToken = session.token;
     founderCheckedToken = session.token;
-    founderNotice = ''; menu.open = false;
+    founderNotice = ''; if (!silent) menu.open = false;
     founderSessionChanged(); void lookForFounder().then(() => setTimeout(autoGestures, 1500));
   } catch (error) {
     const cause = authFailure(error);
@@ -409,14 +409,18 @@ document.addEventListener('janus:core-restarted', () => { founderCheckedToken = 
 // Mientras la app está a la vista, una comprobación cada 5 minutos mantiene viva la sesión deslizante.
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
+let menuRoute = location.hash;
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
     || document.querySelector('#dash .a2h, #dash .pvh, #dash .hd, #dash .pl-hd');
   if (!header || controls.parentElement === header) return;
   // Dashboard pages regenerate the header on navigation; reattach instead of
   // injecting another header or replacing any real dashboard DOM.
+  // Un redibujado de la misma pantalla (Janus empieza a escuchar, llega un dato) no cierra el menú que se está usando.
+  const scroll = accessList.scrollTop;
   header.append(controls);
-  menu.open = false;
+  if (menuRoute !== location.hash) menu.open = false; else accessList.scrollTop = scroll;
+  menuRoute = location.hash;
 }
 function mountTeamCard() {
   // Solo en la columna del teléfono: justo después de los accesos rápidos. Fuera de ella la tarjeta no existe.
