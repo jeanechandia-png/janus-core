@@ -124,7 +124,7 @@
 @media (min-width:1500px){.d7{--d7:15;--d7a:1}}@media (max-aspect-ratio:1/1){.d7{--d7:5;--d7a:1}}
 /* El brillo que recorre las pestañas pasa por detrás del nombre: el texto no pierde contraste. */
 .vh .tabs .tb2>:is(i,.mono){position:relative;z-index:2}
-.a2sala>.talk{grid-column:1/-1;width:100%;margin:8px 0}.a2sala>.esc{margin-top:8px}
+.a2sala>.talk{grid-column:1/-1;width:100%;margin:8px 0}.a2sala>.esc{grid-column:1/-1;margin-top:8px}.a2sala .esc .mjw{width:72px!important;height:72px!important}
 
 /* Tablet y teléfono: el brillo recorre cada pieza una vez al aparecer y el botón deja de «respirar». Repetidos sin fin en
  * decenas de piezas repintaban la pantalla entera todo el tiempo y Janus tardaba en responder. El giro, la luz y el flotar siguen. */

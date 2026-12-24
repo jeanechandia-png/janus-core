@@ -43,7 +43,7 @@ function escTitle() {
   return ESC.mode === 'dictar' ? escT('Te escucho y lo escribo', 'Ik luister en schrijf mee') : escT('Te escucho, habla', 'Ik luister, praat maar');
 }
 const ESC_JS = { abre: 'pensando', escucha: 'escuchando', piensa: 'pensando', habla: 'hablando', saluda: 'saludando' };
-/** Janus en pequeño: escucha, piensa, habla y saluda con el cuerpo, junto a lo que va oyendo palabra por palabra. */
+/** Janus en pequeño: escucha, piensa, habla y saluda con la cara, junto a lo que va oyendo. */
 function escStrip() {
   if (!ESC.mode) return '';
   return '<div class="esc" data-esc="' + (ESC.state || 'escucha') + '" data-js="' + (ESC_JS[ESC.state] || 'escuchando') + '" role="status" aria-live="polite"><div class="mjw">' + miniJano() + '</div><div class="esc-tx"><b>' + esc(escTitle()) + '</b><p data-esc-live>' + esc(escHeard() || escT('…', '…')) + '</p></div>' +
