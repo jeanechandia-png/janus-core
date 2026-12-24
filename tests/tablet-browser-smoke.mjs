@@ -288,7 +288,7 @@ try {
   await medal.waitFor();
   assert.equal(await medal.evaluate(el => getComputedStyle(el, '::after').animationName), 'jm-orbit');
   assert.equal(await medal.locator('img').evaluate(el => getComputedStyle(el).animationName), 'jm-spin');
-  const reading = {chatbots:'.hbr .hl',prioridades:'.ml2 .who',familia:'.cl2',janus:'.li2'};
+  const reading = {chatbots:'.pb>p',prioridades:'[data-founder-live] p',familia:'.pb>p',janus:'.pb>p'}; // contenido real: los ejemplos ya no salen con JANUS encendido
   for (const skin of ['a','b']) for (const id of Object.keys(reading)) {
     await page.goto(origin + '/dashboard/' + skin + '#' + id);
     const header = page.locator('#view > .vh');
@@ -333,30 +333,12 @@ try {
       .filter(card => card.clientHeight && (card.scrollHeight > card.clientHeight + 2 || card.scrollWidth > card.clientWidth + 2))
       .map(card => [card.className, card.scrollHeight, card.clientHeight, card.scrollWidth, card.clientWidth]));
     assert.deepEqual(clipped, [], skin + '/' + id + ': contenido cortado');
-    if (id === 'contenido') {
-      const wrapping = await panel.locator(':scope > .cd > .pb > .seg').evaluate(seg => {
-        const card = seg.closest('.cd');
-        const options = [...seg.querySelectorAll('.sg')];
-        // Reproduce el peor caso en el mismo selector: otra fuente o mayor escala de texto.
-        options.forEach(option => { option.style.fontSize = '21px'; option.style.letterSpacing = '1px'; });
-        try {
-          const rows = new Set(options.map(option => option.offsetTop)).size;
-          return { rows, group: seg.scrollWidth - seg.clientWidth, card: card.scrollWidth - card.clientWidth };
-        } finally {
-          options.forEach(option => { option.style.removeProperty('font-size'); option.style.removeProperty('letter-spacing'); });
-        }
-      });
-      assert.ok(wrapping.rows >= 2 && wrapping.group <= 2 && wrapping.card <= 2,
-        skin + ': Reels debe envolver sus filtros sin recorte aun con texto ampliado ' + JSON.stringify(wrapping));
-    }
-    if (id === 'ingresos') assert.ok(await panel.locator('.stk2c').evaluateAll(bars =>
-      bars.some(bar => bar.clientHeight >= 16)), skin + ': barras semanales dibujadas');
-    if (id === 'alcance') assert.ok(await panel.locator('.plot > svg').first().evaluate(svg =>
-      svg.getBoundingClientRect().height >= 140), skin + ': gráfico de alcance con altura legible');
+    // Con JANUS encendido no se dibujan gráficas de ejemplo: o hay dato real, o se explica qué falta y cómo resolverlo.
+    if (id !== 'casa') assert.deepEqual(await panel.evaluate(el => [el.querySelectorAll('.stk2c,.plot,.kpi').length, el.querySelectorAll('.btns button').length > 0]), [0, true], skin + '/' + id + ': sin cifras inventadas y con salida');
     await page.locator('#view > .vh [data-go=""]').click();
     await page.locator('[data-layout="approved-option-2"]').waitFor();
   }
-  ok('Casa, Ingresos, Alcance y Contenido: tarjetas sin recorte en las dos apariencias Founder');
+  ok('Casa, Ingresos, Alcance y Contenido: sin cifras inventadas y tarjetas sin recorte en las dos apariencias Founder');
   stage='integration readiness with isolated credentials';
   const readiness=await page.evaluate(async()=>{
     const path='/api/founder/integration-readiness';

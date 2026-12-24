@@ -297,3 +297,7 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
 #view .vb.vb .cd.rp-form>.pb{display:block!important}
 #view .vb.fit .cd.rp-wide.fit-air>.pb{flex:1 1 auto!important}#view .vb.fit .cd.rp-wide.fit-air .rp-list{flex:1 1 auto;align-content:space-evenly}
 #view .vb-redes .rp-act .btn{padding-inline:10px}#view .vb-redes .rp-act{gap:5px}
+
+/* Tarjetas verdaderas (verdad.js): el texto empieza arriba y sus botones van debajo, sin huecos repartidos. */
+#view .vb .cd:not(.fit-solo)>.pb:has(>.vt-t,>[data-founder-live]){justify-content:flex-start!important;align-content:flex-start!important;gap:14px}
+#view .vb .cd.fit-solo>.pb:has(>.vt-t)>.btns{display:flex;justify-content:center;flex-wrap:wrap;margin-top:18px}

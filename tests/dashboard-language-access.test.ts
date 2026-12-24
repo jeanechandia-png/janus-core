@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v62/);
+  assert.match(sw, /janus-shell-v63/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -131,7 +131,7 @@ test('la portada tablet usa la opción 2 y la app infantil conserva el mismo hos
   const kid = text('apps/pwa/kendra.js');
   assert.match(dash, /function renderApprovedTabletHome/);
   assert.match(dash, /data-layout="approved-option-2"/);
-  assert.match(app, /tabletHome \? renderApprovedTabletHome\(M, X\)/);
+  assert.match(app, /if \(tabletHome\) paint\(dash, renderApprovedTabletHome\(M, X\)\)/);
   assert.match(dash, /Sin datos verificados/);
   assert.match(kid, /kid-home-grid/);
   assert.match(kid, /kidDatesCard/);

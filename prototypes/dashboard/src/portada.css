@@ -137,7 +137,9 @@
 .jh-shell .jh-voz{justify-self:start;min-height:32px;margin:2px 0 0;padding:2px 12px;border:1px solid var(--jh-line,#6b8fd6);border-radius:999px;background:transparent;color:inherit;font:600 max(14px,calc(var(--u)*2))/1.2 var(--font-body,inherit);cursor:pointer;white-space:nowrap}
 .jh-shell .jh-voz:active{transform:translateY(1px)}
 .jh-shell .jh-voz.off{white-space:normal;text-align:left;border-radius:12px;border-color:#d99a2b;background:#d99a2b24;line-height:1.15}
-.jh-shell .jh-who:has(.jh-voz.off) .jh-state{display:none}
+.jh-shell .jh-who:has(.jh-voz.off) .jh-state:not(.off){display:none}
+/* Núcleo apagado: es lo único que importa en ese momento; se ve siempre. */
+.jh-shell .jh-presence .jh-state.off{color:#b3141c;font-weight:800;font-size:calc(1.5*var(--u))}.jh-shell .jh-who:has(.jh-state.off) .jh-voz{display:none}
 
 /* ===== Relieve · marco de metal, cristal y separaciones marcadas (Jean, 24-12) =====
  * Obsidiana: marco de oro sobre negro. Platino: marco de acero y azul marino sobre un fondo más oscuro que las tarjetas. */
@@ -195,6 +197,8 @@
 .pa2 .a2wind{margin:0;padding:10px 14px;border-radius:14px;font:800 16px/1.25 Inter,system-ui,sans-serif;background:#ffd48a;color:#3a2200;border:1.5px solid #7a4a00}.pa2 .a2wind.bad{background:#a5101c;color:#fff;border-color:#ffb3b3}
 /* La última hora de la agenda queda dentro de su tarjeta, no sobre el marco. */
 #view .tlp{margin-bottom:22px}
+/* El reloj ocupa siempre lo mismo: al cambiar el minuto nada se mueve a su lado. */
+.jh-shell .jh-brand time{font-variant-numeric:tabular-nums}
 
 /* Clima en la portada: ahora, las próximas horas, mañana y el aire. Sin huecos, sin adornos y sin cortar nada. */
 .jh-shell .jh-card[data-home-card="clima"] .jh-card-body{padding:calc(.35*var(--u)) calc(1*var(--u));justify-content:stretch;gap:0}

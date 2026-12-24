@@ -40,7 +40,9 @@ const JanusGateway = (() => {
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
         return lost('El servicio del origen no es JANUS CORE');
       }
+      const back = !!coreIssue && !coreReady;
       coreUrl = base.origin; coreReady = true; coreIssue = ''; misses = 0;
+      if (back && window.document && typeof CustomEvent !== 'undefined') window.document.dispatchEvent(new CustomEvent('janus:core-restarted'));
       return true;
     } catch (error) {
       return lost(String((error && error.message) || error).slice(0, 160));
@@ -229,7 +231,7 @@ const JanusGateway = (() => {
   register('core', { label: 'JANUS CORE', available: coreConnected, ask: askCoreAgain });
   register('local', { label: 'Simulado', available: () => true, async ask() { return { text: '' }; } });
 
-  const BACK = 'Janus se está reiniciando y todavía no responde. En cuanto vuelva te contesto; no hace falta que lo repitas.';
+  const BACK = 'Janus se está reiniciando y todavía no responde. En cuanto vuelva te contesto; no hace falta que lo repitas. Si tarda más de un minuto, abre la app Termux.';
   /** Janus se reinicia al actualizarse: se espera un poco antes de decir que no está. */
   async function waitCore(limitMs) { for (const until = Date.now() + limitMs; Date.now() < until;) { if (await probeCore()) return true; await new Promise((ok) => setTimeout(ok, 1500)); } return false; }
   const cutOff = (e) => e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(String((e && e.message) || e));
@@ -259,6 +261,7 @@ const JanusGateway = (() => {
       if (id === 'local') return { text: '', via: 'local', label: p.label, skipped };
       try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0, kept: r.kept || 0, chat: r.chat === true }; }
       catch (e) {
+        if (id === 'core' && cutOff(e)) { misses = 2; lost('Sin respuesta'); window.dispatchEvent(new CustomEvent('janus:core-health')); }
         const raw = String((e && e.message) || e).slice(0, 240), message = cutOff(e) ? BACK : raw;
         skipped.push({ id, error: message, code: e && e.code });
         // Fallo cerrado: si el Core autentificado está disponible no desviamos

@@ -44,6 +44,7 @@ document.addEventListener('scrollend', (ev) => {
 }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) openThreadAtEnd(); });
 addEventListener('pageshow', openThreadAtEnd);
+let VIEW_LAST = {};
 function render() {
   // Janus puede contestar mientras se escribe: el cursor sigue donde estaba.
   const typing = document.activeElement?.matches?.('[data-f="msg"]') ? { a: document.activeElement.selectionStart, b: document.activeElement.selectionEnd } : null;
@@ -59,9 +60,18 @@ function render() {
   $root.className = 'stage ' + skin + (isB && phone ? ' pl-flow' : '') + (tabletHome ? ' janus-home-layout' : '');
   // A: sin cambios. B: el dashboard de tablet se compone aparte; el resto (teléfono, vistas de detalle, Sala) es el HTML de A con la paleta traducida.
   const sk = (h) => (isB ? SkinMap.mapHtml(h) : h);
-  dash.innerHTML = phone ? sk(renderPhoneV(M, X)) : tabletHome ? renderApprovedTabletHome(M, X) : '';
+  if (tabletHome) paint(dash, renderApprovedTabletHome(M, X));
+  else { paintForget(dash); dash.innerHTML = phone ? sk(renderPhoneV(M, X)) : ''; }
   if (ROUTE.v && VIEWS[ROUTE.v] && !tabletHome) {
-    view.innerHTML = sk(VIEWS[ROUTE.v](M, X, ROUTE.sub));
+    // La Sala se pinta por diferencias. Las demás pestañas se rehacen solo si su contenido cambió de verdad.
+    const html = sk(VIEWS[ROUTE.v](M, X, ROUTE.sub)), plain = ROUTE.v !== 'companero' && AMP.key === null && !VIEW_LAST.amp;
+    if (ROUTE.v === 'trabajo') { if (!sameDetail) paintForget(view); paint(view, html); }
+    else {
+      paintForget(view);
+      if (sameDetail && plain && VIEW_LAST.html === html && VIEW_LAST.skin === skin) { keepThreadScroll(); if (typeof fitSoon === 'function') fitSoon(); return; }
+      view.innerHTML = html;
+    }
+    VIEW_LAST = { html, skin, amp: AMP.key !== null };
     view.hidden = false;
     view.dataset.renderedRoute = routeKey;
     dash.setAttribute('aria-hidden', 'true');
@@ -78,7 +88,7 @@ function render() {
       centerTab();
     }
   }
-  else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; view.innerHTML = ''; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
+  else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; paintForget(view); view.innerHTML = ''; VIEW_LAST = {}; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
   decorate(ROUTE.v || '');
   if (typeof avatarSync === 'function') avatarSync();
   avatarWindow();
@@ -286,5 +296,11 @@ function syncFounderMedal() {
   button.dataset.coreReady = String(ready);
   button.title = ft(ready ? 'Núcleo JANUS disponible' : 'Conexión con el núcleo no verificada');
 }
-window.addEventListener('janus:core-health', syncFounderMedal);
+// La portada dice si el núcleo contesta; se repinta solo cuando eso cambia, no en cada comprobación.
+let coreShown = null;
+window.addEventListener('janus:core-health', () => {
+  syncFounderMedal();
+  const now = JanusGateway.coreConnected() + '|' + !!JanusGateway.coreIssue();
+  if (now !== coreShown) { coreShown = now; if (!ROUTE.v || ROUTE.v === 'inicio' || ROUTE.v === 'trabajo') rerender(); }
+});
 window.addEventListener('offline', syncFounderMedal);

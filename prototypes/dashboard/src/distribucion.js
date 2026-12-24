@@ -78,10 +78,11 @@ function fitView() {
   px[N - 1] = W - G * (N - 1) - px.slice(0, -1).reduce((s, x) => s + x, 0);
   fitSet(vb, 'display', 'grid'); fitSet(vb, 'grid-template-columns', 'minmax(0,1fr)'); fitSet(vb, 'grid-template-rows', 'none'); fitSet(vb, 'grid-auto-rows', 'max-content'); fitSet(vb, 'gap', '0'); fitSet(vb, 'align-content', 'start');
   wide.concat(cards).forEach(({ e }) => { e.classList.add('fit-i'); fitSet(e, 'grid-column', '1/-1'); fitSet(e, 'grid-row', 'auto'); fitSet(e, 'order', '0'); fitSet(e, 'margin', '0'); fitSet(e, 'height', 'auto'); fitSet(e, 'align-self', 'start'); });
-  wide.forEach((c) => { c.hh = Math.ceil(c.e.getBoundingClientRect().height); });
+  // offsetHeight y no el rectángulo en pantalla: durante la entrada en profundidad la tarjeta se ve más pequeña de lo que es.
+  wide.forEach((c) => { c.hh = c.e.offsetHeight + 1; });
   const seen = new Map();
   px.forEach((w, k) => {
-    if (!seen.has(w)) { cards.forEach((c) => fitSet(c.e, 'width', w + 'px')); seen.set(w, cards.map((c) => Math.ceil(c.e.getBoundingClientRect().height) + G)); }
+    if (!seen.has(w)) { cards.forEach((c) => fitSet(c.e, 'width', w + 'px')); seen.set(w, cards.map((c) => c.e.offsetHeight + 1 + G)); }
     cards.forEach((c, i) => { c.h[k] = seen.get(w)[i]; });
   });
   // Colocación: filas de ancho completo arriba y abajo, columnas cuadradas en medio.

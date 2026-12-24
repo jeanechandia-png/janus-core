@@ -67,7 +67,8 @@ const measure = () => {
     });
     await p.goto('http://janus.test/panel.html'); await p.waitForTimeout(700); return p;
   };
-  const go = async (p, id) => { await p.evaluate((i) => { location.hash = '#' + i; }, id); await p.waitForTimeout(350); };
+  const go = async (p, id) => { await p.evaluate((i) => { location.hash = '#' + i; }, id); await p.waitForTimeout(350); // se mide con las tarjetas ya posadas, no a mitad de su entrada
+    await p.waitForFunction(() => !document.getAnimations().some((x) => x.effect?.target?.matches?.('#view .cd') && x.playState === 'running' && x.effect.getComputedTiming().iterations !== Infinity), null, { timeout: 5000 }); };
   ({ social, payments } = long);
   const queue = SIZES.slice(), check = async ([w, h]) => {
     const p = await open(w, h); let holes = 0;

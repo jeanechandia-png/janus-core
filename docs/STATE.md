@@ -1,3 +1,13 @@
+## 24-dic-2026 · Auditoría del panel: sin saltos, sin datos inventados, botones que cumplen
+
+**Orden Founder (24-dic):** auditar qué hace cada botón y corregirlo. Informe: `docs/research/2026-12-24-auditoria-dashboard.md`. Incluye la rama `claude/janus-vivo-20261224` (voz en directo): se publican juntas.
+**Pintado** (`src/pintar.js`): portada y Sala cambian solo lo que cambió; las demás pestañas se rehacen si su contenido cambia.
+**Verdad** (`src/verdad.js`): con el Core encendido ninguna pestaña enseña ejemplos; los ejemplos quedan en la vista previa sin Core.
+**«Tu visto bueno»** no funcionaba: `approval-chip.js` no importaba `authHeaders` y el `catch` lo ocultaba.
+**Reparto** (`src/distribucion.js`): mide el tamaño real y no el de la animación de entrada.
+**Filtro nuevo, obligatorio:** `prototypes/dashboard/tests/efecto.mjs` (`PARTE=1/3`, `SOLO_PORTADA=1`, `SOLO_BOTONES=1`). El inventario anterior solo comprobaba registro, no efecto.
+**No comprobado:** Samsung real, micrófono, voz con su cuenta. **Siguiente:** unir a `main` con permiso del Founder.
+
 ## 24-dic-2026 · Janus en directo: saluda, escucha y conversa solo
 
 **Orden Founder (24-dic):** que al abrir reconozca, salude y escuche sin tocar botones; que la charla no se corte al abrir pantallas; Sala a la vista; clima útil con su ubicación; «actualízate» sin Termux; nunca más «Failed to fetch»; fuera el robot de la franja, solo una cabeza que exprese lo que siente.
