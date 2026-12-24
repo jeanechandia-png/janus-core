@@ -314,7 +314,9 @@ async function founderReady(limitMs = 12_000) {
   }
   return Boolean(sessionToken());
 }
-window.JanusEntry = { ready: founderReady };
+// JANUS olvida las sesiones al reiniciarse (también al actualizarse solo). Si rechaza la que hay, se comprueba y se entra otra vez.
+async function founderRenew() { founderCheckedToken = null; await checkFounderEntry(); return founderReady(); }
+window.JanusEntry = { ready: founderReady, renew: founderRenew };
 async function enterFounder(silent) {
   if (founderAuthBusy) return;
   founderAuthBusy = true; showFounderSetup = false;

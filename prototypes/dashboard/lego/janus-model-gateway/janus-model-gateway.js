@@ -40,7 +40,9 @@ const JanusGateway = (() => {
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
         return lost('El servicio del origen no es JANUS CORE');
       }
+      const back = !!coreIssue && !coreReady;
       coreUrl = base.origin; coreReady = true; coreIssue = ''; misses = 0;
+      if (back && window.document && typeof CustomEvent !== 'undefined') window.document.dispatchEvent(new CustomEvent('janus:core-restarted'));
       return true;
     } catch (error) {
       return lost(String((error && error.message) || error).slice(0, 160));
@@ -88,12 +90,15 @@ const JanusGateway = (() => {
     if (!credentials().authorization) throw new Error('Todavía no he entrado en este dispositivo. Abre la portada y toca «Identificarme».');
     const turn = req.turn && req.turn.items.length ? req.turn : null, sent = turn ? await uploadTurn(turn, signal) : null;
     const words = turn ? turn.text.trim() || 'Te envío estos archivos. Dime qué son.' : user.content;
-    const start = await fetch(coreUrl + '/api/command', {
+    const send = () => fetch(coreUrl + '/api/command', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', ...credentials() },
       // v1.2 (aditivo): contexto de proyecto/tarea opcional. El Core valida el acceso; sin estos campos el cuerpo es idéntico al de v1.1.
       body: JSON.stringify({ text: words.slice(0, 30000), inputMode: req.inputMode === 'voice' ? 'voice' : 'text', ...(sent ? { attachments: sent.ids, scans: sent.scans } : {}), ...coreContext(req) }),
     });
+    let start = await send();
+    // 401 = rechazado antes de hacer nada: se renueva la sesión y se manda una sola vez más. Ningún otro error se repite.
+    if (start.status === 401 && window.JanusEntry && window.JanusEntry.renew && await window.JanusEntry.renew().catch(() => false)) start = await send();
     const result = await start.json().catch(() => ({}));
     if (!start.ok || !result.runId) {
       if (start.status === 401 || start.status === 403)
@@ -229,22 +234,26 @@ const JanusGateway = (() => {
   register('core', { label: 'JANUS CORE', available: coreConnected, ask: askCore });
   register('local', { label: 'Simulado', available: () => true, async ask() { return { text: '' }; } });
 
+  const CORE_OFF = 'JANUS está apagado en esta tablet y no he podido contestarte. Abre la app Termux un momento, vuelve aquí y repítemelo.';
   async function ask(req) {
     const skipped = [];
     // A Core-served page never falls back to a remote Artifact while health is pending/offline.
     if (window.document?.querySelector('meta[name="janus-runtime"]') && !coreReady) {
-      if (!await probeCore()) return { text: 'JANUS CORE no está disponible. Revisa la conexión con tu servidor.', via: 'core-error', label: 'JANUS CORE', skipped, imagesSent: 0 };
+      if (!await probeCore()) return { text: CORE_OFF, via: 'core-error', label: 'JANUS CORE', skipped, imagesSent: 0 };
     }
     for (const id of order) {
       const p = providers[id]; if (!p || !p.available()) continue;
       if (id === 'local') return { text: '', via: 'local', label: p.label, skipped };
       try { const r = await p.ask(req || {}); return { text: r.text, via: id, label: p.label, skipped, imagesSent: r.imagesSent || 0, kept: r.kept || 0 }; }
       catch (e) {
-        const message = String((e && e.message) || e).slice(0, 240);
+        // El navegador dice «Failed to fetch» cuando nadie contesta al otro lado: se explica qué pasa y qué hacer.
+        const cut = id === 'core' && e instanceof TypeError;
+        if (cut) { misses = 2; lost('Sin respuesta'); window.dispatchEvent(new CustomEvent('janus:core-health')); }
+        const message = cut ? CORE_OFF : String((e && e.message) || e).slice(0, 240);
         skipped.push({ id, error: message, code: e && e.code });
         // Fallo cerrado: si el Core autentificado está disponible no desviamos
         // contenido de trabajo privado hacia Claude u otro proveedor por accidente.
-        if (id === 'core') return { text: message, via: 'core-error', label: 'JANUS CORE · acceso pendiente', skipped, imagesSent: 0 };
+        if (id === 'core') return { text: message, via: 'core-error', label: cut ? 'JANUS apagado' : 'JANUS CORE · acceso pendiente', skipped, imagesSent: 0 };
       }
     }
     return { text: '', via: 'local', label: 'Simulado', skipped };

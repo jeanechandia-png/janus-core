@@ -1,5 +1,5 @@
 import { currentLanguage } from './language-buttons.js';
-import { sessionToken } from './founder-session.js';
+import { authHeaders, sessionToken } from './founder-session.js';
 import { approvalDecisionHeaders } from './founder-face.js';
 
 /**

@@ -119,7 +119,7 @@ function renderApprovedTabletHome(M, X) {
   const isB = skinNow() === 'b';
   const nl = (() => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } })();
   const translations = {
-    'Ver detalle':'Details bekijken', 'Núcleo conectado':'Core verbonden', 'Comprobando conexión':'Verbinding controleren',
+    'Ver detalle':'Details bekijken', 'Núcleo conectado':'Core verbonden', 'Comprobando conexión':'Verbinding controleren', 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.':'JANUS staat uit op deze tablet. Open de app Termux en kom terug.',
     'Identificación necesaria':'Inloggen vereist', 'Vista previa':'Voorbeeld', 'Conversación con Janus':'Gesprek met Janus',
     'Hola. ¿En qué trabajamos hoy?':'Hallo. Waar werken we vandaag aan?', 'Janus está preparando la respuesta…':'Janus bereidt het antwoord voor…',
     'Identificarme':'Inloggen', 'Vincular este dispositivo':'Dit apparaat koppelen', 'Mensaje para Janus':'Bericht voor Janus', 'Escribe aquí, o toca Dictar y habla.':'Typ hier, of tik op Dicteren en spreek.',
@@ -148,7 +148,7 @@ function renderApprovedTabletHome(M, X) {
   const runtime = !!document.querySelector('meta[name="janus-runtime"]');
   const signed = runtime && session;
   const connected = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected();
-  const status = signed && connected ? 'Núcleo conectado' : runtime ? (session ? 'Comprobando conexión' : 'Identificación necesaria') : 'Vista previa';
+  const status = signed && connected ? 'Núcleo conectado' : runtime && !connected && typeof JanusGateway !== 'undefined' && JanusGateway.coreIssue() ? 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.' : runtime ? (session ? 'Comprobando conexión' : 'Identificación necesaria') : 'Vista previa';
   const P = projById(UI.pSel), msgs = chatsOf(P.id);
   const typing = UI.js === 'pensando' || UI.js === 'ejecutando';
   const thread = '<div id="thr" class="thr jh-thread" role="log" aria-label="' + tr("Conversación con Janus") + '">' +
@@ -178,7 +178,7 @@ function renderApprovedTabletHome(M, X) {
     '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
     '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +
-    '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot data-act="hablar" data-esc="' + esc(ESC.state) + '" aria-label="' + esc(talkLabel()) + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><div class="jh-who"><h1>Janus</h1><p data-founder-welcome hidden></p><p class="jh-state">' + esc(tr(status)) + '</p>' + voiceChip() + '</div>' + (auth || talkButton()) + '</div><div class="jh-chat">' + thread + composer + (readReply || voiceStatus ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
+    '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot data-act="hablar" data-esc="' + esc(ESC.state) + '" aria-label="' + esc(talkLabel()) + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><div class="jh-who"><h1>Janus</h1><p data-founder-welcome hidden></p><p class="jh-state' + (/apagado/.test(status) ? ' off' : '') + '" role="status">' + esc(tr(status)) + '</p>' + voiceChip() + '</div>' + (auth || talkButton()) + '</div><div class="jh-chat">' + thread + composer + (readReply || voiceStatus ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
     '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + cards('prioridades','Prioridades','📥','<p class="jh-empty">' + tr("Sin recuento real sincronizado.") + '</p>') + cards('ingresos','Ingresos · 30 días','💶','<p class="jh-empty">' + tr("Sin datos verificados") + '</p>') + cards('dia','Mi día','🗓',agenda) + '</main>' +
     '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(t[0],t[1],t[2],t[3])).join('') + more + '</nav></div>';
 }
