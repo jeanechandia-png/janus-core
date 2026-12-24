@@ -123,6 +123,8 @@ test('WebSocket voice stream carries audio, transcript action, TTS metadata and 
     assert.equal(audioMeta.byteLength, 2);
     assert.deepEqual(receivedOrder.slice(0, 2), ['speech.audio', 'binary']);
 
+    // speak() termina cuando el servidor envía; el aviso todavía puede ir de camino al cliente.
+    await waitFor(() => jsonMessages.some((message) => message.type === 'speech.interrupted'));
     const interrupted = jsonMessages.find((message) => message.type === 'speech.interrupted');
     assert.ok(interrupted);
     assert.equal(interrupted.reason, 'barge-in');
