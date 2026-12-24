@@ -2,7 +2,8 @@
 import { createServer } from 'node:http';
 
 export const ics = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//prueba//ES', ...events.map((body) => `BEGIN:VEVENT\r\n${body.trim().split(/\n\s*/).join('\r\n')}\r\nEND:VEVENT`), 'END:VCALENDAR'].join('\r\n');
-export const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+// El día se cuenta en Ámsterdam, como la agenda: en UTC la prueba fallaba entre las 00:00 y las 02:00.
+export const soon = (days: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date(Date.now() + days * 86_400_000));
 
 /** iCloud simulado: descubrimiento, calendarios, consulta y escritura. Anota todo lo que se le pide. */
 export async function fakeCloud() {

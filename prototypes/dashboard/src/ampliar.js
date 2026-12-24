@@ -97,7 +97,14 @@ function fitTabs() {
   const tabs = Array.from(nav.querySelectorAll('.tb2:not(.tb-more)'));
   tabs.forEach((t) => t.classList.remove('tb-off')); more.classList.add('tb-off');
   const over = () => nav.scrollWidth > nav.clientWidth;
-  if (over()) { more.classList.remove('tb-off'); for (let i = tabs.length - 1; i >= 0 && over(); i--) if (!tabs[i].classList.contains('on')) tabs[i].classList.add('tb-off'); }
+  if (over()) {
+    more.classList.remove('tb-off');
+    // Se mide una vez y se ocultan juntas: medir después de cada una paraba la pantalla al abrir la Sala y al escribir.
+    let extra = nav.scrollWidth - nav.clientWidth; const wide = tabs.map((t) => t.offsetWidth), off = [];
+    for (let i = tabs.length - 1; i >= 0 && extra > 0; i--) if (!tabs[i].classList.contains('on')) { extra -= wide[i]; off.push(tabs[i]); }
+    off.forEach((t) => t.classList.add('tb-off'));
+    for (let i = tabs.length - 1; i >= 0 && over(); i--) if (!tabs[i].classList.contains('on')) tabs[i].classList.add('tb-off');
+  }
   nav.scrollLeft = 0;
   if (typeof ResizeObserver === 'function') {
     if (!tabsWatch) tabsWatch = new ResizeObserver(() => requestAnimationFrame(fitTabs));

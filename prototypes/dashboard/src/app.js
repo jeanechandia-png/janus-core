@@ -141,13 +141,13 @@ const ACTS = {
   mode: (a) => { ST.settings.mode = a; saveState(); if (a === 'vivo') refreshWeather(); },
   wxReload: () => { refreshWeather(); },
   geoSearch: async () => { const q = field('geoQ'); if (!q) return; UI.geoMsg = 'Buscando…'; rerender(); try { UI.geo = await geocode(q); UI.geoMsg = UI.geo.length ? 'Toca un resultado' : 'Sin resultados'; } catch (e) { UI.geo = []; UI.geoMsg = 'No se pudo buscar (sin conexión)'; } rerender(); },
-  geoPick: (a) => { const g = UI.geo[+a]; if (!g) return; Object.assign(ST.settings, { lat: g.lat, lon: g.lon, place: g.name, placeSrc: 'elegida', mode: 'vivo' }); UI.geo = []; UI.geoMsg = ''; saveState(); refreshWeather(); },
-  geoMe: () => { if (!navigator.geolocation) { UI.geoMsg = 'Este navegador no da ubicación'; return; } UI.geoMsg = 'Pidiendo permiso…'; navigator.geolocation.getCurrentPosition((p) => { Object.assign(ST.settings, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Mi ubicación', placeSrc: 'GPS', mode: 'vivo' }); UI.geoMsg = ''; saveState(); refreshWeather(); }, (e) => { UI.geoMsg = 'Ubicación no disponible: ' + e.message; rerender(); }, { timeout: 10000, maximumAge: 600000 }); },
+  geoPick: (a) => { const g = UI.geo[+a]; if (!g) return; Object.assign(ST.settings, { lat: g.lat, lon: g.lon, place: g.name, placeSrc: 'elegida', mode: 'vivo' }); WX.picked = true; UI.geo = []; UI.geoMsg = ''; saveState(); refreshWeather(); },
+  geoMe: () => { if (!navigator.geolocation) { UI.geoMsg = 'Este navegador no da ubicación'; return; } UI.geoMsg = 'Pidiendo permiso…'; navigator.geolocation.getCurrentPosition((p) => { Object.assign(ST.settings, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Mi ubicación', placeSrc: 'GPS', mode: 'vivo' }); WX.picked = true; UI.geoMsg = ''; saveState(); refreshWeather(); }, (e) => { UI.geoMsg = 'Ubicación no disponible: ' + e.message; rerender(); }, { timeout: 10000, maximumAge: 600000 }); },
   reset: () => { resetState(); Object.assign(UI, { clDay: null, clH: null, dSel: null, mSel: 'm0', iSel: null }); refreshWeather(); }
 };
-Object.assign(ACTS, SALA_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, REDES_ACTS, PAGOS_ACTS, CORREO_ACTS, ARCHIVOS_ACTS, OFFL_ACTS, AMP_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
+Object.assign(ACTS, SALA_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, REDES_ACTS, PAGOS_ACTS, CORREO_ACTS, OFERTAS_ACTS, PLANES_ACTS, ARCHIVOS_ACTS, OFFL_ACTS, AMP_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
 if (typeof slotWire === 'function') slotWire();
-async function refreshWeather() { if (ST.settings.mode !== 'vivo') { rerender(); return; } WX.status = 'loading'; rerender(); await loadLiveWeather(); rerender(); }
+async function refreshWeather() { if (ST.settings.mode !== 'vivo') { rerender(); return; } if (!WX.live && WX.status !== 'error') { WX.status = 'loading'; wxRestore(); rerender(); } await loadLiveWeather(); rerender(); }
 
 function trigger(el) {
   if (el.hasAttribute('data-act')) {
@@ -178,7 +178,7 @@ $root.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.matches('[data-f="geoQ"]')) ACTS.geoSearch();
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ROUTE.v && !document.querySelector('.tabs-all') && !ampClose()) go(''); });
-const UNIT = { rainBad: '%', windBad: ' km/h', feelCold: '°', feelGlove: '°' };
+const UNIT = { tentWarn: ' km/h', tentBad: ' km/h', rainBad: '%', windBad: ' km/h', feelCold: '°', feelGlove: '°' };
 $root.addEventListener('input', (ev) => { const k = ev.target.getAttribute('data-set'); if (!k || ev.target.type !== 'range') return; ST.settings[k] = +ev.target.value; const o = document.querySelector('[data-out="' + k + '"]'); if (o) o.textContent = ev.target.value + (UNIT[k] || ''); });
 $root.addEventListener('change', (ev) => {
   const k = ev.target.getAttribute('data-set'); if (!k) return;
@@ -196,8 +196,11 @@ loadState();
 ROUTE = parseHash(); if (!VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' };
 render();
 if (ST.settings.mode === 'vivo') refreshWeather();
-setInterval(() => { if (ST.settings.mode === 'vivo' && WX.live) { WX.live.nowMin += 1; if (WX.live.nowMin >= 1440) { WX.live.nowMin -= 1440; } WX.live.nowIdx = clamp(Math.floor(WX.live.nowIdx / 24) * 24 + Math.floor(WX.live.nowMin / 60), 0, WX.live.hourly.length - 1); if (!document.querySelector('#view input:focus,#view select:focus,#dash textarea:focus')) rerender(); } }, 60000);
+setInterval(() => { if (ST.settings.mode === 'vivo' && WX.live) { if (!wxRestore()) { WX.live.nowMin += 1; if (WX.live.nowMin >= 1440) { WX.live.nowMin -= 1440; } WX.live.nowIdx = clamp(Math.floor(WX.live.nowIdx / 24) * 24 + Math.floor(WX.live.nowMin / 60), 0, WX.live.hourly.length - 1); } if (!document.querySelector('#view input:focus,#view select:focus,#dash textarea:focus')) rerender(); } }, 60000);
 setInterval(() => { if (ST.settings.mode === 'vivo') refreshWeather(); }, 15 * 60000);
+/* En cuanto vuelve internet se pone al día solo; mientras falte, se reintenta cada minuto. */
+window.addEventListener('online', () => { if (ST.settings.mode === 'vivo') refreshWeather(); });
+setInterval(() => { if (ST.settings.mode === 'vivo' && (WX.status === 'saved' || WX.status === 'error') && navigator.onLine !== false) refreshWeather(); }, 60000);
 
 /* Inclinación 3D de paneles de detalle: sigue al puntero (ratón/lápiz) o al dedo mientras se toca. */
 (function tilt() {

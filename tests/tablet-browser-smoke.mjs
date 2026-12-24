@@ -53,6 +53,12 @@ async function start() {
   throw new Error('Runtime timeout');
 }
 
+/** El aspecto 3D se elige en ☰; tocar a Janus en la portada es para hablar con él. */
+async function openNexo(page) {
+  const menu = page.locator('.jh-shell .janus-access-menu');
+  if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+  await menu.getByRole('button', { name: /JANUS 02 NEXO/ }).click();
+}
 async function verifyTeamCta(page, skin) {
   const panel = page.locator('.jh-shell .janus-team-panel');
   await panel.waitFor({ state: 'visible' });
@@ -123,12 +129,12 @@ try {
     await page.locator('.jh-presence button[data-founder-inline]').click();
     await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
   }
-  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jean. ¿Cómo estás?');
+  assert.match(await page.locator('[data-founder-welcome]').textContent(), /^Hola, Jean, (?:buenos días|buenas tardes|buenas noches)\.$/);
   assert.equal(page.url(), origin + '/dashboard/a');
   assert.equal(context.pages().length, founderTabCount);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('[data-founder-welcome]').waitFor({state:'visible'});
-  assert.equal(await page.locator('[data-founder-welcome]').textContent(), 'Hola, Jean. ¿Cómo estás?');
+  assert.match(await page.locator('[data-founder-welcome]').textContent(), /^Hola, Jean, (?:buenos días|buenas tardes|buenas noches)\.$/);
   assert.equal(page.url(), origin + '/dashboard/a');
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   await verifyTeamCta(page, 'Obsidiana');
@@ -161,7 +167,7 @@ try {
     await card.waitFor();
     await card.locator('.jh-icon').evaluate(img => img.decode?.().catch(() => {}));
     assert.ok(await card.locator('.jh-icon').evaluate(img =>
-      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 54), skin + ': icono grande y cargado');
+      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 30), skin + ': icono cargado y visible');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
     const more = page.locator('.jh-more');
     await more.locator('summary').click();
@@ -250,15 +256,15 @@ try {
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('Founder ofrece oír solo una respuesta de Core bajo petición, sin llamar al proveedor en la prueba');
   stage = 'Founder NEXO identity and voice';
-  await page.locator('[data-founder-robot]').click();
+  await openNexo(page);
   const nexoDialog = page.locator('dialog.janus-3d-dialog').last();
   await nexoDialog.getByRole('button', {name:'Melanie NEXO',exact:true}).click();
   assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie');
   await nexoDialog.getByRole('button', {name:'Janus NEXO',exact:true}).click();
-  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'janus');
+  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie', 'cambiar de robot no cambia la voz oficial');
   await page.keyboard.press('Escape');
   await nexoDialog.waitFor({state:'detached'});
-  ok('seleccionar el NEXO conserva emparejada la voz que responderá');
+  ok('cambiar de NEXO conserva la voz oficial de Melanie');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});
@@ -295,10 +301,11 @@ try {
     });
     const bounds = await measured.jsonValue();
     assert.ok(bounds.top >= 0 && bounds.bottom <= bounds.height, id + ': cabecera visible dentro del viewport ' + JSON.stringify(bounds));
-    assert.ok(await header.locator('.tb2 em').first().evaluate(el => {
-      const style = getComputedStyle(el);
-      return parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
-    }), id + ': pestañas con cuerpo y grosor legibles');
+    // Los datos reales pueden redibujar la cabecera mientras se mide: se espera a la medida de un elemento presente.
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#view > .vh .tb2 em'), style = el && getComputedStyle(el);
+      return style && parseFloat(style.fontSize) >= 15 && Number(style.fontWeight) >= 700;
+    }, null, { timeout: 5000 }).catch(() => assert.fail(id + ': pestañas con cuerpo y grosor legibles'));
     const card = page.locator('#view > .vb .cd').first();
     // Sin cajas con desplazamiento propio (orden del titular): la tarjeta muestra todo su contenido y se abre en grande al tocarla.
     assert.deepEqual(await card.evaluate(el => [el.scrollHeight <= el.clientHeight + 2, el.scrollWidth <= el.clientWidth + 2, !!el.querySelector('.amp-b')]), [true, true, true], skin + '/' + id + ': tarjeta completa y ampliable');

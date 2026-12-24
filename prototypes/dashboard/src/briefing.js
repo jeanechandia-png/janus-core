@@ -30,9 +30,9 @@ function speakText(t) {
   const V = window.JanusAssistantVoice;
   if (V && V.say) { // JANUS encendido: voz oficial de Melanie (o la de Jean); el navegador exige un primer toque para sonar.
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
-    V.say(t, (on) => { if (window.Janus3D) Janus3D.state.talking = on; }); return true;
+    void escSay(t); return true;
   }
-  try { if (!('speechSynthesis' in window)) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.02;
+  try { if (!('speechSynthesis' in window) || onCore()) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.02;
     u.onstart = () => { if (window.Janus3D) Janus3D.state.talking = true; }; u.onend = u.onerror = () => { if (window.Janus3D) Janus3D.state.talking = false; };
     speechSynthesis.speak(u); return true; } catch (e) { return false; }
 }
@@ -41,11 +41,31 @@ function speakBriefing(full) {
   BRIEF_SPOKEN = speakText(B.greet + ' ' + (full ? B.lines.join(' ') : ''));
 }
 const BRIEF_ACTS = { brief: () => speakBriefing(true) };
-// Saludo al abrir (una vez por sesión). Si el navegador bloquea la voz, se hace en el primer toque.
+/* Saludo real según la hora de Ámsterdam. En JANUS encendido solo se saluda: el resumen de arriba usa datos de muestra y no se dice como si fuera cierto. */
+function dayGreeting() {
+  const nl = (() => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } })();
+  const h = +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Amsterdam' }).format(new Date());
+  const k = h >= 6 && h < 12 ? 0 : h >= 12 && h < 20 ? 1 : 2;
+  return nl ? 'Hallo, ' + OWNER + ', ' + ['goedemorgen', 'goedemiddag', 'goedenavond'][k] + '.' : 'Hola, ' + OWNER + ', ' + ['buenos días', 'buenas tardes', 'buenas noches'][k] + '.';
+}
+window.JanusGreeting = dayGreeting;
+const onCore = () => !!document.querySelector('meta[name="janus-runtime"]');
+const greeted = () => { try { return sessionStorage.getItem('janus.greeted') === '1'; } catch (e) { return false; } };
+const setGreeted = () => { BRIEF_SPOKEN = true; try { sessionStorage.setItem('janus.greeted', '1'); } catch (e) { } };
+const greetAuto = () => ST.settings.greet !== 'manual';
+/** Queda saludo por decir: una vez por sesión y solo en automático; en manual es Jean quien empieza. */
+const greetPending = () => onCore() && greetAuto() && !greeted() && !!window.JanusAssistantVoice;
+async function greetNow() { setGreeted(); try { return await escSay(dayGreeting() + ' ' + (document.documentElement.lang === 'nl' ? 'Zeg het maar.' : 'Te escucho.'), true); } catch (e) { return false; } }
+// El navegador solo deja sonar tras un toque (o con Janus instalado como app): se saluda en cuanto lo permite.
 (function autoGreet() {
-  let done = false; try { done = sessionStorage.getItem('janus.greeted') === '1'; } catch (e) { }
-  if (done) return;
-  const go = () => { if (BRIEF_SPOKEN) return; speakBriefing(true); try { sessionStorage.setItem('janus.greeted', '1'); } catch (e) { } };
-  setTimeout(go, 900);
-  document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once); if (!BRIEF_SPOKEN || (window.speechSynthesis && !speechSynthesis.speaking)) go(); }, { once: true });
+  if (greeted()) return;
+  const say = () => { if (greeted() || !greetAuto()) return; if (!onCore()) { speakBriefing(true); if (BRIEF_SPOKEN) setGreeted(); return; }
+    let session = null; try { session = sessionStorage.getItem('janus.founder.session'); } catch (e) { }
+    if (session && window.JanusAssistantVoice) { setGreeted(); void escSay(dayGreeting(), true).catch(() => {}); } };
+  const tap = (ev) => { // el primer toque sobre un botón de hablar ya saluda por su cuenta y después escucha
+    if (ev.target.closest?.('[data-act="hablar"],[data-act="mic"],textarea,input')) return;
+    say(); if (greeted() || !greetAuto()) document.removeEventListener('pointerup', tap);
+  };
+  document.addEventListener('pointerup', tap);
+  setTimeout(() => { if (navigator.userActivation?.hasBeenActive || matchMedia('(display-mode: standalone)').matches) say(); }, 1500);
 })();

@@ -25,9 +25,12 @@ const Janus3D = (() => {
   const effMood = () => (MOOD.flash && nowMs() < MOOD.until ? MOOD.flash : MOOD.base || (state.thinking ? 'pensativo' : 'contento'));
   const damp = (c, g, k, dt) => c + (g - c) * (1 - Math.exp(-k * dt));
 
+  // El dibujo nunca acapara el aparato: si una imagen tarda, se espacian las siguientes (como mucho una quinta parte del tiempo).
+  // En pantallas táctiles: 30 imágenes por segundo y menos píxeles; el movimiento se ve igual y el resto de la pantalla responde.
+  const TOUCH = navigator.maxTouchPoints > 0, GAP = TOUCH ? 32 : 0; let lastFrame = 0, cost = 0;
   function makeRenderer(w, h) {
     const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5)); r.setSize(w, h, false);
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, TOUCH ? 1.5 : 2.5)); r.setSize(w, h, false);
     r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3; r.outputColorSpace = T.SRGBColorSpace;
     return r;
   }
@@ -238,6 +241,7 @@ const Janus3D = (() => {
   }
   function frame() {
     raf = requestAnimationFrame(frame);
+    const nowF = performance.now(); if (nowF - lastFrame < Math.max(GAP, Math.min(600, cost * 5))) return; lastFrame = nowF;
     const t = (performance.now() - t0) / 1000;
     Object.values(inst).forEach((o) => {
       const cv = o.renderer.domElement; if (!cv.isConnected || !cv.offsetParent) return; const vw = document.getElementById('view'); if (vw && !vw.hidden && !vw.contains(cv)) return;
@@ -249,14 +253,23 @@ const Janus3D = (() => {
       if (o.kind === 'bot' && o.formKey === 'cara') o.rotY = Math.max(-0.9, Math.min(0.9, o.rotY));
       o.pivot.rotation.y = o.rotY; o.pivot.rotation.x = o.rotX;
       if (o.kind === 'bot') { animBot(o, t); animForm(o, t, dt); } else animMic(o, t);
+      if (o.lost) return;
       o.renderer.render(o.scene, o.cam);
+      // La imagen se retira cuando el 3D ya se ha dibujado de verdad, no antes: así no queda un hueco negro.
+      if (!o.drawn && o.renderer.info.render.triangles > 0) o.drawn = (o.frames = (o.frames || 0) + 1) > 2;
+      if (o.drawn) host.classList.add('j3d-on');
     });
+    cost += (performance.now() - nowF - cost) * 0.3;
   }
   function hydrate(root) {
     (root || document).querySelectorAll('[data-3d]').forEach((host) => {
       const kind = host.getAttribute('data-3d'), id = host.getAttribute('data-id') || kind;
       let o = inst[id];
       if (!o) { try { o = inst[id] = create(kind, host); } catch (e) { host.classList.add('j3d-off'); if (host.getAttribute('data-tapact')) host.setAttribute('data-act', host.getAttribute('data-tapact')); if (host.getAttribute('data-tap')) host.setAttribute('data-go', host.getAttribute('data-tap').replace(/^#/, '')); return; } }
+      if (!o.guarded) { o.guarded = true; const cv = o.renderer.domElement;
+        cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); o.lost = true; o.drawn = false; o.frames = 0; o.host.classList.remove('j3d-on'); });
+        cv.addEventListener('webglcontextrestored', () => { o.lost = false; }); }
+      host.classList.toggle('j3d-on', !!o.drawn);
       o.host = host; if (kind === 'bot') host.setAttribute('data-form', o.formKey);
       if (o.renderer.domElement.parentElement !== host) host.appendChild(o.renderer.domElement);
       const to = host.getAttribute('data-tap'), ta = host.getAttribute('data-tapact');

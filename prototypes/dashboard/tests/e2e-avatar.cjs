@@ -32,7 +32,7 @@ const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return
 
   console.log('\n[telefono] Sala: forma, ánimo y color de ojos');
   ({ ctx, p, errs } = await nueva(br, 430, 932, '#trabajo'));
-  const abrir = () => p.click('.avopen .btn').then(() => p.waitForSelector('.av-win .avchip'));
+  const abrir = () => p.click('#view .j3bot[data-tapact="avToggle"]').then(() => p.waitForSelector('.av-win .avchip'));
   await abrir();
   ok(await p.evaluate(() => { const w = document.querySelector('.av-win'); return w.scrollWidth <= w.clientWidth && !!w.querySelector('.av-x'); }), 'el aspecto se abre en su ventana, sin desplazamiento lateral y con «Cerrar»');
   const panelContract = await p.evaluate(() => ({
@@ -72,7 +72,7 @@ const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return
 
   console.log('\n[tablet] el robot del dashboard');
   ({ ctx, p, errs } = await nueva(br, 1194, 834, '#trabajo'));
-ok(!(await p.$('.avc')), 'en tablet la Sala solo muestra el estado'); await p.click('.avopen .btn'); await p.waitForSelector('.avc .avchip');
+ok(!(await p.$('.avc')), 'en tablet la Sala solo muestra el estado'); await p.click('#view .j3bot[data-tapact="avToggle"]'); await p.waitForSelector('.avc .avchip');
   await p.click('.avc .avchip[data-arg="cara"]'); await p.waitForFunction(() => { const o = Janus3D._inst['bot-sala']; return o && o.formKey === 'cara' && o.alt; }, null, { timeout: 30000 }).catch(() => {}); const t = await info(p, 'bot-sala'); ok(t.form === 'cara' && t.alt === 'cara', 'forma «cara» en la Sala'); await shot(p, 'tablet-sala-cara');
   await p.click('.avc .avchip[data-arg="lumi"]'); await p.waitForTimeout(2500); ok((await info(p, 'bot-sala')).alt === 'lumi', 'forma «Lumi» en la Sala'); await shot(p, 'tablet-sala-lumi');
   await p.goBack(); await p.waitForTimeout(400); ok(!(await p.$('.av-win')) && (await p.evaluate(() => location.hash)) === '#trabajo', 'el botón Atrás de la tablet cierra la ventana y deja la Sala');

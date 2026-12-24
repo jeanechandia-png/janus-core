@@ -13,6 +13,7 @@ export interface PaymentsRuntimeOptions {
   calendarEvents: (from: string, to: string) => ReadonlyArray<{ title: string; date: string }>;
   agenda: { list: () => WorkAgendaItem[]; upsert: (item: WorkAgendaItem) => void; remove: (id: string) => void; changed: () => void };
   elevenLabsKey: () => Promise<string | undefined>;
+  hostingerToken?: () => Promise<string | undefined>;
   fetchImpl?: typeof fetch;
 }
 type Row = Payment & { source: 'manual' | 'calendar' | 'provider' | 'none'; sharedWith?: string; live?: boolean };
@@ -21,11 +22,29 @@ interface ProviderReading { usage: PaymentUsage; next?: string; amountMinor?: nu
 const PREFIX = 'ag_pay_', CALENDAR_PREFIX = 'ag_payc_', READING_FRESH_MS = 10 * 60_000;
 /** Avisos de pagos que ya vienen de un calendario conectado: ese calendario ya suena en el teléfono. */
 export const isCalendarPaymentReminder = (id: string) => id.startsWith(CALENDAR_PREFIX);
+/** Cada suscripción de Hostinger es una fila: el alojamiento, el correo y cada dominio se renuevan en su propia fecha. */
+const HOSTINGER_PREFIX = 'hostinger-';
+const knownService = (id: string) => PAYMENT_SERVICES.find((item) => item.id === (id.startsWith(HOSTINGER_PREFIX) ? 'hostinger' : id));
+function hostingerSubscription(value: unknown, now: string): Payment | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as Record<string, unknown>, text = (key: string) => typeof item[key] === 'string' ? (item[key] as string).trim() : '';
+  const slug = text('id').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 38), status = text('status');
+  if (!slug || !text('name') || status === 'cancelled' || status === 'transferred') return null;
+  const auto = item.is_auto_renewed === true, day = (key: string) => /^\d{4}-\d{2}-\d{2}/.exec(text(key))?.[0];
+  const next = auto ? day('next_billing_at') : undefined, ends = auto ? undefined : day('expires_at');
+  const unit = text('billing_period_unit'), months = typeof item.billing_period === 'number' ? item.billing_period * (unit === 'year' ? 12 : unit === 'month' ? 1 : 0) : 0;
+  const currency = text('currency_code').toUpperCase(), price = item.renewal_price;
+  const priced = typeof price === 'number' && Number.isInteger(price) && price > 0 && (currency === 'EUR' || currency === 'USD');
+  const plan = ends ? `Sin renovación · termina el ${longDay(ends)}` : months > 0 && months !== 1 && months !== 12 ? `${priced ? `${money(price, currency)} ` : ''}cada ${months} meses` : undefined;
+  return { id: HOSTINGER_PREFIX + slug, name: `Hostinger · ${text('name')}`.slice(0, 60), currency: currency === 'USD' ? 'USD' : 'EUR', every: months === 1 ? 'month' : 'year', auto, active: auto, updatedAt: now,
+    ...(plan ? { plan } : {}), ...(next ? { next, day: Number(next.slice(8)) } : {}), ...(priced && (months === 1 || months === 12) ? { amountMinor: price } : {}) };
+}
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 export class PaymentsRuntime {
   private readonly fetchImpl: typeof fetch;
   private reading: ProviderReading | null = null;
+  private hosting: Payment[] = [];
   private readAt = 0;
   private busy: Promise<void> | null = null;
 
@@ -42,8 +61,11 @@ export class PaymentsRuntime {
   rows(): Row[] {
     const today = this.options.today(), now = new Date().toISOString(), saved = new Map(this.stored().map((item) => [item.id, rollForward(item, today)]));
     const seen = new Map(paymentsFromCalendar(this.options.calendarEvents(today, addDays(today, 62)), now).map((item) => [item.id, item]));
-    const ids = [...new Set([...PAYMENT_SERVICES.map((item) => item.id), ...saved.keys(), ...seen.keys()])];
+    const hosting = new Map(this.hosting.map((item) => [item.id, rollForward(item, today)]));
+    const ids = [...new Set([...PAYMENT_SERVICES.map((item) => item.id), ...hosting.keys(), ...saved.keys(), ...seen.keys()])]
+      .filter((id) => id !== 'hostinger' || !hosting.size || saved.has(id) || seen.has(id)); // con el detalle leído, la fila general sobra
     return ids.map((id): Row => {
+      const live = hosting.get(id); if (live && !saved.has(id)) return { ...live, source: live.next ? 'provider' : 'none', live: true };
       const mine = saved.get(id), dated = seen.get(id), reading = id === 'elevenlabs' ? this.reading : null;
       const base: Payment = mine ?? { id, name: PAYMENT_SERVICES.find((item) => item.id === id)?.name ?? dated!.name, currency: 'EUR', every: 'month', auto: true, active: true, updatedAt: now };
       const merged: Row = { ...base, source: mine?.next ? 'manual' : dated ? 'calendar' : reading?.next ? 'provider' : 'none' };
@@ -63,7 +85,7 @@ export class PaymentsRuntime {
     return {
       today, remindDays: [2, 1], totals: monthlyTotals(rows),
       items: rows.sort((a, b) => Number(b.active) - Number(a.active) || order(a).localeCompare(order(b)) || a.name.localeCompare(b.name)).map((item) => {
-        const known = PAYMENT_SERVICES.find((service) => service.id === item.id);
+        const known = knownService(item.id);
         return { ...item, ...paymentState(item, today), when: item.next ? whenText(item.next, today) : null, amount: item.amountMinor === undefined ? null : money(item.amountMinor, item.currency),
           known: Boolean(known), manageUrl: known?.manageUrl ?? null, usageUrl: known?.usageUrl ?? null };
       }),
@@ -118,11 +140,21 @@ export class PaymentsRuntime {
     if (changed) this.options.agenda.changed();
   }
 
+  /** Suscripciones de Hostinger con la clave ya conectada: solo lectura, sin tocar nada de la cuenta. */
+  private async readHosting(): Promise<void> {
+    const token = await this.options.hostingerToken?.(); if (!token) { this.hosting = []; return; }
+    const response = await this.fetchImpl('https://developers.hostinger.com/api/billing/v1/subscriptions', { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) { if (response.status === 401 || response.status === 403) this.hosting = []; return; }
+    const body = await response.json() as unknown, list = Array.isArray(body) ? body : (body as { data?: unknown } | null)?.data;
+    if (Array.isArray(list)) this.hosting = list.slice(0, 60).map((item) => hostingerSubscription(item, new Date().toISOString())).filter((item): item is Payment => item !== null);
+  }
+
   /** Consumo real de ElevenLabs con la clave ya conectada. Claude, ChatGPT y Gemini no ofrecen este dato para sus suscripciones. */
   async refreshUsage(force = false): Promise<void> {
     if (!force && Date.now() - this.readAt < READING_FRESH_MS) return;
     this.busy ??= (async () => {
       this.readAt = Date.now();
+      await this.readHosting().catch(() => { /* sin red: vale la última lectura */ });
       const key = await this.options.elevenLabsKey(); if (!key) { this.reading = null; return; }
       const response = await this.fetchImpl('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key }, redirect: 'error', signal: AbortSignal.timeout(10_000) });
       if (!response.ok) { if (response.status === 401 || response.status === 403) this.reading = null; return; }
@@ -146,7 +178,8 @@ export class PaymentsRuntime {
     const rows = this.view().items.filter((item) => item.active);
     const line = (item: typeof rows[number]) => `${item.name}${item.amount ? `, ${item.amount}` : ''}: ${item.when}`;
     if (intent.service) {
-      const item = rows.find((row) => row.id === intent.service);
+      const item = rows.find((row) => row.id === intent.service), parts = rows.filter((row) => row.next && row.id.startsWith(`${intent.service}-`));
+      if (!item?.next && parts.length) return parts.map((row) => `· ${line(row)}`).join('\n');
       return item?.next ? `${line(item)}.` : 'No tengo la fecha de ese pago. Dímela así: «Claude se paga el día 5, 21,99 euros».';
     }
     const dated = rows.filter((item) => item.next), missing = rows.filter((item) => !item.next).map((item) => item.name);

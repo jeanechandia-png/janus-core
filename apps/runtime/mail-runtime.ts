@@ -22,13 +22,17 @@ export interface MailRuntimeOptions {
   known: () => ReadonlyArray<{ address: string; label: string }>;
   /** Aviso al teléfono, sin remitente ni asunto. */
   notify: (title: string, body: string, tag: string) => Promise<unknown>;
+  /** Copia cifrada de lo último leído, para verlo sin Internet. Sin llave de cifrado no se guarda nada. */
+  offline?: { load: () => string | null; save: (value: string) => void };
   connect?: ImapConnect;
   exchanges?: (domain: string) => Promise<string[]>;
   now?: () => number;
 }
 interface Box extends ImapAccount { id: string; address: string; provider: MailProviderId }
-interface Saved { rules: PriorityRule[]; done: Record<string, string>; notified: Record<string, string>; reminded: Record<string, string>; primed: string[] }
+interface Saved { rules: PriorityRule[]; done: Record<string, string>; notified: Record<string, string>; reminded: Record<string, string>; primed: string[]; /** Avisos que no salieron (sin red): se repiten hasta entregarse. */ owed?: Partial<Record<'new' | 'late', string[]>> }
 interface Feed { items: MailItem[]; /** Sin leer de verdad en los últimos 30 días, aunque no quepan todos en la lista. */ unread: number; tried: number; readAt: string | null; problem: string | null }
+/** Lo que se puede leer sin Internet: la lista y el texto de lo prioritario y lo más reciente. Los archivos adjuntos, no. */
+interface Kept { feeds: Record<string, Omit<Feed, 'tried' | 'problem'>>; texts: Record<string, Omit<Opened, 'files'> & { files: Array<{ name: string; type: string; size: number }> }> }
 interface OpenedFile { name: string; type: string; bytes: Uint8Array }
 interface Opened { id: string; key: string; subject: string; from: MailItem['from']; to: string; at: string; text: string; files: OpenedFile[]; web: string | null }
 export interface MailView {
@@ -37,7 +41,8 @@ export interface MailView {
   priority: PriorityItem[]; inbox: Array<MailItem & { priority: boolean }>; rules: PriorityRule[]; followUpDays: number;
 }
 
-const DAY = 86_400_000, FRESH_MS = 2 * 60_000, RECENT_DAYS = 30, RECENT_MAX = 150, PRIORITY_DAYS = 90, PRIORITY_MAX = 25, OPEN_MAX = 30 * 1024 * 1024, KEEP_MS = 180 * DAY;
+const DAY = 86_400_000, FRESH_MS = 2 * 60_000, RECENT_DAYS = 30, RECENT_MAX = 150, PRIORITY_DAYS = 90, PRIORITY_MAX = 25, OPEN_MAX = 30 * 1024 * 1024, KEEP_MS = 180 * DAY, TEXTS = 40, TEXT_MAX = 1024 * 1024;
+const NO_NET = 'Sin Internet: esto es lo último que leí.';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 24);
 const accountId = (address: string) => `mail_${hash(address).slice(0, 12)}`;
 
@@ -53,6 +58,8 @@ export class MailRuntime {
   private readonly opened = new Map<string, Opened>();
   private readonly now: () => number;
   private boxesNow: Box[] = [];
+  private kept: Kept | null = null;
+  private fetching: Promise<void> | null = null;
   private reading: Promise<void> | null = null;
   constructor(private readonly options: MailRuntimeOptions) { this.now = options.now ?? Date.now; }
 
@@ -65,7 +72,46 @@ export class MailRuntime {
     const recent = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).filter(([, at]) => this.now() - Date.parse(at) < KEEP_MS));
     this.options.save(JSON.stringify({ ...state, done: recent(state.done), notified: recent(state.notified), reminded: recent(state.reminded) }));
   }
-  private async boxes(): Promise<Box[]> { const raw = await this.options.secret(); return (this.boxesNow = raw ? JSON.parse(raw) as Box[] : []); }
+  private async boxes(): Promise<Box[]> {
+    const raw = await this.options.secret(); this.boxesNow = raw ? JSON.parse(raw) as Box[] : [];
+    // Tras un reinicio sin red, lo último leído vuelve a la pantalla en vez de una bandeja vacía.
+    for (const box of this.boxesNow) { const old = this.keptNow().feeds[box.id]; if (old && !this.feeds.has(box.id)) this.feeds.set(box.id, { ...old, tried: 0, problem: null }); }
+    return this.boxesNow;
+  }
+  private keptNow(): Kept {
+    if (!this.kept) { this.kept = { feeds: {}, texts: {} }; try { const raw = this.options.offline?.load(); if (raw) this.kept = { ...this.kept, ...(JSON.parse(raw) as Partial<Kept>) }; } catch { /* copia ilegible: se vuelve a leer del buzón */ } }
+    return this.kept;
+  }
+  private keep(): void {
+    if (!this.options.offline) return; const kept = this.keptNow(), live = this.wanted();
+    kept.feeds = Object.fromEntries([...this.feeds].filter(([, feed]) => feed.readAt).map(([id, { items, unread, readAt }]) => [id, { items, unread, readAt }]));
+    kept.texts = Object.fromEntries(Object.entries(kept.texts).filter(([id]) => live.includes(id)));
+    try { this.options.offline.save(JSON.stringify(kept)); } catch { /* sin sitio: se sigue viendo con red */ }
+  }
+  /** Lo que merece estar a mano sin red: lo prioritario abierto y lo más reciente. */
+  private wanted(): string[] { return [...new Set([...this.priority().filter((item) => item.state !== 'done'), ...this.all()].map((item) => item.id))].slice(0, TEXTS); }
+  /** Trae en segundo plano los textos que falten, sin adjuntos y sin marcar nada como leído. */
+  private async fetchTexts(): Promise<void> {
+    if (!this.options.offline) return;
+    this.fetching ??= (async () => {
+      const kept = this.keptNow(), ids = this.wanted().filter((id) => !kept.texts[id]); let added = 0;
+      for (const box of this.boxesNow) {
+        const mine = ids.filter((id) => id.startsWith(`${box.id}.`)); if (!mine.length || this.feeds.get(box.id)?.problem) continue;
+        try {
+          await withMailbox(box, async (session) => {
+            for (const id of mine) {
+              const [, validity, uid] = id.split('.'); if (session.validity !== Number(validity)) return;
+              const [row] = await session.headers([Number(uid)]); if (!row || row.size > TEXT_MAX) continue;
+              const raw = await session.raw(Number(uid)); if (!raw) continue;
+              const mail = await this.parse(id, raw, box); kept.texts[id] = { ...mail, files: mail.files.map(({ name, type, bytes }) => ({ name, type, size: bytes.byteLength })) }; added++;
+            }
+          }, this.options.connect);
+        } catch { /* se cortó la red: lo que falte, en la próxima vuelta */ }
+      }
+      if (added) this.keep();
+    })().finally(() => { this.fetching = null; });
+    await this.fetching;
+  }
 
   // ── Conectar y quitar buzones ──
   async connect(account: string, key: string, host: string): Promise<string> {
@@ -100,6 +146,7 @@ export class MailRuntime {
   async disconnect(id: string): Promise<void> {
     const boxes = await this.boxes(); if (!boxes.some((box) => box.id === id)) throw new Error('Ese buzón no está conectado.');
     await this.options.storeSecret(JSON.stringify(boxes.filter((box) => box.id !== id))); await this.boxes(); this.feeds.delete(id); this.opened.clear();
+    const kept = this.keptNow(); delete kept.feeds[id]; for (const key of Object.keys(kept.texts)) if (key.startsWith(`${id}.`)) delete kept.texts[key]; this.keep();
     this.write((state) => { state.primed = state.primed.filter((item) => item !== id); });
   }
 
@@ -112,10 +159,16 @@ export class MailRuntime {
       await Promise.all(boxes.map(async (box) => {
         const old = this.feeds.get(box.id); if (!force && old && this.now() - old.tried < FRESH_MS) return;
         try { this.feeds.set(box.id, { ...await withMailbox(box, (session) => this.list(session, box, rules), this.options.connect), tried: this.now(), readAt: new Date(this.now()).toISOString(), problem: null }); }
-        catch (error) { this.feeds.set(box.id, { items: old?.items ?? [], unread: old?.unread ?? 0, readAt: old?.readAt ?? null, tried: this.now(), problem: error instanceof ImapRefused ? 'La clave ya no vale: vuelve a conectarlo.' : 'Ahora no se puede leer. Esto es lo último que leí.' }); }
+        catch (error) { this.feeds.set(box.id, { items: old?.items ?? [], unread: old?.unread ?? 0, readAt: old?.readAt ?? null, tried: this.now(), problem: error instanceof ImapRefused ? 'La clave ya no vale: vuelve a conectarlo.' : NO_NET }); }
       }));
+      this.keep();
     })().finally(() => { this.reading = null; });
     await this.reading;
+  }
+  /** Para la pantalla: si ya hay algo leído no hace esperar a un buzón que no contesta; lo nuevo entra en la siguiente vuelta. */
+  async ready(force = false): Promise<void> {
+    await this.boxes(); const wait = this.boxesNow.every((box) => this.feeds.get(box.id)?.readAt) ? (force ? 8_000 : 1_500) : 20_000;
+    await Promise.race([this.refresh(force), new Promise<void>((resolve) => { setTimeout(resolve, wait).unref(); })]);
   }
   private async list(session: ImapBox, box: Box, rules: readonly PriorityRule[]): Promise<{ items: MailItem[]; unread: number }> {
     const recent = `SINCE ${imapDate(this.now() - RECENT_DAYS * DAY)}`, uids = new Set((await session.search(recent)).slice(-RECENT_MAX)), unread = (await session.search(`UNSEEN ${recent}`)).length, since = `SINCE ${imapDate(this.now() - PRIORITY_DAYS * DAY)}`;
@@ -145,37 +198,50 @@ export class MailRuntime {
       rules: state.rules, followUpDays: FOLLOW_UP_DAYS,
     };
   }
-  /** Para la portada: solo números. */
-  summary(): { accounts: number; unread: number; priority: number; stale: number } | null {
+  /** Correos recientes de tiendas con una oferta en el asunto: ya están en el buzón, no cuestan nada. */
+  offers(): Array<{ id: string; from: string; subject: string; at: string }> {
+    const since = this.since(), sign = /\d\s*%|korting|aanbieding|\bsale\b|\bdeals?\b|oferta|descuento|rebaja|promo|bonus|uitverkoop|black friday|\bgratis\b/i;
+    return this.all().filter((item) => item.at >= since && sign.test(item.subject)).slice(0, 12).map((item) => ({ id: item.id, from: item.from.name, subject: item.subject, at: item.at }));
+  }
+  /** Para la portada: los números y los dos prioritarios que más urgen. */
+  summary(): { accounts: number; unread: number; priority: number; stale: number; next: Array<{ from: string; subject: string; state: string; days: number }> } | null {
     if (!this.boxesNow.length) return null; const view = this.view();
-    return { accounts: view.accounts.length, unread: view.accounts.reduce((sum, item) => sum + item.unread, 0), priority: view.priority.filter((item) => item.state !== 'done').length, stale: view.accounts.filter((item) => item.problem).length };
+    return { accounts: view.accounts.length, unread: view.accounts.reduce((sum, item) => sum + item.unread, 0), priority: view.priority.filter((item) => item.state !== 'done').length, stale: view.accounts.filter((item) => item.problem).length,
+      next: view.priority.filter((item) => item.state !== 'done').sort((a, b) => b.days - a.days).slice(0, 2).map((item) => ({ from: item.from.name.slice(0, 40), subject: item.subject.slice(0, 80), state: item.state, days: item.days })) };
   }
 
   private async within<T>(id: string, job: (session: ImapBox, uid: number, box: Box) => Promise<T>): Promise<T> {
     const [, account, validity, uid] = id.match(/^(mail_[0-9a-f]{12})\.(\d+)\.(\d+)$/) ?? [], box = (await this.boxes()).find((item) => item.id === account); if (!box) throw new Error('Ese correo ya no está disponible.');
     return await withMailbox(box, async (session) => { if (session.validity !== Number(validity)) throw new Error('El buzón ha cambiado. Actualiza la lista.'); return await job(session, Number(uid), box); }, this.options.connect);
   }
+  private async parse(id: string, raw: Uint8Array | string, box: Box): Promise<Opened> {
+    const parsed = await PostalMime.parse(raw), from = { name: tidyText(parsed.from?.name || parsed.from?.address || '', 120), address: (parsed.from?.address ?? '').toLowerCase() };
+    const listed = this.all().find((item) => item.id === id);
+    return { id, key: listed?.key ?? hash(parsed.messageId ?? id), subject: tidyText(parsed.subject ?? '', 300), from, to: tidyText((parsed.to ?? []).map((item) => item.address ?? item.name).join(', '), 400), at: listed?.at ?? parsed.date ?? '',
+      text: tidyText(parsed.text?.trim() ? parsed.text : htmlToText(parsed.html ?? '')),
+      files: parsed.attachments.filter((item) => !(item.related && item.disposition !== 'attachment')).map((item, index) => ({ name: tidyText(item.filename ?? `archivo-${index + 1}`, 120).replace(/[\\/\n]/g, '_') || `archivo-${index + 1}`, type: item.mimeType, bytes: typeof item.content === 'string' ? Buffer.from(item.content) : new Uint8Array(item.content as ArrayBuffer) })),
+      web: box.provider === 'google' && parsed.messageId ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(box.address)}#search/rfc822msgid:${encodeURIComponent(parsed.messageId.replace(/[<>]/g, ''))}` : box.provider === 'icloud' ? 'https://www.icloud.com/mail/' : null };
+  }
+  /** Lo guardado se abre al momento, con red o sin ella; lo demás se baja del buzón. */
   async open(id: string): Promise<Omit<Opened, 'files'> & { files: Array<{ name: string; type: string; size: number }> }> {
-    let mail = this.opened.get(id);
-    if (!mail) {
-      const { raw, box } = await this.within(id, async (session, uid, owner) => {
-        const [row] = await session.headers([uid]); if (!row) throw new Error('Ese correo ya no está en el buzón.');
-        if (row.size > OPEN_MAX) throw new Error('Ese correo es demasiado grande para abrirlo aquí. Ábrelo en tu correo.');
-        return { raw: await session.raw(uid), box: owner };
-      });
-      if (!raw) throw new Error('Ese correo ya no está en el buzón.');
-      const parsed = await PostalMime.parse(raw), from = { name: tidyText(parsed.from?.name || parsed.from?.address || '', 120), address: (parsed.from?.address ?? '').toLowerCase() };
-      const listed = this.all().find((item) => item.id === id);
-      mail = { id, key: listed?.key ?? hash(parsed.messageId ?? id), subject: tidyText(parsed.subject ?? '', 300), from, to: tidyText((parsed.to ?? []).map((item) => item.address ?? item.name).join(', '), 400), at: listed?.at ?? parsed.date ?? '',
-        text: tidyText(parsed.text?.trim() ? parsed.text : htmlToText(parsed.html ?? '')),
-        files: parsed.attachments.filter((item) => !(item.related && item.disposition !== 'attachment')).map((item, index) => ({ name: tidyText(item.filename ?? `archivo-${index + 1}`, 120).replace(/[\\/\n]/g, '_') || `archivo-${index + 1}`, type: item.mimeType, bytes: typeof item.content === 'string' ? Buffer.from(item.content) : new Uint8Array(item.content as ArrayBuffer) })),
-        web: box.provider === 'google' && parsed.messageId ? `https://mail.google.com/mail/?authuser=${encodeURIComponent(box.address)}#search/rfc822msgid:${encodeURIComponent(parsed.messageId.replace(/[<>]/g, ''))}` : box.provider === 'icloud' ? 'https://www.icloud.com/mail/' : null };
-      this.opened.set(id, mail); while (this.opened.size > 4) this.opened.delete(this.opened.keys().next().value!);
-    }
+    await this.boxes();
+    const kept = this.opened.has(id) ? null : this.keptNow().texts[id]; if (kept && this.boxesNow.some((box) => id.startsWith(`${box.id}.`))) return kept;
+    const mail = this.opened.get(id) ?? await this.download(id);
     return { ...mail, files: mail.files.map(({ name, type, bytes }) => ({ name, type, size: bytes.byteLength })) };
   }
+  private async download(id: string): Promise<Opened> {
+    const { raw, box } = await this.within(id, async (session, uid, owner) => {
+      const [row] = await session.headers([uid]); if (!row) throw new Error('Ese correo ya no está en el buzón.');
+      if (row.size > OPEN_MAX) throw new Error('Ese correo es demasiado grande para abrirlo aquí. Ábrelo en tu correo.');
+      return { raw: await session.raw(uid), box: owner };
+    }).catch((error: unknown) => { throw (error as NodeJS.ErrnoException | null)?.code ? new Error('Sin Internet: ese correo o archivo no lo tenía guardado. Ábrelo cuando vuelva la conexión.') : error; });
+    if (!raw) throw new Error('Ese correo ya no está en el buzón.');
+    const mail = await this.parse(id, raw, box);
+    this.opened.set(id, mail); while (this.opened.size > 4) this.opened.delete(this.opened.keys().next().value!);
+    return mail;
+  }
   async file(id: string, index: number): Promise<OpenedFile> {
-    await this.open(id); const found = this.opened.get(id)?.files[index]; if (!found) throw new Error('Ese archivo no está en el correo.'); return found;
+    const found = (this.opened.get(id) ?? await this.download(id)).files[index]; if (!found) throw new Error('Ese archivo no está en el correo.'); return found;
   }
 
   // ── Lista prioritaria y seguimiento ──
@@ -192,15 +258,23 @@ export class MailRuntime {
     if (!this.all().some((item) => item.key === key)) throw new Error('Ese correo ya no está en la lista.');
     this.write((state) => { if (done) state.done[key] = new Date(this.now()).toISOString(); else delete state.done[key]; });
   }
-  /** Repaso periódico: avisa de lo prioritario nuevo y, una sola vez, de lo que sigue sin respuesta. */
+  /** Repaso periódico: avisa de lo prioritario nuevo y, cada dos días, de lo que sigue sin respuesta hasta que se atiende. */
   async sweep(): Promise<void> {
-    if (!(await this.boxes()).length) return; await this.refresh();
+    if (!(await this.boxes()).length) return; await this.refresh(); void this.fetchTexts();
     const state = this.state(), at = new Date(this.now()).toISOString(), ready = this.boxesNow.filter((box) => this.feeds.get(box.id)?.readAt).map((box) => box.id), open = this.priority(state).filter((item) => item.state !== 'done');
-    const fresh = open.filter((item) => !state.notified[item.key]), news = fresh.filter((item) => item.state === 'new' && state.primed.includes(item.account)), late = open.filter((item) => item.days >= FOLLOW_UP_DAYS && !state.reminded[item.key] && state.notified[item.key]);
-    // Se apunta antes de avisar: un fallo del aviso no debe repetirlo cada cinco minutos; la pantalla lo sigue mostrando.
-    if (fresh.length || late.length || ready.some((id) => !state.primed.includes(id))) this.write((next) => { for (const item of fresh) next.notified[item.key] = at; for (const item of late) next.reminded[item.key] = at; next.primed = [...new Set([...next.primed, ...ready])]; });
-    if (news.length) await this.options.notify('JANUS · correo prioritario', news.length === 1 ? 'Ha llegado un correo prioritario. Ábrelo en tu dashboard.' : `Han llegado ${news.length} correos prioritarios. Ábrelos en tu dashboard.`, `mail:${news[0]!.key}`);
-    if (late.length) await this.options.notify('JANUS · correo sin responder', late.length === 1 ? 'Un correo prioritario sigue sin respuesta.' : `${late.length} correos prioritarios siguen sin respuesta.`, `mail-late:${late[0]!.key}`);
+    const again = (key: string) => { const last = Date.parse(state.reminded[key] ?? ''); return !(this.now() - last < FOLLOW_UP_DAYS * DAY); };
+    const fresh = open.filter((item) => !state.notified[item.key]), news = fresh.filter((item) => item.state === 'new' && state.primed.includes(item.account)), late = open.filter((item) => item.days >= FOLLOW_UP_DAYS && state.notified[item.key] && again(item.key));
+    // Un correo ya atendido no se avisa aunque su aviso estuviera pendiente de salir.
+    const still = (keys: string[] = []) => keys.filter((key) => open.some((item) => item.key === key)), owed = { new: [...new Set([...still(state.owed?.new), ...news.map((item) => item.key)])], late: [...new Set([...still(state.owed?.late), ...late.map((item) => item.key)])] };
+    // Se apunta antes de avisar, como pendiente: así ni se repite cada cinco minutos ni se pierde si no hay red.
+    if (fresh.length || late.length || ready.some((id) => !state.primed.includes(id)) || state.owed?.new?.length || state.owed?.late?.length) this.write((next) => { for (const item of fresh) next.notified[item.key] = at; for (const item of late) next.reminded[item.key] = at; next.primed = [...new Set([...next.primed, ...ready])]; next.owed = owed; });
+    const tell = async (kind: 'new' | 'late', title: string, one: string, many: string) => {
+      const keys = owed[kind]; if (!keys.length) return;
+      const sent = await this.options.notify(title, keys.length === 1 ? one : many, `${kind === 'new' ? 'mail' : 'mail-late'}:${keys[0]!}`).catch(() => false);
+      if (sent !== false) this.write((next) => { next.owed = { ...next.owed, [kind]: (next.owed?.[kind] ?? []).filter((key) => !keys.includes(key)) }; });
+    };
+    await tell('new', 'JANUS · correo prioritario', 'Ha llegado un correo prioritario. Ábrelo en tu dashboard.', `Han llegado ${owed.new.length} correos prioritarios. Ábrelos en tu dashboard.`);
+    await tell('late', 'JANUS · correo sin responder', 'Un correo prioritario sigue sin respuesta.', `${owed.late.length} correos prioritarios siguen sin respuesta.`);
   }
 
   // ── Voz y texto ──

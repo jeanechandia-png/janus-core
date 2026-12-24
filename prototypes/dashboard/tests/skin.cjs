@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 let sharp = null; try { sharp = require(process.env.SHARP_MODULE || 'sharp'); } catch (e) { /* sin auditoría de contraste */ }
 const FA = path.resolve(process.env.DASH_A || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
 const FB = path.resolve(process.env.DASH_B || path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html'));
-const ROUTES = ['clima', 'dia', 'familia', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'redes', 'archivos', 'pagos', 'ofertas', 'casa', 'companero', 'datos'];
+const ROUTES = ['clima', 'dia', 'familia', 'planes', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'redes', 'archivos', 'pagos', 'ofertas', 'casa', 'companero', 'datos'];
 const TABLET = { width: 1194, height: 834 }, PHONE = { width: 430, height: 932 };
 
 let ok = 0, bad = 0; const fail = [];
@@ -45,11 +45,15 @@ async function contrast(page, size) {
       const my = b.top + b.height / 2; let corta = my > innerHeight;                  // recortado por el borde de su panel: no hay píxeles que medir
       for (let q = el.parentElement; q && !corta; q = q.parentElement) if (getComputedStyle(q).overflowY !== 'visible') { const k = q.getBoundingClientRect(); corta = my > k.bottom || my < k.top; }
       if (corta) continue;
+      // Texto a medio tapar por el borde de su panel: se mide solo la parte que se ve.
+      let y0 = Math.max(0, b.top), y1 = Math.min(innerHeight, b.bottom);
+      for (let q = el.parentElement; q; q = q.parentElement) if (getComputedStyle(q).overflowY !== 'visible') { const k = q.getBoundingClientRect(); y0 = Math.max(y0, k.top + q.clientTop); y1 = Math.min(y1, k.top + q.clientTop + q.clientHeight); }
+      if (y1 - y0 < 4) continue;
       if (b.left < 0 || b.right > innerWidth) continue;                              // asomado por el borde de una tira que se desplaza (se muestra recortado a propósito)
       const top = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2)), Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2)));
       if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;  // tapado por otra capa
       let op = 1, e = el; while (e && e !== document.body) { op *= +getComputedStyle(e).opacity; e = e.parentElement; }
-      out.push({ t: t.slice(0, 26), x: b.left, y: b.top, w: b.width, h: b.height, color: cs.color, op, fs: parseFloat(cs.fontSize), fw: +cs.fontWeight || 400, av: !!el.closest('.pl-av') });
+      out.push({ t: t.slice(0, 26), x: b.left, y: y0, w: b.width, h: y1 - y0, color: cs.color, op, fs: parseFloat(cs.fontSize), fw: +cs.fontWeight || 400, av: !!el.closest('.pl-av') });
     }
     return out;
   });
@@ -140,7 +144,7 @@ async function contrast(page, size) {
   // Huella de cada icono visible: objeto 3D (archivo de lego/janus-gold) o trazo vectorial; se compara el conjunto de B con el de A en cada vista.
   const iconos = () => {
     const f = [];
-    document.querySelectorAll('.stage img.ji3,.stage img.a2i,.stage img.a2n,.stage .a2n img,.stage .a2bot img,.stage .a2micb img,.stage .j3bot img,.stage .j3mic img,.stage .m3 img,.stage .ini-mic img').forEach((im) => { const r = im.getBoundingClientRect(); if (r.width < 2 || im.closest('[hidden]') || getComputedStyle(im).display === 'none') return; const src = im.getAttribute('src') || ''; if (/^data:image\/webp/.test(src)) f.push('obj:' + src.length + ':' + src.slice(-20)); });
+    document.querySelectorAll('.stage img.ji3,.stage img.a2i,.stage img.a2n,.stage .a2n img,.stage .a2bot img,.stage .a2micb img,.stage .j3bot img,.stage .j3mic img,.stage .m3 img,.stage .ini-mic img').forEach((im) => { const r = (im.matches('.j3d-fb') ? im.parentElement : im).getBoundingClientRect(); /* el robot cuenta igual con su foto provisional que ya en 3D */ if (r.width < 2 || im.closest('[hidden]') || (!im.matches('.j3d-fb') && getComputedStyle(im).display === 'none')) return; const src = im.getAttribute('src') || ''; if (/^data:image\/webp/.test(src)) f.push('obj:' + src.length + ':' + src.slice(-20)); });
     document.querySelectorAll('.stage svg.ji').forEach((sv) => { const r = sv.getBoundingClientRect(); if (r.width < 2) return; f.push('svg:' + (sv.innerHTML || '').slice(0, 60)); });
     const ajenos = [...document.querySelectorAll('.stage img.pt3,.stage img.ji-pt')].length;          // restos de iconos inventados para B
     const girados = [...document.querySelectorAll('.stage img.ji3,.stage .a2i,.stage .a2bot img,.stage .a2micb img,.stage .j3bot img,.stage .j3mic img')].filter((e) => /hue-rotate/.test(getComputedStyle(e).filter)).length;

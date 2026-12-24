@@ -292,28 +292,8 @@ html.amp-on #view::after{content:"";position:fixed;inset:0;z-index:800;backgroun
 #view .vb-companero .cptc{justify-content:safe space-evenly;gap:14px;font-size:16px}#view .vb-companero .cptc :is(.cpmini,.dim,.note,.cpul){font-size:15px;line-height:1.4}#view .vb-companero .cpq{font-size:clamp(34px,5vw,60px)}
 #view .vb-companero .cptp .pill2{font-size:20px;min-width:52px;min-height:48px}
 #view .vb .kp3{display:flex!important;flex-wrap:wrap}#view .vb .kp3>div{flex:1 1 30%;min-width:0}#view .vb .kp3 .dim{overflow-wrap:break-word;max-width:100%}
-/* Portada: los botones llenan la cabecera y ningún título de tarjeta se corta. */
-.jh-shell .jh-alerts>.jh-cta{flex:1 1 auto;justify-content:center}
-@media (max-width:1000px){.jh-card h2{font-size:clamp(15px,2.1vw,20px);gap:6px}.jh-card .jh-symbol{width:36px;height:36px}}
-/* Tablet tumbada: la cabecera ocupa una sola fila para dejar sitio al chat. */
-@media (min-width:1240px) and (max-width:1560px){
-  .jh-shell .jh-alerts{flex-wrap:nowrap;gap:6px;min-width:0}
-  .jh-shell .jh-alerts>.jh-cta{padding-inline:8px;gap:5px;font-size:clamp(13px,1.05vw,16px);white-space:nowrap;min-width:0}
-  .jh-shell .jh-alerts .jh-symbol,.jh-shell .jh-alerts .jh-symbol .jh-icon{width:28px;height:28px;flex:none}
-}
 /* Listas largas de Redes y Pagos: en rejilla, para aprovechar el ancho. */
 .rp-wide .rp-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 22px}.rp-wide .rp-list>*{align-content:start}
 #view .vb.vb .cd.rp-form>.pb{display:block!important}
 #view .vb.fit .cd.rp-wide.fit-air>.pb{flex:1 1 auto!important}#view .vb.fit .cd.rp-wide.fit-air .rp-list{flex:1 1 auto;align-content:space-evenly}
-/* Cabecera en vertical o tablet pequeña: marca y menú arriba; botones debajo, en una fila que llena el ancho. */
-@media (max-width:1239px){
-  .jh-shell .jh-header{flex-wrap:wrap}.jh-shell .jh-header>.jh-alerts{order:9;flex:1 1 100%;flex-wrap:nowrap;gap:6px;min-width:0}
-  .jh-shell .jh-header>.jh-alerts>.jh-cta{padding-inline:6px;gap:5px;font-size:clamp(12.5px,1.7vw,16px);white-space:nowrap;min-width:0}
-  .jh-shell .jh-header>.jh-alerts .jh-symbol,.jh-shell .jh-header>.jh-alerts .jh-symbol .jh-icon{width:28px;height:28px;flex:none}
-}
 #view .vb-redes .rp-act .btn{padding-inline:10px}#view .vb-redes .rp-act{gap:5px}
-/* Con «Aprobar» a la vista ya no caben en una fila: los botones bajan a la suya, sin cortar texto. */
-@media (min-width:1240px) and (max-width:1560px){
-  .jh-shell .jh-header:has(.janus-approvals:not([hidden])){flex-wrap:wrap}
-  .jh-shell .jh-header:has(.janus-approvals:not([hidden]))>.jh-alerts{order:9;flex:1 1 100%}
-}

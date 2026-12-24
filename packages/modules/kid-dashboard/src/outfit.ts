@@ -11,6 +11,8 @@ export interface HourForecast {
   precipProb?: number;
   precipMm?: number;
   windKmh?: number;
+  /** Racha máxima de la hora. */
+  gustKmh?: number;
   uv?: number;
 }
 

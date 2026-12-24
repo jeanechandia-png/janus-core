@@ -16,7 +16,8 @@ function stateBlock(big) {
 }
 
 const meMsg = (m) => '<div class="msg me"><div class="bub">' + attMsg(m) + esc(m.t) + '</div><small class="mono">' + m.at + (m.v ? ' · 🎙' : '') + '</small></div>';
-const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : esc(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + '</div><small class="mono">' + m.at + ' · Janus · ' + esc(m.via || 'simulado') + '</small></div>';
+const hasSession = () => { try { return !!sessionStorage.getItem('janus.founder.session'); } catch (_) { return false; } };
+const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : esc(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + (m.entry && !hasSession() ? '<div class="apb"><button type="button" class="b3d jh-cta" data-founder-inline>' + (escNl() ? 'Inloggen' : 'Identificarme') + '</button></div>' : '') + '</div><small class="mono">' + m.at + ' · Janus · ' + esc(m.via || 'simulado') + '</small></div>';
 
 /* ---- Respuesta con fuentes citadas (EJEMPLO) ----
  * El verificador es el REAL del núcleo (packages/orchestrator/src/cited-answer.ts, empaquetado en vendor/cited-answer.js):
@@ -56,7 +57,7 @@ const citedPlain = (a) => a.text + ' — Fuentes de ejemplo; veredicto: ' + a.ve
 
 function vTrabajo(M, X, sub) {
   if (sub && PROJECTS.find((p) => p.id === sub)) UI.pSel = sub;
-  if (sub === 'voz' && !UI.listening) setTimeout(() => SALA_ACTS.mic(), 60);
+  if (sub === 'voz' && !escOn()) setTimeout(() => { if (!escOn()) SALA_ACTS.hablar(); }, 60);
   const P = projById(UI.pSel), list = PROJECTS.filter((p) => UI.pFilter === 'todos' || p.grp === UI.pFilter);
   const left = panel('pj', '📁', ft('Proyectos'), PROJECTS.length, seg('pFilter', UI.pFilter, PGRP) +
     '<div class="pjl">' + list.map((p) => '<div class="pjr' + (p.id === P.id ? ' on' : '') + '"' + act('pSel', p.id, p.n) + '><span class="bb s">' + p.e + '</span><div class="mid"><b>' + esc(p.n) + '</b><small class="mono">' + (p.amb === 'p' ? 'personal' : 'empresa') + ' · ' + PGRP_TXT[p.grp] + '</small></div><span class="ct mono">' + (chatsOf(p.id).length || '') + '</span></div>').join('') + '</div>' +
@@ -67,16 +68,17 @@ function vTrabajo(M, X, sub) {
   const lastAppr = msgs.length && msgs[msgs.length - 1].appr ? msgs.length - 1 : -1;
   const thread = '<div class="thr" id="thr">' + (msgs.length
     ? msgs.map((m, k) => k === lastAppr && robotOn() ? '<div class="msg ja gen appr"><div class="mjw">' + miniJano() + '</div>' + jaMsg(m) + '</div>' : m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') + typing
-    : (typing || '<div class="empty"><div class="j3mic" data-3d="mic" data-id="mic-hero" data-tapact="mic" role="button" aria-label="Hablar con Janus"><img class="j3d-fb" src="' + IMG.mic + '" alt=""></div><b class="serif gld">' + esc(P.n) + '</b><div class="dim">' + esc(ft("Toca el micrófono y habla (te transcribo al instante), o escribe. Gíralo con el dedo.")) + '</div><div class="sugs">' + ['Resume el estado del proyecto', 'Qué está pendiente hoy', 'Prepara el siguiente paso', 'Investiga con fuentes: ¿cómo verificas una respuesta?'].map((t) => '<span class="sg2"' + act('suggest', t) + '>' + t + '</span>').join('') + '</div></div>')) + '</div>';
-  const composer = '<div class="cmp">' + attBtn('s') +
-    '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="Escribe a Janus sobre ' + esc(P.n) + '…" aria-label="Mensaje para Janus">' + esc(UI.draft) + '</textarea>' +
-    (UI.micMsg ? '<div class="mmsg mono">' + esc(UI.micMsg) + '</div>' : '') + '</div>' +
-    '<span class="mic m3' + (UI.listening ? ' on' : '') + '" data-3d="mic" data-id="mic-cmp" data-tapact="mic" role="button" aria-label="' + (UI.listening ? 'Detener dictado' : 'Hablar') + '"><img class="j3d-fb" src="' + IMG.mic + '" alt=""></span>' +
-    '<span class="gsend btn" role="button" tabindex="0"' + act('send', '', 'Enviar') + '>' + esc(ft('Enviar')) + '</span></div>';
-  const center = '<section class="cd chat"><div class="chd"><span class="bb m">' + P.e + '</span><div><b class="serif gld">' + esc(P.n) + '</b><div class="mono dim">' + (P.amb === 'p' ? '🏠 personal' : '🏢 empresa') + ' · ' + PGRP_TXT[P.grp] + '</div></div>' + stateBlock(false) + '</div>' + thread + composer +
+    : (typing || '<div class="empty"><div class="j3mic go" data-act="hablar" role="button" tabindex="0" aria-label="' + esc(talkLabel()) + '"><img src="' + IMG.mic + '" alt=""></div><b class="serif gld">' + esc(P.n) + '</b><div class="dim">' + esc(ft("Toca el micrófono y habla con Janus, o escríbele abajo.")) + '</div><div class="sugs">' + ['Resume el estado del proyecto', 'Qué está pendiente hoy', 'Prepara el siguiente paso', 'Investiga con fuentes: ¿cómo verificas una respuesta?'].map((t) => '<span class="sg2"' + act('suggest', t) + '>' + t + '</span>').join('') + '</div></div>')) + '</div>';
+  const nl = escNl(), say = (es, n) => (nl ? n : es);
+  const composer = escStrip() + '<section class="cmp-card" aria-label="' + say('Tu mensaje', 'Jouw bericht') + '"><b class="cmp-t">' + say('Tu mensaje para Janus', 'Jouw bericht aan Janus') + '</b><div class="cmp">' + attBtn('s') +
+    '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="' + say('Escribe aquí, o toca Dictar y habla.', 'Typ hier, of tik op Dicteren en spreek.') + '" aria-label="' + say('Mensaje para Janus', 'Bericht voor Janus') + '">' + esc(UI.draft) + '</textarea></div>' +
+    dictateButton() + '<span class="gsend btn" role="button" tabindex="0"' + act('send', '', 'Enviar') + '>' + esc(ft('Enviar')) + '</span></div>' +
+    (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</section>';
+  const center = '<section class="cd chat"><div class="chd"><span class="bb m">' + P.e + '</span><div><b class="serif gld">' + esc(P.n) + '</b><div class="mono dim">' + (P.amb === 'p' ? '🏠 personal' : '🏢 empresa') + ' · ' + PGRP_TXT[P.grp] + '</div></div>' + stateBlock(false) + talkButton('in-chat') + '</div>' + thread + composer +
     '<div class="note mono">' + (typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected() ? 'Conectado a JANUS CORE local. Las órdenes se validan y auditan en el núcleo; operaciones sensibles requieren la aprobación y autenticación correspondientes. El acceso a datos depende de los adaptadores configurados.' : modelLive() ? 'Vista previa con proveedor de lenguaje externo; JANUS CORE no está conectado. No se ejecutan acciones administrativas.' : 'Vista previa sin núcleo: los resultados simulados se indican como tales. Para operar, abre el dashboard junto al servidor local JANUS CORE.') + '</div></section>';
   const prs = P.real === 'prs' ? '<div class="sb mono">' + esc(ft("PR abiertos · real")) + '</div>' + REAL.prs.slice(0, 4).map((p) => '<a class="li2 lnk" href="https://github.com/jeanechandia-png/janus-core/pull/' + p[0] + '" target="_blank" rel="noopener"><b class="mono">#' + p[0] + '</b><span>' + esc(p[1]) + '</span>' + pill(p[2] ? 'borrador' : 'listo', p[2] ? '' : 'g') + '</a>').join('') : '';
-  const right = '<div class="col3">' + panel('jsp', '⚙', ft('Estado de Janus'), '', '<div class="j3bot" data-3d="bot" data-id="bot-sala" role="img" aria-label="Robot de Janus"><img class="j3d-fb" src="' + GOLD.o.bot + '" alt=""></div>' + stateBlock(true) + avatarButton()) +
+  const right = '<div class="col3">' + panel('jsp', '⚙', ft('Estado de Janus'), '', '<div class="j3bot" data-3d="bot" data-id="bot-sala" data-tapact="avToggle" role="button" tabindex="0" aria-label="' + esc(ft('Cambiar aspecto')) + '"><img class="j3d-fb" src="' + GOLD.o.bot + '" alt=""></div>' + stateBlock(true) + talkButton() +
+    '<button type="button" class="greet-pick" data-act="greetMode" aria-pressed="' + greetAuto() + '"><i></i><span><b>' + say('Me saluda al abrir', 'Begroet mij bij openen') + '</b><small>' + (greetAuto() ? say('Automático', 'Automatisch') : say('Empiezo yo', 'Ik begin')) + '</small></span></button>') +
     panel('pjc', P.e, ft('Proyecto'), PGRP_TXT[P.grp], '<div class="kv">' + [['🏷', 'Estado declarado', P.decl ? P.decl + ' · Jean 13-oct' : 'Por confirmar'], ['📌', 'Grupo', PGRP_TXT[P.grp] + ' · propuesta'], P.eco ? ['🌐', 'En Internet', P.next] : ['⏭', 'Siguiente paso', P.next], ['🐙', 'Repositorio', P.repo || '—']].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + esc(r[2]) + '</b></div>').join('') +
     (P.eco ? '<div class="kvr"><span class="bb s">📡</span><span>' + esc(ft('Estado')) + '</span><b class="mono" data-eco-live="' + P.id + '" role="status">…</b></div>' : '') + '</div>' + (P.eco ? '<button type="button" class="btn2 mono" data-janus-ecosystem="products">' + esc(ft('Mi ecosistema')) + '</button>' : '') + prs) + '</div>';
   return frame('trabajo', sub, M, '<div class="sala" data-js="' + UI.js + '">' + left + center + right + '</div>' + avatarPanel());
@@ -117,17 +119,29 @@ function askModel(P, list) {
     UI.js = 'listo'; saveState(); refreshSala();
   }).catch((e) => { list.push({ who: 'ja', t: 'No pude consultar al modelo: ' + String((e && e.message) || e).slice(0, 120), at: hhmm(), via: 'error' }); UI.js = 'listo'; saveState(); refreshSala(); });
 }
+let WAITING = null;
+async function answerWhenReady(P, list) {
+  const nl = escNl(), ready = window.JanusEntry ? await window.JanusEntry.ready().catch(() => false) : false;
+  if (ready && (JanusGateway.coreConnected() || await JanusGateway.probeCore())) { askModel(P, list); return; }
+  WAITING = { P, list }; UI.js = 'listo';
+  list.push({ who: 'ja', entry: true, at: hhmm(), via: 'JANUS', t: nl ? 'Ik ben nog niet binnen op dit apparaat. Tik hier en ik beantwoord meteen wat je schreef.' : 'Todavía no he podido entrar en este dispositivo. Toca aquí y te contesto enseguida a lo que me has escrito.' });
+  saveState(); refreshSala();
+}
+// En cuanto hay sesión, se contesta lo que quedó esperando: no hay que volver a escribirlo.
+document.addEventListener('janus:founder-session-changed', () => {
+  if (!WAITING || !hasSession()) return; const { P, list } = WAITING; WAITING = null;
+  const i = list.findLastIndex((m) => m.entry); if (i >= 0) list.splice(i, 1); askModel(P, list); refreshSala();
+});
 function reply(pid, text, voice, tray) {
   const P = projById(pid), list = chatsOf(pid), id = 'm' + Date.now();
   const atts = tray && typeof JanusAttach !== 'undefined' ? JanusAttach.take() : [], msg = { who: 'me', t: text, at: hhmm(), v: !!voice };
   if (atts.length) { msg.att = atts.map(JanusAttach.meta); ATT_MODEL.set(msg, atts); }
   list.push(msg);
   UI.js = 'pensando'; saveState(); clearSim(); if (window.Janus3D) { Janus3D.state.thinking = true; setTimeout(() => { Janus3D.state.thinking = false; }, 3400); }
-  const coreOperational = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected();
-  // Servida por JANUS y sin sesión: nada de respuestas de muestra; se dice lo que falta.
-  if (!coreOperational && /^\/dashboard(?:\/|$)/.test(location.pathname)) {
-    later(300, () => { UI.js = 'listo'; list.push({ who: 'ja', t: localStorage.getItem('janus.language.founder') === 'nl' ? 'Tik op «Inloggen» en ik antwoord je.' : 'Toca «Identificarme» y te contesto.', at: hhmm() }); saveState(); }); return;
-  }
+  const onDash = /^\/dashboard(?:\/|$)/.test(location.pathname);
+  const coreOperational = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected() && (!onDash || hasSession());
+  // Servida por JANUS sin sesión o con el núcleo ocupado: Janus entra solo y contesta. Solo si no puede, enseña el botón de entrar aquí mismo.
+  if (!coreOperational && onDash) { void answerWhenReady(P, list); return; }
   const hi = !coreOperational && typeof HomeScenes !== 'undefined' ? HomeScenes.parseIntent(text) : null;
   if (hi && hi.scene) { const a = runScene(hi.scene, voice ? 'voz' : 'texto'); later(700, () => { list.push({ who: 'ja', t: HomeScenes.SCENES[hi.scene].label + ' hecho: ' + (a.length ? a.length + ' cambios' : 'ya estaba así') + '. ' + homeSummary() + ' (casa de ejemplo hasta conectar Tuya).', at: hhmm() }); UI.js = 'listo'; saveState(); rerender(); }); return; }
   if (hi && hi.temp) { later(700, () => { const H = homeSt(); H.state = HomeScenes.applyActions(H.state, [{ deviceId: 'calefaccion', cmd: 'setTemp', value: hi.temp }]); saveState(); list.push({ who: 'ja', t: 'Calefacción a ' + String(hi.temp).replace('.', ',') + '° (ejemplo hasta conectar tu termostato).', at: hhmm() }); UI.js = 'listo'; rerender(); }); return; }
@@ -146,7 +160,6 @@ function reply(pid, text, voice, tray) {
     later(3400, () => { UI.js = 'listo'; list.push({ who: 'ja', t: 'Hecho en la vista previa. En la app real trabajaría sobre ' + P.n + ' (' + projNext(P) + ') y te dejaría aquí el resultado verificado.', at: hhmm() }); saveState(); });
   }
 }
-let REC = null;
 const SALA_ACTS = {
   pFilter: (a) => { UI.pFilter = a; },
   pSel: (a) => { UI.pSel = a; UI.draft = ''; ROUTE.sub = ''; },
@@ -167,35 +180,7 @@ const SALA_ACTS = {
   jsDemo: (k) => { clearSim(); UI.js = k; },
   cite: (n) => { UI.citeSel = UI.citeSel === +n ? 0 : +n; },
   apprOk: (id) => { const l = chatsOf(UI.pSel), m = l.find((x) => x.id === id); if (m) m.appr = false; l.push({ who: 'ja', t: 'Aprobado. En la app real lo ejecutaría ahora y registraría la acción en la auditoría.', at: hhmm() }); UI.js = 'ejecutando'; saveState(); later(2000, () => { UI.js = 'listo'; }); },
-  apprNo: (id) => { const l = chatsOf(UI.pSel), m = l.find((x) => x.id === id); if (m) m.appr = false; l.push({ who: 'ja', t: 'Rechazado. No hago nada fuera.', at: hhmm() }); UI.js = 'listo'; saveState(); },
-  mic: () => {
-    if (UI.listening) { try { REC && REC.stop(); } catch (e) { } UI.listening = false; UI.js = 'listo'; if (window.Janus3D) Janus3D.state.listening = false; return; }
-    if (document.querySelector('meta[name="janus-runtime"]')) {
-      let token = null;
-      try { token = sessionStorage.getItem('janus.founder.session'); } catch (_) {}
-      if (!token) { UI.micMsg = 'Primero toca «Identificarme» y entra como Founder.'; return; }
-    }
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    UI.listening = true; UI.js = 'escuchando'; UI.micMsg = ''; if (window.Janus3D) Janus3D.state.listening = true;
-    if (!SR) { UI.micMsg = 'El dictado no está disponible en esta vista; en la app de Janus el micrófono usa la voz propia de Janus.'; later(3500, () => { UI.listening = false; UI.js = 'listo'; }); return; }
-    try {
-      REC = new SR(); REC.lang = 'es-ES'; REC.interimResults = true; REC.continuous = false;
-      const base = UI.draft ? UI.draft + ' ' : '';
-      let submitted = false;
-      REC.onresult = (ev) => {
-        let t = ''; let final = false;
-        for (let i = 0; i < ev.results.length; i++) { t += ev.results[i][0].transcript; final = final || ev.results[i].isFinal; }
-        UI.draft = base + t;
-        document.querySelectorAll('[data-f="msg"]').forEach((ta) => { ta.value = UI.draft; ta.scrollTop = ta.scrollHeight; });
-        if (final && !submitted && UI.draft.trim()) {
-          submitted = true; const text = UI.draft.trim(); UI.draft = ''; reply(UI.pSel, text, true, true);
-        }
-      };
-      REC.onerror = (ev) => { UI.micMsg = 'Micrófono: ' + (ev.error === 'not-allowed' ? 'permiso denegado en esta vista' : ev.error); };
-      REC.onend = () => { UI.listening = false; if (window.Janus3D) Janus3D.state.listening = false; const t = (UI.draft || '').trim(); if (t) { UI.draft = ''; reply(UI.pSel, t, true, true); } else UI.js = 'listo'; rerender(); scrollThread(); };
-      REC.start();
-    } catch (e) { UI.listening = false; UI.js = 'listo'; UI.micMsg = 'No se pudo abrir el micrófono en esta vista.'; }
-  }
+  apprNo: (id) => { const l = chatsOf(UI.pSel), m = l.find((x) => x.id === id); if (m) m.appr = false; l.push({ who: 'ja', t: 'Rechazado. No hago nada fuera.', at: hhmm() }); UI.js = 'listo'; saveState(); }
 };
 document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('[data-f="msg"]')) UI.draft = ev.target.value; });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('[data-f="msg"]')) { ev.preventDefault(); SALA_ACTS.send(); rerender(); scrollThread(); const ta = document.querySelector('[data-f="msg"]'); if (ta) ta.focus(); } });

@@ -4,6 +4,7 @@
  * los finales. Teléfono vertical: una columna. Tablet vertical y teléfono horizontal: dos. Pantalla ancha: las de la vista. */
 const FIT_OFF = '.vb-trabajo,.vb-companero';
 const FIT_WIDE = { clima: '.wxc,.wxd', ingresos: '.cd:first-of-type', alcance: '.cd:first-of-type' }; // gráficos largos
+const FIT_COLS = { ofertas: 2 }; // pocas tarjetas y una alta: dos columnas llenas, no tres medio vacías
 const FIT_LAST = { clima: '.wxd' };
 const FIT_PROPS = ['grid-column', 'grid-row', 'order', 'margin', 'height', 'align-self', 'justify-self', 'width'];
 const FIT = { busy: false, wait: 0, size: null, seen: null };
@@ -55,17 +56,18 @@ function fitView() {
   const cards = [], tops = [], ends = [];
   const spot = new Map(Array.from(vb.querySelectorAll('.cd')).map((e) => [e, e.getBoundingClientRect().left - left]));
   const items = fitItems(vb).filter((e) => !e.matches('.amp-open'));
-  let N = W < 1100 || stack ? 2 : Math.max(2, Math.min(3, base.length));
+  let N = W < 1100 || stack ? 2 : Math.min(FIT_COLS[id] || 3, Math.max(2, Math.min(3, base.length)));
   let cols = N === base.length && !stack && base.length > 1 ? base.map((x) => x / base.reduce((s, y) => s + y, 0)) : Array(N).fill(1 / N);
   const wideSel = FIT_WIDE[id], lastSel = FIT_LAST[id], widest = cols.indexOf(Math.max(...cols));
   items.forEach((e) => {
     if (!e.matches('.cd')) { (cards.length && !e.matches('.kp2,.cutop,.topbar') ? ends : tops).push({ e }); return; }
+    if (e.matches('.rp-end')) { ends.push({ e, card: true }); return; } // detalle largo: debajo de lo principal
     if (e.matches('.rp-form,.rp-one,.rp-wide')) { tops.push({ e, card: true }); return; } // formulario abierto o lista larga: arriba y a todo lo ancho
     const wide = wideSel && e.matches(wideSel);
     if (wide && N === 2) { (lastSel && e.matches(lastSel) ? ends : tops).push({ e, card: true }); return; }
     const x = spot.get(e) || 0; let col = 0, acc = 0;
     if (!stack) cols.forEach((c, i) => { if (x > (acc + c / 2) * W) col = Math.min(i + 1, N - 1); acc += c; }); else col = cards.length % N;
-    cards.push({ e, card: true, col, pin: wide ? widest : null, h: [] });
+    cards.push({ e, card: true, col, pin: wide ? widest : e.matches('.wxtent') ? N - 1 : null, h: [] });
   });
   vb.classList.add('fit');
   // Una sola tarjeta con un mensaje corto: centrada y grande, no arriba con media pantalla vacía.

@@ -101,8 +101,10 @@ export async function verifyApprovedGlbs({ page, kid, origin, env = process.env 
   });
   await page.bringToFront();
   await page.goto(origin + '/dashboard/a');
-  for (const [index, [id, voice]] of [['nexo-masculino','janus'], ['nexo-femenino','melanie']].entries()) {
-    await page.locator('[data-founder-robot]').click();
+  for (const [index, [id, voice]] of [['nexo-masculino','melanie'], ['nexo-femenino','melanie']].entries()) {
+    const menu = page.locator('.jh-shell .janus-access-menu');
+    if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /JANUS 02 NEXO/ }).click();
     const dialog = page.locator('dialog.janus-3d-dialog').last();
     await dialog.locator('[data-nexo="' + id + '"]').click();
     await isReady(page, 'dialog.janus-3d-dialog', id);

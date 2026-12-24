@@ -88,7 +88,7 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     assert.match((await call('/api/ecosystem/connections', token, { id: 'mail', account: 'yo@gmail.com', key: 'zzzz zzzz zzzz zzzz' })).body.error, /Google no aceptó/);
     assert.match((await call('/api/ecosystem/connections', token, { id: 'mail', account: 'yo@gmail.com', key: 'qrst uvwx yzab cdef' })).body.message, /Solo lectura/);
     assert.match((await say('avísame de los correos de ana@cliente.example', token)).last!, /son prioritarios/); assert.match((await say('¿tengo correos prioritarios?', token)).last!, /Ana: Contrato \(nuevo\)/);
-    const mailbox = (await call('/api/mail', token)).body, letter = mailbox.priority[0]; assert.deepEqual((await call('/api/founder/home-summary', token)).body.mail, { accounts: 1, unread: 1, priority: 1, stale: 0 });
+    const mailbox = (await call('/api/mail', token)).body, letter = mailbox.priority[0]; const { next, ...counts } = (await call('/api/founder/home-summary', token)).body.mail; assert.deepEqual(counts, { accounts: 1, unread: 1, priority: 1, stale: 0 }); assert.deepEqual(next.map((m: { from: string; subject: string; state: string }) => [m.from, m.subject, m.state]), [['Ana', 'Contrato', 'new']]);
     assert.equal((await call('/api/mail/open', token, { id: letter.id })).body.message.files[0].name, 'contrato.pdf');
     const raw = (route: string, init: RequestInit = {}) => fetch(base + route, { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers as Record<string, string>) } });
     const pdf = await raw(`/api/mail/file?id=${letter.id}&n=0`); assert.match(pdf.headers.get('content-disposition')!, /^attachment/); assert.equal(await pdf.text(), '%PDF-1.4 muestra');
