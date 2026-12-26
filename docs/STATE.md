@@ -1,3 +1,14 @@
+## 26-dic-2026 · Órdenes con hora y cambio de voz hablando
+
+**Orden Founder (26-dic):** «necesito poder delegar instrucciones a Janus, necesito que Janus controle la domótica de mi casa»; y, hablándole a Janus, «quiero escuchar mi voz», «¿cómo cambio de voz?».
+**(a) Qué se cambió**
+- Pieza nueva `packages/modules/scheduled-orders` con `apps/runtime/scheduled-orders-runtime.ts`: «todas las noches a las 11 apaga las luces», «apaga la tele en 20 minutos», «todas las mañanas a las 8 dime el tiempo». Se ven y se quitan hablando. Cada orden avanza a su próxima fecha antes de cumplirse; con más de 15 minutos de retraso no se cumple y se avisa. Casa, tiempo y correo (solo lectura). Guardado cifrado.
+- «Pon mi voz», «habla con la voz de Melanie», «quiero escuchar mi voz» y «¿cómo cambio de voz?», por voz o texto. En plena charla la voz cambia al momento, también al tocar el botón: antes seguía la anterior hasta cerrar la charla.
+- «A la una de la noche» son las 01:00, no las 13:00.
+**(b) Verificado:** `scheduled-orders.test.ts`, `ecosystem-runtime.test.ts`, `janus-live.test.ts` y `janus-vivo-browser.mjs`. Además, una orden real por el Core con casa simulada se cumplió a su minuto.
+**No comprobado:** aparatos y voces reales en la tablet.
+**(c) Siguiente:** encargos por voz, delegar cambios de código y la matriz completa de instrucciones.
+
 ## 26-dic-2026 · Dashboard de Jean con datos reales, una sola cabeza y el mismo producto en teléfono, tablet y computador
 
 **Órdenes Founder (26-dic):** «No quiero datos de prueba, quiero datos reales… que sea funcional… arquitectura modular tipo Lego»; primero su dashboard, la de Kendra después. Fuera los tres robots de «Estado de Janus»: la cabeza dorada es la única aprobada. Ninguna criatura en su dashboard: son de la app de Kendra. La cabeza gira 360°, con ojos y boca expresivos; ojos en luz dorada, salvo la «explosión» (llamas en movimiento y ojos naranja rojizo).

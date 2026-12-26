@@ -53,14 +53,14 @@ export async function speakAssistant(text, only, keep) {
 // Janus solo habla con sus voces oficiales. Si fallan, reintenta una vez y, si no, calla y dice por qué en pantalla:
 // nunca con la voz genérica del aparato, que parecía otro asistente.
 // keep: frase fija (el saludo); se guarda en el dispositivo y no vuelve a gastar letras.
-export async function speakOfficial(text, { keep = false } = {}) {
+export async function speakOfficial(text, { keep = false, only } = {}) {
   if (!sessionToken()) return 'none';
   for (let turn = 0; turn < 2; turn += 1) {
-    try { return await speakAssistant(text, undefined, keep) ? 'official' : 'stopped'; }
+    try { return await speakAssistant(text, only, keep) ? 'official' : 'stopped'; }
     catch (error) {
       if (error?.name === 'AbortError') return 'stopped';
       if (turn === 0) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
-      document.dispatchEvent(new CustomEvent('janus:voice-failed', { detail: { profile: selectedAssistantVoice(), message: error?.message || '' } }));
+      document.dispatchEvent(new CustomEvent('janus:voice-failed', { detail: { profile: only || selectedAssistantVoice(), message: error?.message || '' } }));
     }
   }
   return 'none';

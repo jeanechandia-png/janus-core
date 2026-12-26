@@ -221,6 +221,8 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
   }
   return {
     ask, start, stop, mayStart, wake: () => begin(true),
+    /** Suelta la charla abierta sin apagar el micrófono: la voz se decide al abrirla, así que cambiarla exige abrir otra. */
+    leave() { if (!talk && !opening) return false; heardUser = true; player?.interrupt(); rest(''); return true; },
     /** Janus habla por otro altavoz (saludo, lectura): no debe oírse a sí mismo. */
     deaf(value) { deaf = Boolean(value); frames.length = 0; gate.clear(); },
     tell(text) { if (talk && text) talk.send({ type: 'contextual_update', text }); },

@@ -145,9 +145,9 @@ function escSpoken(text) {
   const cut = t.slice(0, 600), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > 200 ? cut.slice(0, end + 1) : cut;
 }
 /** Termina cuando deja de sonar, no cuando llega el audio: el micrófono no debe oír a Janus. */
-async function escSay(text, keep) {
+async function escSay(text, keep, only) {
   const V = window.JanusAssistantVoice; if (!V || !V.say) return false;
-  const how = await V.say(escSpoken(text), { keep }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const how = await V.say(escSpoken(text), { keep, only }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (how === 'official') { await wait(150); while (V.playingCharacter && V.playingCharacter()) { vivoBoca(V.level?.() || 0); await wait(80); } vivoBoca(0); return true; }
   return false;
 }

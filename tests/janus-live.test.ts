@@ -73,6 +73,14 @@ test('«abre…» y «conecta…» llevan a su pantalla; las demás frases son p
   const cases: Record<string, string> = { 'Ábreme los correos': 'correo', 'conecta mi correo': 'conectar_correo', 'abre la sala, por favor': 'conversacion', 'Janus, ve a clientes': 'clientes', 'conéctame la casa': 'conectar_casa', 'abre el clima': 'clima', 'configura las voces': 'conectar_voces', 'conecta con google calendar': 'conectar_calendario', 'abre una cuenta en el banco': '', 'abre la persiana': '', 'conecta con el cliente nuevo': '', 'abre los correos de APG y bórralos': '' };
   for (const [said, id] of Object.entries(cases)) { assert.equal(orden(said), id, said); if (id) assert.ok(all.includes(id)); }
 });
+test('la voz se cambia hablando, sin confundir otros trabajos sobre voces', () => {
+  const js = text('prototypes/dashboard/src/vivo.js'), part = js.slice(js.indexOf('function ordenVoz'), js.indexOf('const vozDe'));
+  const orden = runInNewContext(part + "\n(text) => { const v = ordenVoz(text); return v ? v.type + ':' + (v.id || '') : ''; }", { voiceId: () => 'melanie' }) as (t: string) => string;
+  const cases: Record<string, string> = { 'pon mi voz': 'set:janus', 'Janus, habla con mi voz, por favor': 'set:janus', 'Cambia la voz de Melanie por la mía': 'set:janus', 'ponme la voz de Melanie': 'set:melanie', 'quiero que hables con la voz de Melanie': 'set:melanie', 'háblame como Melanie': 'set:melanie', 'cambia de voz': 'set:janus', 'pon la otra voz': 'set:janus', 'usa la voz de hombre': 'set:janus',
+    'Quiero escuchar mi voz': 'sample:janus', 'déjame oír la voz de Melanie': 'sample:melanie', '¿Cómo cambio de voz?': 'info:', '¿qué voz tienes puesta?': 'info:',
+    'Desarrolla el tema de la clonación de voz': '', 'clona mi voz': '', 'pon mi voz en la web de APG': '', 'baja la voz': '', 'habla más alto': '', 'cambia la voz del chatbox por la mía': '', 'qué tiempo hace': '', 'pon la luz del salón': '', 'habla con el cliente de la voz': '' };
+  for (const [said, want] of Object.entries(cases)) assert.equal(orden(said), want, said);
+});
 test('una orden reenviada tras un corte lleva la misma marca y no se repite', () => {
   assert.match(text('prototypes/dashboard/lego/janus-model-gateway/janus-model-gateway.js'), /requestId: asked\.requestId \|\|/); assert.match(text('apps/runtime/server.ts'), /commandRequests\.get\(requestKey\)/);
 });

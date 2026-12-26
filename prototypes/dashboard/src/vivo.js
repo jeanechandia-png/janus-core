@@ -19,6 +19,35 @@ function ordenPantalla(text) {
   const set = /^(conecta|config|enlaza|vincula)/.test(m[1]) ? UNIR : VER;
   return Object.keys(set).find((id) => set[id].test(m[4])) || '';
 }
+/**
+ * La voz también se cambia hablando: «pon mi voz», «habla con la voz de Melanie», «quiero escuchar mi voz», «¿cómo cambio de voz?».
+ * Solo frases cortas sobre la voz de Janus; clonar una voz o la de una web es otro trabajo.
+ */
+function ordenVoz(text) {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((oye|hola|por favor|janus|quiero que|necesito que|me) )+/, '').replace(/ (por favor|janus|gracias)$/, '');
+  if (!/\bvoz\b|^hab(la|lame|les|larme) (como|con)\b/.test(t) || t.split(' ').length > 12 || /\b(clon\w*|eleven\w*|web|pagina|agente|whatsapp|chat\w*|client\w*|product\w*|video|audio|mensaje|correo|alta|baja|volumen)\b/.test(t)) return null;
+  const at = (re) => [...t.matchAll(re)].at(-1)?.index ?? -1, mine = at(/\b(mi (propia )?voz|voz mia|la mia|jean|jan|masculina|hombre)\b/g), hers = at(/\b(melanie|femenina|mujer|voz oficial)\b/g), id = mine < 0 && hers < 0 ? '' : mine > hers ? 'janus' : 'melanie';
+  if (/^(como|puedo|se puede|donde|que|cual|cuales|con que)\b/.test(t)) return /\b(cambi\w*|pon\w*|elij\w*|escoj\w*|tienes|usas|hay|hablas|estas usando)\b/.test(t) ? { type: 'info' } : null;
+  if (id && /^(quiero |dejame |puedes |quisiera )?(escuchar|oir|oye|probar|prueba|reproduce|ensename|escucha)\b/.test(t)) return { type: 'sample', id };
+  if (!/^(quiero|quisiera|puedes|cambi\w*|pon\w*|usa\w*|uses|habl\w*|contest\w*|activ\w*|vuelv\w*|dame|elige)\b/.test(t)) return null;
+  return id ? { type: 'set', id } : /\b(otra voz|cambi\w* (de|la|tu) voz)$/.test(t) ? { type: 'set', id: voiceId() === 'janus' ? 'melanie' : 'janus' } : null;
+}
+const vozDe = (id) => (id === 'janus' ? escT('tu voz', 'jouw stem') : escT('la voz de Melanie', 'de stem van Melanie'));
+function vozDicho(v) {
+  if (v.type === 'info') return escT('Ahora hablo con ' + vozDe(voiceId()) + '. Dime «pon mi voz» o «pon la voz de Melanie», o toca Melanie o ' + OWNER + ' junto a «Voz».', 'Ik spreek nu met ' + vozDe(voiceId()) + '. Tik bij «Stem» op Melanie of ' + OWNER + '.');
+  if (v.type === 'sample') return escT('Así suena ' + vozDe(v.id) + '. Si quieres que me quede con ella, dime «pon ' + (v.id === 'janus' ? 'mi voz' : 'la voz de Melanie') + '».', 'Zo klinkt ' + vozDe(v.id) + '.');
+  return escT('Listo, ' + OWNER + '. Desde ahora te hablo con ' + vozDe(v.id) + '.', 'Klaar, ' + OWNER + '. Vanaf nu spreek ik met ' + vozDe(v.id) + '.');
+}
+/** Se oye con la voz pedida. En plena charla se suelta la abierta y se abre otra: cada charla tiene una sola voz. */
+async function vozHaz(v) {
+  const live = ESC.mode === 'hablar' && ESC.engine === 'vivo' && VIVO.it, turn = ESC.turn; VIVO.swap = true;
+  try {
+    if (live) { live.deaf(true); live.leave(); }
+    if (v.type === 'set' && v.id !== voiceId()) SALA_ACTS.voiceSet(v.id);
+    if (live) { ESC.live = vozDicho(v); escState('habla'); }
+    await escSay(vozDicho(v), true, v.id);
+  } finally { VIVO.swap = false; if (live && ESC.turn === turn && ESC.mode === 'hablar') { live.deaf(false); ESC.live = ''; escState('escucha'); void live.wake(); } }
+}
 function abrirPantalla(id) {
   if (!Object.prototype.hasOwnProperty.call(PANTALLAS, id)) throw new Error('No existe esa pantalla.');
   const to = PANTALLAS[id]; document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -45,6 +74,7 @@ function vivo() {
     tools: {
       janus: async ({ orden }) => {
         const nav = ordenPantalla(orden); if (nav) { abrirPantalla(nav); return 'Pantalla abierta.'; }
+        const voz = ordenVoz(orden); if (voz?.type === 'info') return vozDicho(voz); if (voz) { push({ who: 'ja', t: vozDicho(voz), via: escT('voz', 'stem') }); setTimeout(() => void vozHaz(voz), 0); return 'Hecho: ya suena la voz pedida. No digas nada más.'; }
         const work = JanusGateway.ask({ messages: [{ role: 'user', content: String(orden || '') }], inputMode: 'voice' }), r = await Promise.race([work, new Promise((ok) => setTimeout(ok, 40000))]);
         if (!r) { void work.then((x) => { if (x.text) push({ who: 'ja', t: x.text, via: x.label }); }); return 'Sigue en marcha. El resultado saldrá escrito en la conversación en cuanto termine.'; }
         if (r.via !== 'core') return 'No se ha hecho: el sistema de Janus no responde en este momento.';
@@ -78,7 +108,8 @@ function vivo() {
   });
   return VIVO.it;
 }
-window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; });
+// Tocar otra voz en plena charla también la cambia al momento.
+window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; if (!VIVO.swap && ESC.mode === 'hablar' && ESC.engine === 'vivo' && VIVO.it?.leave()) void VIVO.it.wake(); });
 
 async function vivoStart(auto) {
   VIVO.auto = auto; const it = vivo(), turn = ++ESC.turn, mine = () => ESC.turn === turn && ESC.mode === 'hablar';
