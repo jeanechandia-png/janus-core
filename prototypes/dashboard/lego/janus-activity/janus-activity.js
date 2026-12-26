@@ -139,10 +139,18 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
     return gpu.cv;
   }
   /** Mientras hay aura, el fuego se dibuja al ritmo de la pantalla (60 por segundo); al apagarse, no gasta nada. */
-  let arde = 0, ritmo = 16, fino = 1, ultimo = 0; // si el equipo no llega, baja la resolución del fuego, nunca su fluidez
+  let arde = 0, fino = 1, ultimo = 0, pasos = []; // si el equipo no llega, baja la resolución del fuego, no su fluidez
+  const sigue = (ms) => { arde = ms ? root.setTimeout(() => quema(now()), ms) : root.requestAnimationFrame(quema); };
   function quema(t) {
-    if (ultimo) { ritmo = mix(ritmo, Math.min(200, t - ultimo), .12); if (ritmo > 27 && fino > .3) { fino = Math.max(.3, fino * .82); ritmo = 18; } } ultimo = t;
-    const heads = [...root.document.querySelectorAll('.jh3')].filter((e) => (H.seen.get(e)?.p.furia || 0) >= .02 && e.clientWidth); if (!heads.length || root.document.hidden) { arde = 0; ultimo = 0; return; } heads.forEach((e) => pintaAura(e, H.seen.get(e).p.furia, t)); arde = root.requestAnimationFrame(quema); }
+    let pausa = 0; if (ultimo) pasos.push(t - ultimo); ultimo = t;
+    if (pasos.length >= 3) { // se mira el valor central de tres: un tirón suelto no baja la calidad
+      const m = pasos.sort((x, y) => x - y)[1]; pasos = [];
+      if (m > 27 && fino > .3) fino = Math.max(.3, fino * clamp(Math.sqrt(20 / m), .45, .85)); else if (m > 120) pausa = 1;
+    }
+    const heads = [...root.document.querySelectorAll('.jh3')].filter((e) => (H.seen.get(e)?.p.furia || 0) >= .02 && e.clientWidth); if (!heads.length || root.document.hidden) { arde = 0; ultimo = 0; pasos = []; return; }
+    const antes = now(); heads.forEach((e) => pintaAura(e, H.seen.get(e).p.furia, t)); const coste = now() - antes;
+    sigue(pausa || coste > 60 ? Math.min(400, Math.max(60, coste)) : 0); // sin tarjeta gráfica, la mitad del tiempo queda libre para el resto
+  }
   /** El aura sobresale de la cabeza: va en su propio lienzo, detrás, y solo existe mientras dura. */
   function pintaAura(el, k, t) {
     let cv = el.querySelector('.jh3-aura'); if (k < .02) { if (cv) cv.remove(); return; }

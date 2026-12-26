@@ -1,7 +1,7 @@
 'use strict';
 /* La página de claude.ai con conectores y Claude simulados: los datos entran, nada inventado, nada se hace sin permiso.
  * Uso: node build.cjs --claude && node tests/e2e-en-claude.cjs   ·  SOLO=telefono  ·  SHOTS=carpeta */
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright'), fs = require('fs'), path = require('path');
 const HTML = fs.readFileSync(path.join(__dirname, '../dist/Janus-en-Claude.html'), 'utf8');
 const TAM = { telefono: [390, 760], 'telefono-tumbado': [844, 390], tablet: [1280, 800], computador: [1440, 900] };
 let bad = 0; const ok = (c, m, d) => { if (!c) bad++; console.log((c ? '  ✓ ' : '  ✗ ') + m + (!c && d ? ' → ' + d : '')); };
@@ -35,7 +35,7 @@ const falso = (modo) => {
 };
 for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente', 'Producir Reel', 'Bloque de estudio']) ok(!HTML.includes(x), 'el archivo no lleva datos de ejemplo: ' + x);
 (async () => {
-  const br = await chromium.launch(), shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
+  const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] }), shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
   const abre = async (w, h, modo, city) => {
     const p = await br.newPage({ viewport: { width: w, height: h }, hasTouch: w < 1400, isMobile: w < 900, deviceScaleFactor: shots ? 2 : 1 }); p.setDefaultTimeout(20000); p.errs = []; p.fuera = [];
     p.on('pageerror', (e) => p.errs.push(String(e).slice(0, 200))); await p.addInitScript(falso, modo); if (city) await p.addInitScript((c) => { if (!localStorage.getItem('janus.ec.place')) localStorage.setItem('janus.ec.place', JSON.stringify(c)); }, city);
