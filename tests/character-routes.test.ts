@@ -83,49 +83,47 @@ test('biblioteca de personajes: el Founder sube y aprueba; Kendra solo recibe lo
     assert.ok([401, 403].includes((await call('PUT', '/api/characters/lumi', kid, undefined, glb(doc('kid')))).status), 'el token de la niña no es autoridad');
 
     // Subida: slot ajeno, GLB roto y GLB real.
-    assert.equal((await call('PUT', '/api/characters/robot', founder, undefined, glb(doc('x')))).status, 404);
-    const broken = await call('PUT', '/api/characters/nexo-masculino', founder, undefined, Buffer.from('esto no es un modelo 3D, es texto'));
+    for (const retirado of ['robot', 'nexo-masculino', 'nexo-femenino']) assert.equal((await call('PUT', '/api/characters/' + retirado, founder, undefined, glb(doc('x')))).status, 404, retirado + ' ya no existe');
+    const broken = await call('PUT', '/api/characters/bombo', founder, undefined, Buffer.from('esto no es un modelo 3D, es texto'));
     assert.equal(broken.status, 422);
     const bytes = glb(doc('janus-rodin'));
     const hash = sha(bytes);
-    const uploaded = await call('PUT', '/api/characters/nexo-masculino', { ...founder, 'x-character-origin': 'hyper3d-rodin', 'content-type': 'model/gltf-binary' }, undefined, bytes);
+    const uploaded = await call('PUT', '/api/characters/bombo', { ...founder, 'x-character-origin': 'hyper3d-rodin', 'content-type': 'model/gltf-binary' }, undefined, bytes);
     assert.equal(uploaded.status, 201, JSON.stringify(uploaded.body));
     assert.equal(uploaded.body.character.sha256, hash);
     assert.equal(uploaded.body.character.tier, 'partial');
     assert.equal(uploaded.body.character.review, 'pending_visual_review');
-    const again = await call('PUT', '/api/characters/nexo-masculino', { ...founder, 'x-character-origin': 'hyper3d-rodin' }, undefined, bytes);
+    const again = await call('PUT', '/api/characters/bombo', { ...founder, 'x-character-origin': 'hyper3d-rodin' }, undefined, bytes);
     assert.equal(again.status, 200);
     assert.equal(again.body.duplicate, true);
 
     // El Founder ve su versión pendiente y puede descargarla; Kendra todavía no ve nada.
     const listing = await call('GET', '/api/characters', founder);
     assert.equal(listing.status, 200);
-    const janus = (listing.body.characters as Array<Record<string, any>>).find((item) => item.slot === 'nexo-masculino')!;
+    const janus = (listing.body.characters as Array<Record<string, any>>).find((item) => item.slot === 'bombo')!;
     assert.equal(janus.active.sha256, hash);
     assert.equal(janus.servable, undefined);
-    const download = await call('GET', `/api/characters/nexo-masculino/${hash}.glb`, founder);
+    const download = await call('GET', `/api/characters/bombo/${hash}.glb`, founder);
     assert.equal(download.status, 200);
     assert.equal(download.type, 'model/gltf-binary');
     assert.deepEqual(download.body, Buffer.from(bytes));
     assert.deepEqual((await call('GET', '/api/kid/characters', kid)).body.characters, []);
-    assert.equal((await call('GET', `/api/kid/characters/nexo-masculino/${hash}.glb`, kid)).status, 404, 'pendiente: no se entrega a la niña');
+    assert.equal((await call('GET', `/api/kid/characters/bombo/${hash}.glb`, kid)).status, 404, 'pendiente: no se entrega a la niña');
 
-    // Aprobar un NEXO no lo comparte con el perfil infantil.
-    assert.equal((await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: hash, decision: 'quizá' })).status, 400);
-    assert.equal((await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: 'a'.repeat(64), decision: 'approved' })).status, 404);
-    assert.ok([401, 403].includes((await call('POST', '/api/characters/nexo-masculino/review', kid, { sha256: hash, decision: 'approved' })).status), 'la niña no aprueba');
-    const approved = await call('POST', '/api/characters/nexo-masculino/review', founder, { sha256: hash, decision: 'approved' });
+    assert.equal((await call('POST', '/api/characters/bombo/review', founder, { sha256: hash, decision: 'quizá' })).status, 400);
+    assert.equal((await call('POST', '/api/characters/bombo/review', founder, { sha256: 'a'.repeat(64), decision: 'approved' })).status, 404);
+    assert.ok([401, 403].includes((await call('POST', '/api/characters/bombo/review', kid, { sha256: hash, decision: 'approved' })).status), 'la niña no aprueba');
+    const approved = await call('POST', '/api/characters/bombo/review', founder, { sha256: hash, decision: 'approved' });
     assert.equal(approved.status, 200);
     assert.equal(approved.body.character.review, 'approved');
-    assert.deepEqual((await call('GET', '/api/kid/characters', kid)).body.characters, []);
-    assert.equal((await call('GET', `/api/kid/characters/nexo-masculino/${hash}.glb`, kid)).status, 404);
-    assert.deepEqual((await call('GET', `/api/characters/nexo-masculino/${hash}.glb`, founder)).body, Buffer.from(bytes));
+    assert.deepEqual((await call('GET', '/api/kid/characters', kid)).body.characters.map((item: { slot: string; sha256: string }) => [item.slot, item.sha256]), [['bombo', hash]], 'solo tras aprobar llega a Kendra');
+    assert.equal((await call('GET', `/api/kid/characters/bombo/${hash}.glb`, kid)).status, 200);
+    assert.deepEqual((await call('GET', `/api/characters/bombo/${hash}.glb`, founder)).body, Buffer.from(bytes));
 
-    const approvedCreatures: string[][] = [];
+    const approvedCreatures: string[][] = [['bombo', hash]];
     // QA local opcional: usa los binarios privados reales, sin agregarlos a Git ni aprobarlos fuera de este servidor efímero.
     for (const [slot, envName, childProfile] of [
       ['nimbo', 'JANUS_QA_NIMBO_GLB', true], ['musgo', 'JANUS_QA_MUSGO_GLB', true],
-      ['nexo-femenino', 'JANUS_QA_NEXO_F_GLB', false], ['nexo-masculino', 'JANUS_QA_NEXO_M_GLB', false],
     ] as const) {
       const file = process.env[envName];
       const model = file ? readFileSync(file) : Buffer.from(glb(doc(slot)));

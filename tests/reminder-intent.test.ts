@@ -87,3 +87,15 @@ test('no secuestra otras órdenes', () => {
     assert.equal(parseReminderIntent(text, at), null, text);
   }
 });
+
+test('temporizadores, alarmas y quitar sin dar por hecho', () => {
+  const timer = parseReminderIntent('Pon un temporizador de 10 minutos', at); assert.equal(timer?.type, 'create');
+  assert.equal(parseReminderIntent('Pon una alarma mañana a las 7', at)?.type, 'create');
+  assert.deepEqual(parseReminderIntent('Quita el recordatorio de llamar al gestor', at), { type: 'complete', query: 'llamar al gestor', remove: true });
+});
+
+test('una tarea con hora es un aviso, y se guarda sin la palabra «tarea»', () => {
+  const at = { today: '2026-12-26', time: '18:00', calendar: true };
+  assert.deepEqual(parseReminderIntent('añade a mis tareas pagar el agua a las 10', at), { type: 'create', text: 'Pagar el agua', date: '2026-12-27', time: '10:00', audience: 'self', assumedTime: false });
+  assert.equal((parseReminderIntent('apunta como tarea llamar al gestor mañana a las 5 de la tarde', at) as { text: string }).text, 'Llamar al gestor');
+});

@@ -7,7 +7,7 @@ import { mountAssistantVoiceControls, selectedAssistantVoice } from './assistant
 import { mountAttachMenu } from './attach.js';
 import { proposalFromEvent, reviewKnowledgeProposal } from './knowledge-review.js';
 import { mountLanguageButtons, uiLabel } from './language-buttons.js';
-import { createApprovedStage, createApprovedAssetControls, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
+import { createApprovedAssetControls, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
 import { configureCharacterSync, createCharacterLibraryPanel } from './character-sync.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 
@@ -60,10 +60,6 @@ const capabilityList = document.querySelector('#capabilityList');
 const voiceButton = document.querySelector('#voiceButton');
 const presenceState = document.querySelector('#presenceState');
 // No sustituye la entrada de voz ni el dashboard existente.
-const approvedPresence = document.createElement('div');
-approvedPresence.className = 'janus-founder-presence';
-approvedPresence.append(createApprovedStage('nexo-masculino'));
-document.querySelector('section.presence')?.prepend(approvedPresence);
 configureCharacterSync({ audience: 'founder', headers: authHeaders });
 void initApprovedPresence();
 const transcript = document.querySelector('#transcript');
@@ -1241,13 +1237,13 @@ kendraOpenPanel?.addEventListener('click', async () => {
 refreshKendraSummary();
 const originalManagerButton = document.createElement('button');
 originalManagerButton.type = 'button'; originalManagerButton.className = 'secondary';
-originalManagerButton.textContent = 'Instalar JANUS 3D original';
+originalManagerButton.textContent = 'Criaturas de Kendra · modelos 3D';
 originalManagerButton.addEventListener('click', () => {
   if (!sessionToken()) { setPresence('Identificación necesaria', 'Entra como Founder antes de instalar originales.'); return; }
   const dialog = document.createElement('dialog'); dialog.className = 'janus-3d-dialog';
   const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Cerrar';
   close.addEventListener('click', () => dialog.close());
-  dialog.append(createApprovedAssetControls({ family: 'janus' }), createCharacterLibraryPanel({ openStage: openApprovedStageDialog }), close);
+  dialog.append(createApprovedAssetControls(), createCharacterLibraryPanel({ openStage: openApprovedStageDialog }), close);
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog); dialog.showModal();
 });

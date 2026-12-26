@@ -76,7 +76,8 @@
 .jh-presence{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;border-right:1px solid var(--jh-edge);padding-right:10px}
 .jh-presence h1{font-size:26px;line-height:1.1}.jh-presence p{font-size:16px;color:var(--jh-muted)}
 .jh-robot{border:0;background:none;padding:0;cursor:pointer;width:min(100%,150px);aspect-ratio:1}
-.jh-robot img{width:100%;height:100%;object-fit:contain;border-radius:50%;filter:drop-shadow(0 8px 10px #0006)}
+/* La sombra va en el botón, que no gira: con ella en la moneda, cada vuelta la redibujaba el procesador 60 veces por segundo. */
+.jh-robot{border-radius:50%;box-shadow:0 8px 14px -3px #0007}.jh-robot img{width:100%;height:100%;object-fit:contain;border-radius:50%;will-change:transform}
 .jh-chat{display:grid;grid-template-rows:minmax(80px,1fr) auto auto;gap:8px;min-width:0;min-height:0}
 .jh-shell .jh-thread{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:34dvh;min-height:100px}
 .jh-shell .jh-thread .msg{font-size:18px;line-height:1.35}.jh-shell .jh-thread .msg .bub{white-space:normal;overflow-wrap:anywhere}
@@ -153,7 +154,7 @@
 @media(prefers-reduced-motion:reduce){.jh-robot[data-core-ready="true"] img,.jh-robot[data-core-ready="true"]::after{animation:none}}
 
 /* Tablet: conservar el diseño interior, con cabecera al alcance y paneles que se desplazan. */
-@media (min-width:47.51em) and (min-height:31.26em) {
+@media (min-height:31.26em) {
   /* El detalle ocupa el viewport sin heredar el desplazamiento de la portada.
      La cabecera queda fuera del área que se desplaza. */
   #app.stage:has(> #view:not([hidden])){top:0;height:100dvh;overflow:clip}
@@ -285,7 +286,7 @@
 }
 
 /* El selector de Contenido debe caber también con tipografías más anchas. */
-@media (min-width:47.51em) and (min-height:31.26em){
+@media (min-height:31.26em){
   #view .vb-contenido > .cd > .lb .mt{flex:1 1 100%;min-width:0;margin-inline-start:0}
   #view .vb-contenido > .cd > .pb > .seg{
     flex-wrap:wrap;max-width:100%;box-sizing:border-box;border-radius:14px

@@ -8,8 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { ChatCompletionsModelAdapter } from '../../packages/adapters/src/chat-completions-model-adapter.js';
 import { GitHubAdapter } from '../../packages/adapters/src/github-adapter.js';
 import { HomeHub, describeHomeResults, type HomeThingState } from '../../packages/adapters/src/home-hub.js';
-import { TuyaClient, TUYA_REGIONS, type TuyaRegion } from '../../packages/adapters/src/tuya-client.js';
+import { TuyaClient, TUYA_REGIONS, type HomeCloud, type TuyaRegion } from '../../packages/adapters/src/tuya-client.js';
+import { TuyaKeyClient, isTuyaKey } from '../../packages/adapters/src/tuya-key-client.js';
 import { parseHomeOrder, type HomeOrder, type ThingAction } from '../../packages/modules/home-scenes/src/command.js';
+import { HomeTalk, onlyCandidate, yesOrNo } from '../../packages/modules/home-scenes/src/talk.js';
 import { planScene, SCENES, type Device as SceneDevice, type SceneId } from '../../packages/modules/home-scenes/src/index.js';
 import { NetlifyDeployAdapter } from '../../packages/adapters/src/netlify-deploy-adapter.js';
 import { AsanaAdapter } from '../../packages/adapters/src/asana-adapter.js';
@@ -53,6 +55,11 @@ import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
 import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
+import { ErrandsRuntime } from './errands-runtime.js';
+import { DeskRuntime } from './desk-runtime.js';
+import { parseDeskIntent } from '../../packages/modules/personal-desk/src/index.js';
+import { parseErrand } from '../../packages/modules/claude-delegation/src/index.js';
+import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
 import { PlansRuntime } from './plans-runtime.js';
 import { searchPlans } from '../../packages/adapters/src/plan-search-adapter.js';
 import { searchOffers } from '../../packages/adapters/src/offer-search-adapter.js';
@@ -341,7 +348,7 @@ import {
   type AttachmentSource,
 } from '../../packages/modules/chat-attachments/src/index.js';
 import { JanusSchoolToolAdapter, JsonFileSchoolProgressStore } from '../../packages/adapters/src/janus-school-tool-adapter.js';
-import { fetchHourlyForecast } from '../../packages/adapters/src/open-meteo-adapter.js';
+import { findPlace, fetchHourlyForecast } from '../../packages/adapters/src/open-meteo-adapter.js';
 import { CREATURES } from '../../packages/modules/companion/src/index.js';
 import type { HomeDevice, HomeDeviceKind } from '../../packages/modules/kid-dashboard/src/index.js';
 import { createKidRoutes } from './kid-routes.js';
@@ -402,7 +409,7 @@ const attachmentStore = new FileAttachmentStore({
   dir: attachmentsDir,
   ...(Number.isFinite(attachmentsMaxMb) && attachmentsMaxMb > 0 ? { maxTotalBytes: Math.floor(attachmentsMaxMb * 1024 * 1024) } : {}),
 });
-// Biblioteca de personajes 3D (Lumi, Bombo, Musgo, Nimbo, Nexo-Janus y Nexo-Melanie): archivos privados junto a la base de datos,
+// Biblioteca de personajes 3D (Lumi, Bombo, Musgo y Nimbo, de Kendra): archivos privados junto a la base de datos,
 // fuera de lo que se publica. Para compartir la carpeta con `npm run forge:prepare`: JANUS_CHARACTERS_DIR=~/.janus/private/3d-forge.
 const charactersDirEnv = process.env.JANUS_CHARACTERS_DIR?.trim();
 const charactersDir = charactersDirEnv
@@ -1978,6 +1985,7 @@ const weather = new WeatherRuntime({
   timeZone: timeZone ?? 'Europe/Amsterdam',
   local: () => localDateTime(new Date().toISOString(), timeZone),
   fetchDays: ({ lat, lon }) => fetchHourlyForecast({ lat, lon, timeZone: timeZone ?? 'Europe/Amsterdam', days: 7 }),
+  findPlace: (name) => findPlace(name),
 });
 // La previsión se renueva sola mientras haya red, para que un corte encuentre algo reciente.
 const plans = new PlansRuntime({
@@ -3040,6 +3048,7 @@ function appendGovernanceDecision(input: {
 
 /** Lo que Janus todavía no sabe hacer, dicho en claro. `chat: true` avisa a la pantalla: con Internet lo contesta conversando. */
 const UNSUPPORTED_REPLY = 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.';
+const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para noticias, traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
 
 /** «Actualízate»: por voz o por escrito, sin abrir Termux. */
 function updateSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
@@ -3080,7 +3089,7 @@ function demoSteps(command: string): JanusStep[] {
       run: async ({ emit, checkpoint }) => {
         await checkpoint();
         await emit('artifact.updated', 'Todavía no sé hacer esta tarea', {
-          preview: UNSUPPORTED_REPLY,
+          preview: modelGateway ? UNSUPPORTED_REPLY : NEEDS_MODEL_REPLY,
           chat: true,
           direct: true,
         });
@@ -3239,8 +3248,10 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
     const found = pending().filter((item) => plain(item.text).includes(plain(intent.query)));
     if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
     if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más detalle.`;
-    store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() })); calendarChanged();
-    return `Hecho: «${found[0]!.text}».`;
+    if (intent.remove) store.deleteWorkAgendaItem(found[0]!.id, principal.id);
+    else store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() }));
+    calendarChanged();
+    return `${intent.remove ? 'Quitado' : 'Hecho'}: «${found[0]!.text}».`;
   }
   const forKid = intent.audience !== 'self';
   if (forKid && principal.role !== 'founder_director') return 'Solo su tutor puede añadir algo a la agenda de Kendra.';
@@ -3262,9 +3273,10 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
       : intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
 }
 
+const homeTalk = new HomeTalk();
 /** Casa del Founder por voz o texto. Solo su sesión: una voz reconocida como de otra persona no manda en la casa. */
 function homeSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
-  const order = parseHomeOrder(command, homeHub.things());
+  const order = homeTalk.parse(principal?.id ?? runId, command, homeHub.things());
   if (!order) return null;
   return [{ id: 'home', label: 'Tu casa', run: async ({ emit, checkpoint }) => {
     await checkpoint();
@@ -3326,6 +3338,19 @@ const ecosystem = new EcosystemRuntime({
   requestApproval: (input) => approvalQueue.request(input).outcome,
 });
 
+// Encargos de código a Claude: con el visto bueno del dueño en pantalla, una sola vez y con su enlace para seguirlos.
+const errands = new ErrandsRuntime({ ...privateSetting('claude-errands'), link: async () => (await credentialBroker.accessToken('claude-routine')) ?? null });
+function errandSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined, named: boolean): JanusStep[] | null {
+  const intent = parseErrand(command, named); if (!intent) return null;
+  return [{ id: 'errand', label: 'Encargo a Claude', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const say = async (text: string) => { await emit('artifact.updated', text, { preview: text }); };
+    if (!principal) return say('Para encargar trabajo necesito que te identifiques primero en este dispositivo.');
+    if (principal.role !== 'founder_director' || runLearners.has(runId)) return say('Los encargos solo los hago cuando me lo pide su dueño.');
+    await say(await errands.answer(intent, say, (label) => approvalQueue.request({ runId, actionId: `claude.errand:${runId}`, label, tool: 'claude', operation: 'claude.errand', risk: 'high', reversible: false, target: 'claude.ai' }).outcome));
+  } }];
+}
+
 /** Órdenes sobre los productos. Solo la sesión del Founder: una voz reconocida como de otra persona no toca sus webs. */
 function ecosystemSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
   const order = parseEcosystemOrder(command, ecosystem.products, { isKnowledgeChange: isKnowledgeChangeRequest });
@@ -3341,16 +3366,20 @@ function ecosystemSteps(command: string, runId: string, principal: AuthorityPrin
 const homeStateLine = (name: string, state: HomeThingState | undefined) => `${name}: ${!state?.online ? 'sin conexión' : [state.on === undefined ? '' : state.on ? 'encendido' : 'apagado',
   state.temp === undefined ? '' : `a ${String(state.temp).replace('.', ',')}°`, state.current === undefined ? '' : `(hay ${String(state.current).replace('.', ',')}°)`].filter(Boolean).join(' ') || 'conectado'}`;
 
-async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string }> {
+async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string; ok?: boolean }> {
   try {
-    if (order.type === 'ask') return { message: order.message };
+    if (order.type === 'ask') {
+      const only = order.pick ? onlyCandidate(order.pick, await homeHub.states(true)) : null, thing = only && homeHub.things().find((item) => item.id === only.deviceId);
+      return only && thing ? runHomeOrder({ type: 'devices', actions: [only], names: [thing.name] }) : { message: order.message };
+    }
     if (order.type === 'unconnected') return { message: order.what === 'tv' ? 'Todavía no puedo manejar la tele porque falta conectarla. Dime «conecta la tele» y te abro la pantalla.' : 'Todavía no puedo manejar la casa porque falta conectar tus aparatos. Dime «conecta la casa» y te abro la pantalla.' };
     if (order.type === 'tv') return { message: await homeHub.tv(order.key, order.times) };
     if (order.type === 'camera') return { message: `Ábrela en Casa → ${order.name} → «Ver».`, cameraId: order.deviceId };
     const things = homeHub.things();
     if (order.type === 'status') {
       const states = await homeHub.states(true);
-      return { message: things.map((thing) => homeStateLine(thing.name, states[thing.id])).join('\n') };
+      const asked = order.ids ? things.filter((thing) => order.ids!.includes(thing.id)) : things;
+      return { message: order.want && asked.length === 1 ? yesOrNo(asked[0]!.name, order.want, states[asked[0]!.id]) : asked.map((thing) => homeStateLine(thing.name, states[thing.id])).join('\n') };
     }
     let actions: ThingAction[], done: string;
     if (order.type === 'scene') {
@@ -3369,8 +3398,96 @@ async function runHomeOrder(order: HomeOrder): Promise<{ message: string; camera
       const first = actions[0]!, what = order.names.slice(0, 4).join(', ') + (order.names.length > 4 ? ` y ${order.names.length - 4} más` : '');
       done = `${what}: ${first.cmd === 'on' ? 'encendido' : first.cmd === 'off' ? 'apagado' : first.cmd === 'brightness' ? `brillo al ${first.value} %` : first.cmd === 'setTemp' ? `a ${String(first.value).replace('.', ',')}°` : (first.value ?? 0) > 0 ? 'un grado más' : 'un grado menos'}.`;
     }
-    return { message: describeHomeResults(await homeHub.execute(actions), done) };
-  } catch (error) { return { message: error instanceof Error ? error.message : 'No pude hacerlo ahora.' }; }
+    const results = await homeHub.execute(actions);
+    return { message: describeHomeResults(results, done), ok: results.every((item) => item.ok) };
+  } catch (error) { return { message: error instanceof Error ? error.message : 'No pude hacerlo ahora.', ok: false }; }
+}
+
+/** Lo que Janus sabe cumplir a su hora: una pieza por asunto. Nada que envíe, pague, borre o publique. */
+const scheduledRunners: ScheduledRunner[] = [
+  { id: 'home',
+    can: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); return !home || home.type === 'status' || home.type === 'camera' ? false : home.type === 'ask' ? home.message : home.type === 'unconnected' ? home.what === 'tv' ? 'Para programar la tele primero hay que conectarla en ☰ → Conexiones.' : 'Para programar la casa primero hay que conectar tus aparatos en ☰ → Conexiones.' : true; },
+    note: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()), on = home?.type === 'devices' ? home.actions.filter((item) => item.cmd !== 'off').map((item) => item.deviceId) : []; return homeHub.things().some((thing) => thing.kind === 'heater' && on.includes(thing.id)) ? 'Ojo: el calefactor se encenderá aunque no haya nadie en casa.' : undefined; },
+    run: async (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); if (!home) throw new Error('ese aparato ya no está conectado.'); const done = await runHomeOrder(home); return { ok: done.ok !== false && home.type !== 'ask' && home.type !== 'unconnected', text: done.message }; } },
+  { id: 'weather', can: (order, asked) => asked && weather.intent(order) !== null, run: async (order) => ({ ok: true, text: await weather.answer(weather.intent(order)!) }) },
+  { id: 'mail', can: (order, asked) => asked && mail.intent(order)?.type === 'list', run: async (order) => ({ ok: true, text: await mail.answer(mail.intent(order)!) }) },
+  { id: 'desk', can: (order, asked) => { const type = parseDeskIntent(order)?.type; return type === 'brief' || (asked && (type === 'work' || type === 'pending')); }, run: async (order) => ({ ok: true, text: await desk.answer(parseDeskIntent(order)!) }) },
+];
+const scheduledOrders = new ScheduledOrdersRuntime({
+  ...privateSetting('scheduled-orders'),
+  now: () => localDateTime(new Date().toISOString(), timeZone),
+  when: (text, now) => parseReminderIntent(text, { today: now.date, time: now.time }),
+  runners: scheduledRunners,
+  notify: (message) => sendPush('founder', message),
+  reachable: () => Boolean(pushKeys && store.listPushSubscriptions('founder').length),
+});
+const sweepScheduled = () => { void scheduledOrders.sweep().catch((error: unknown) => console.warn(`Programadas: ${error instanceof Error ? error.message.slice(0, 160) : 'error'}`)); };
+setTimeout(sweepScheduled, 8_000).unref();
+setInterval(sweepScheduled, 15_000).unref();
+
+/* ── La mesa del dueño: resumen, proyectos, pendientes, cuentas y gastos dichos ── */
+const SPOKEN_ACCOUNTS: ReadonlyArray<readonly [RegExp, string]> = [[/gasolin|diesel|parking|aparcam|tren|taxi|vuelo|viaje|peaje|billete/i, '6600'], [/hosting|dominio|software|suscripci|claude|chatgpt|netlify|elevenlabs|google/i, '6100'], [/publicidad|anuncio|marketing|campa/i, '6200'], [/tel[eé]fono|internet|oficina|papel|tinta|impresora/i, '6500']];
+const euroText = (minor: number): string => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(minor / 100);
+const desk = new DeskRuntime({
+  weather: async () => (weather.home() ? await weather.answer({ day: 0, rain: false }) : null),
+  agenda: async () => {
+    const now = localDateTime(new Date().toISOString(), timeZone); if (calendars.sources().length) await freshCalendars();
+    const own = agendaForOwner(store.listWorkAgendaItems('founder').map(agendaOpen), 'founder').filter((item) => item.kind === 'reminder' && !item.done && item.date <= now.date).map((item) => ({ time: item.date < now.date ? '' : item.time ?? '', text: item.date < now.date ? `${item.text} (atrasado)` : item.text }));
+    const events = calendars.sources().length ? calendars.events(now.date, now.date).filter((item) => item.end > Date.now()).map((item) => ({ time: item.time ?? '', text: item.title })) : [];
+    return [...own, ...events].sort((a, b) => a.time.localeCompare(b.time)).map((item) => `${item.time ? `a las ${item.time}, ` : ''}${item.text}`);
+  },
+  mail: () => mail.summary(),
+  payments: () => payments.soon(7),
+  approvals: () => approvalQueue.pending().map((item) => item.label),
+  projects: () => store.listProjectWorkspaces().filter((project) => project.status === 'active').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((project) => project.name),
+  products: () => ecosystem.summary(),
+  errands: () => errands.recent(),
+  scheduled: () => scheduledOrders.list().map((item) => item.order),
+  missing: () => { const on = (id: string) => ecosystem.connections().find((item) => item.id === id)?.connected; return [...(on('mail') ? [] : ['correo']), ...(on('google') || on('iphone') ? [] : ['calendario']), ...(on('home') ? [] : ['casa']), ...(weather.home() ? [] : ['ubicación para el tiempo'])]; },
+  money: ({ kind, amountMinor, what }) => {
+    const today = amsterdamToday(), account = kind === 'income' ? undefined : SPOKEN_ACCOUNTS.find(([pattern]) => pattern.test(what))?.[1];
+    const entry = createJournalEntry({ id: `je_${randomUUID()}`, date: today, description: what || (kind === 'income' ? 'Ingreso' : 'Gasto'), currency: 'EUR', lines: quickLines({ kind, amountMinor, vatBasisPoints: 0, ...(account ? { category: account } : {}) }), verified: false, source: `voice:${kind}`, createdAt: new Date().toISOString(), createdBy: 'founder' }, booksChart());
+    store.appendBooksEntrySealed(entry.id, entry.date, entry.createdAt, sealBooks(entry));
+    return `Apuntado en las cuentas de la empresa: ${kind === 'income' ? 'ingreso' : 'gasto'} de ${euroText(amountMinor)}${what ? `, ${what}` : ''}, sin IVA separado. Si no era de la empresa, di «anula el último apunte».`;
+  },
+  undoMoney: () => {
+    const entries = loadBooksEntries(), gone = new Set(entries.map((entry) => entry.reverses).filter(Boolean)), last = entries.filter((entry) => entry.source?.startsWith('voice:') && !gone.has(entry.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+    if (!last) return 'No hay ningún apunte dicho por voz que anular.';
+    const back = reverseEntry(last, { id: `je_${randomUUID()}`, date: last.date, createdAt: new Date().toISOString(), reason: 'Anulado por su dueño', createdBy: 'founder' }, booksChart());
+    store.appendBooksEntrySealed(back.id, back.date, back.createdAt, sealBooks(back));
+    return `Anulado: ${last.description}.`;
+  },
+  spent: (kind, period) => {
+    const today = amsterdamToday(), year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7)), pad = (value: number) => String(value).padStart(2, '0');
+    const before = month === 1 ? `${year - 1}-12` : `${year}-${pad(month - 1)}`, from = period === 'year' ? `${year}-01-01` : period === 'month' ? `${today.slice(0, 7)}-01` : `${before}-01`;
+    const to = period === 'last-month' ? new Date(Date.UTC(Number(before.slice(0, 4)), Number(before.slice(5)), 0)).toISOString().slice(0, 10) : today;
+    const report = incomeStatement(loadBooksEntries(), booksChart(), { from, to, currency: 'EUR' }), name = { month: 'este mes', 'last-month': 'el mes pasado', year: 'este año' }[period];
+    const total = kind === 'income' ? report.revenue.totalMinor + report.otherIncome.totalMinor : report.directCosts.totalMinor + report.operatingExpenses.totalMinor + report.financial.totalMinor;
+    return report.evidence.entries ? `En las cuentas de la empresa, ${name}: ${euroText(Math.abs(total))} de ${kind === 'income' ? 'ingresos' : 'gastos'} apuntados. Solo cuento lo que está apuntado en Janus.` : `No hay nada apuntado en las cuentas ${period === 'last-month' ? 'del mes pasado' : `de ${name}`}. Dime, por ejemplo: «apunta un gasto de 20 euros en gasolina».`;
+  },
+});
+/** `closed`: lo que todavía no puede hacer. Va después de la casa, las redes y los productos, por si alguna de esas piezas sí sabe. */
+function deskSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined, closed: boolean): JanusStep[] | null {
+  const intent = parseDeskIntent(command); if (!intent || (intent.type === 'closed') !== closed) return null;
+  return [{ id: 'desk', label: 'Tu mesa', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const open = intent.type === 'say' || intent.type === 'closed';
+    const reply = !open && !principal ? 'Para eso necesito que te identifiques primero en este dispositivo.'
+      : !open && (principal!.role !== 'founder_director' || runLearners.has(runId)) ? 'Eso solo lo abro cuando me habla su dueño.'
+        : await desk.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude mirarlo ahora.'));
+    await emit('artifact.updated', reply, { preview: reply, direct: true });
+  } }];
+}
+
+/** Órdenes con hora: «todas las noches a las 11 apaga las luces». Solo el dueño las pone, las ve o las quita. */
+function scheduledSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const intent = scheduledOrders.intent(command); if (!intent) return null;
+  return [{ id: 'scheduled', label: 'Órdenes programadas', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = !principal ? 'Para programar órdenes necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Las órdenes solo las programo cuando me lo pide su dueño.' : scheduledOrders.answer(intent);
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
 }
 
 async function prepareSteps(command: string, runId: string): Promise<JanusStep[] | null> {
@@ -4096,6 +4213,9 @@ function startRun(
           ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
           ?? updateSteps(said, runId, who)
           ?? selfSteps(said, runId, who)
+          ?? errandSteps(said, runId, who, true)
+          ?? deskSteps(said, runId, who, false)
+          ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
           ?? socialSteps(said, runId, who)
@@ -4103,6 +4223,8 @@ function startRun(
           ?? reminderSteps(said, runId, who)
           ?? homeSteps(said, runId, who)
           ?? ecosystemSteps(said, runId, who)
+          ?? deskSteps(said, runId, who, true)
+          ?? errandSteps(said, runId, who, false)
           ?? fileSteps(said, runId, who, [])
           ?? (await fileFollowUpSteps(said, runId, who))
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);
@@ -4501,7 +4623,10 @@ const HOME_KINDS: readonly HomeDeviceKind[] = ['light', 'plug', 'fan', 'heater',
 const homeDevicesPath = process.env.JANUS_HOME_DEVICES_PATH?.trim() || join(process.cwd(), 'config', 'home-devices.local.json');
 const tuyaId = process.env.JANUS_TUYA_CLIENT_ID?.trim(), tuyaSecret = process.env.JANUS_TUYA_CLIENT_SECRET?.trim();
 const tuyaRegion = (Object.keys(TUYA_REGIONS) as TuyaRegion[]).find((region) => region === process.env.JANUS_TUYA_REGION?.trim()) ?? 'eu';
-const homeHub = new HomeHub({ path: homeDevicesPath, ...(tuyaId && tuyaSecret ? { tuya: new TuyaClient({ clientId: tuyaId, secret: tuyaSecret, region: tuyaRegion, ...(process.env.JANUS_TUYA_BASE_URL?.trim() ? { baseUrl: process.env.JANUS_TUYA_BASE_URL.trim() } : {}) }) } : {}), ...(process.env.JANUS_SAMSUNG_TV_TOKEN?.trim() ? { tvToken: process.env.JANUS_SAMSUNG_TV_TOKEN.trim() } : {}) });
+const tuyaKey = process.env.JANUS_TUYA_API_KEY?.trim() ?? '', tuyaBase = process.env.JANUS_TUYA_BASE_URL?.trim() ? { baseUrl: process.env.JANUS_TUYA_BASE_URL.trim() } : {};
+// La clave única de tuya.ai manda si existe; el proyecto de desarrollador sigue valiendo como hasta ahora.
+const homeCloud: HomeCloud | undefined = isTuyaKey(tuyaKey) ? new TuyaKeyClient({ key: tuyaKey, ...tuyaBase }) : tuyaId && tuyaSecret ? new TuyaClient({ clientId: tuyaId, secret: tuyaSecret, region: tuyaRegion, ...tuyaBase }) : undefined;
+const homeHub = new HomeHub({ path: homeDevicesPath, ...(homeCloud ? { tuya: homeCloud } : {}), ...(process.env.JANUS_SAMSUNG_TV_TOKEN?.trim() ? { tvToken: process.env.JANUS_SAMSUNG_TV_TOKEN.trim() } : {}) });
 function loadHomeInventory(): HomeDevice[] {
   const path = homeDevicesPath;
   try {
@@ -4537,7 +4662,7 @@ const handleKidRoute = createKidRoutes({
   homeInventory: loadHomeInventory,
   notifyGuardians: (title, body, tag) => pushToFounders(title, body, tag),
   // Kendra: solo luz, ventilador y calefacción que su tutor permita. Sin credenciales, las órdenes quedan en modo latente.
-  ...(tuyaId && tuyaSecret ? { homeExecutor: { execute: async (actions) => { const results = await homeHub.execute(actions.map((action): ThingAction => action.cmd === 'setTemp' ? { deviceId: action.deviceId, cmd: 'setTemp', value: action.value ?? 19 } : { deviceId: action.deviceId, cmd: action.cmd })); return { ok: results.length > 0 && results.every((item) => item.ok) }; } } } : {}),
+  ...(homeCloud ? { homeExecutor: { execute: async (actions) => { const results = await homeHub.execute(actions.map((action): ThingAction => action.cmd === 'setTemp' ? { deviceId: action.deviceId, cmd: 'setTemp', value: action.value ?? 19 } : { deviceId: action.deviceId, cmd: action.cmd })); return { ok: results.length > 0 && results.every((item) => item.ok) }; } } } : {}),
   ...(kidWeatherOff ? {} : { weather: (input) => fetchHourlyForecast(input) }),
   companions: CREATURES.map((creature) => ({ id: creature.id, name: creature.defaultName, primary: creature.palette.primary, glow: creature.palette.glow, catchphrase: creature.catchphrases[0] ?? '', catchphrases: creature.catchphrases })),
   ...(timeZone ? { defaultTimeZone: timeZone } : {}),
@@ -6842,7 +6967,7 @@ const server = createServer(async (request, response) => {
       }
       const body = await readJson(request);
       const target = things.find((thing) => thing.id === body.id);
-      if (body.camera === true && target) { json(response, 200, { ok: true, url: await homeHub.camera(target.id) }); return; }
+      if (body.camera === true && target) { json(response, 200, { ok: true, ...(await homeHub.camera(target.id)) }); return; }
       let order: HomeOrder | null = null;
       if (typeof body.scene === 'string' && Object.hasOwn(SCENES, body.scene)) order = things.length ? { type: 'scene', scene: body.scene as SceneId } : { type: 'unconnected', what: 'casa' };
       else if (target?.kind === 'tv' && typeof body.key === 'string' && ['on', 'off', 'volumeUp', 'volumeDown', 'mute', 'play', 'pause', 'stop', 'next', 'previous', 'home', 'ps5', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4', 'youtube', 'netflix'].includes(body.key)) order = { type: 'tv', key: body.key as Extract<HomeOrder, { type: 'tv' }>['key'], times: body.key.startsWith('volume') ? 2 : 1 };

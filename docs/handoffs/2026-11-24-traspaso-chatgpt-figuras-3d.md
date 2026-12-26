@@ -1,5 +1,7 @@
 # JANUS — Traspaso a ChatGPT: figuras 3D (criaturas y robots) · 24 noviembre 2026
 
+> **Superado (26-12-2026):** por orden de Jean, la única figura de Janus es la cabeza dorada (`lego/janus-activity`). Nexo y los demás robots están retirados; las criaturas solo van en la app de Kendra. Lo que sigue se conserva como historia.
+
 De: Claude (sesión `claude/biblioteca-3d-hyper3d`, PR #95 fusionado en `main`, `8e9926e`). Para: ChatGPT («Word» para Jean). Repositorio único y canónico: `jeanechandia-png/janus-core`.
 
 Motivo: el uso de Claude del Founder está al 98 % y se reinicia el sábado (INFERENCIA, fecha POR CONFIRMAR), así que el trabajo sigue en ChatGPT. «Proyecto Llanos», dictado por voz, se interpreta como **JANUS** (INFERENCIA; confirmar con Jean).

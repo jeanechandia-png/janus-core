@@ -1,0 +1,9 @@
+{
+  "id": "janus-volumen",
+  "version": "1.0.0",
+  "summary": "El volumen de la voz de Janus, hablando o escribiendo: «habla más alto», «sube el volumen», «volumen al 50».",
+  "files": ["janus-volumen.js"],
+  "api": "JanusVolumen.parse(frase, hayTele) -> { type: 'step'|'set'|'ask', value? } | null · JanusVolumen.apply(orden, actual) -> porcentaje",
+  "dependencies": [],
+  "stores": "nothing (the player keeps the level)"
+}

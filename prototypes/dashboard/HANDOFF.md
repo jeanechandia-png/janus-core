@@ -1,5 +1,7 @@
 # HANDOFF — Dashboard Janus (A Obsidiana + B Platino)
 
+> **Superado (26-12-2026):** por orden de Jean, la única figura de Janus es la cabeza dorada (`lego/janus-activity`). Nexo y los demás robots están retirados; las criaturas solo van en la app de Kendra. Lo que sigue se conserva como historia.
+
 ## ACTUALIZACIÓN (2026-11-04) — NEXO masculino=Janus, NEXO femenino=Melanie · módulos LEGO
 
 **Rama de trabajo:** `chatgpt/janus-nexo-masculino-aprobado-20261104`, nacida de `claude/companion-escena-3d` y sin modificar producción.

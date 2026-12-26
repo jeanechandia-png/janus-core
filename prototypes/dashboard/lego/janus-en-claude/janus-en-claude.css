@@ -1,0 +1,18 @@
+/* Janus dentro de claude.ai: fuera lo que solo abre la app de la tablet; la portada gana resumen, proyectos y ofertas. */
+[data-en-claude] :is([data-janus-ecosystem],[data-janus-agenda],[data-founder-inline],a[href^="/"]){display:none!important}
+[data-en-claude] .jh-shell [data-home-card] ul{list-style:none;padding:0;margin:0}
+[data-en-claude] #app .msg .bub.bub.bub{white-space:pre-wrap!important}[data-en-claude] #app #view #thr .msg .bub{white-space:pre-wrap!important}
+[data-en-claude] [data-act="mailGone"]{display:none!important}
+[data-en-claude] .jh-shell .jh-presence .jh-state.ec-bad{color:#ff9d8a;font-weight:700}
+[data-en-claude] .stage.b .jh-presence .jh-state.ec-bad{color:#a5101c}
+[data-en-claude] #view .rp-tx.go{min-height:44px;display:flex;flex-direction:column;justify-content:center}
+/* Siete tarjetas con lo suyo: primero el resumen y lo que urge; ingresos al final hasta que haya un dato. */
+[data-en-claude] .jh-cards>[data-home-card="prioridades"]{order:1}[data-en-claude] .jh-cards>[data-home-card="dia"]{order:2}[data-en-claude] .jh-cards>[data-home-card="clima"]{order:3}
+[data-en-claude] .jh-cards>[data-home-card="estado"]{order:4}[data-en-claude] .jh-cards>[data-home-card="ofertas"]{order:5}[data-en-claude] .jh-cards>[data-home-card="ingresos"]{order:6}
+[data-en-claude] .jh-shell .jh-card li{padding:0;margin:0;border:0}[data-en-claude] .jh-shell .jh-card li+li{border-top:1px solid color-mix(in srgb,var(--jh-line) 55%,transparent);padding-top:calc(.45*var(--u))}
+[data-en-claude] .jh-shell .jh-card .wx-air{flex-wrap:wrap;column-gap:1em}
+@media (min-width:780px){
+  [data-en-claude] .jh-shell{grid-template-rows:auto minmax(calc(33*var(--u)),1fr) auto auto;overflow-y:auto}
+  [data-en-claude] .jh-shell .jh-cards{grid-template-rows:none;grid-auto-rows:minmax(calc(18.5*var(--u)),auto)}
+  [data-en-claude] .jh-shell .jh-cards>[data-home-card="resumen"]{grid-column:span 2}
+}

@@ -8,6 +8,7 @@
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 
 export const FRAME_MS = 20, PRE_ROLL = 75, QUIET_MS = 25_000, UNHEARD_MS = 9_000, CALLED_MS = 15_000, DEAD_MS = 6_000, TICK_S = 15;
+const ANSWER_MS = 10_000, OPEN_MS = 9_000; // sin respuesta o sin abrirse en este tiempo, se cambia de camino
 
 /** Distingue una voz del ruido de la casa: el umbral sigue al ruido de fondo, así vale también hablar bajo o lejos. Pura, para poder probarla. */
 export function createVoiceGate({ min = 0.0055, ratio = 2.6, need = 7, window = 16 } = {}) {
@@ -118,6 +119,7 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
 
   let mic = null, player = null, context = null, talk = null, opening = 0, frames = [], running = false, deaf = false, rate = 16000;
   let lastVoice = 0, openedAt = 0, heardUser = false, tick = 0, watch = 0, meter = 0, run = 0, tools_ = 0;
+  let owed = 0, said = '', begun = 0; // lo que Jean acaba de decir y aún no tiene respuesta
   let called = false, alive = 0, plain = false; const gate = createVoiceGate(), boost = createBooster();
   const state = (name) => { if (running) on.state?.(name); };
   const speaking = () => Boolean(player?.pending());
@@ -143,17 +145,17 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
   /** `asked`: Jean ha tocado o acaba de ser saludado. Se abre ya, sin esperar a medir su voz. */
   async function begin(asked = false) {
     if (asked) called = true; if (talk || opening || !running) return;
-    const mine = opening = ++run; lastVoice = Date.now(); heardUser = false; if (!asked) on.wake?.();
+    const mine = opening = ++run; lastVoice = begun = Date.now(); heardUser = false; owed = 0; if (!asked) on.wake?.();
     try {
       if (win.navigator?.onLine === false) throw fault('offline');
       const { url, voiceId } = await api({ profile: profile() }); if (mine !== opening) return;
       const opened = openTalk({ url, tools, WebSocketImpl, init: { conversation_config_override: { agent: { language: language(), first_message: '' }, ...(voiceId ? { tts: { voice_id: voiceId } } : {}) } }, on: {
         ready(hz) { rate = hz; openedAt = Date.now(); clearInterval(tick); tick = setInterval(() => { api({ seconds: TICK_S }).then((r) => { if (r.secondsLeft <= 0) { blockedCode = 'daily_limit'; blockedUntil = Date.now() + 5 * 60_000; rest('daily_limit'); } }, () => {}); }, TICK_S * 1000); },
-        audio(base64) { if (!base64) return; lastVoice = Date.now(); state('habla'); void player.enqueue(fromBase64(base64), `audio/pcm;rate=${rate};channels=1;format=s16le`).catch(() => {}); },
+        audio(base64) { if (!base64) return; owed = 0; lastVoice = Date.now(); state('habla'); void player.enqueue(fromBase64(base64), `audio/pcm;rate=${rate};channels=1;format=s16le`).catch(() => {}); },
         interrupt() { player.interrupt(); state('escucha'); },
-        user(text, final) { if (!text.trim()) return; heardUser = true; gate.easier(); lastVoice = Date.now(); on.user?.(text.trim(), final); if (final && !speaking()) state('piensa'); },
-        agent(text, corrected) { if (text.trim()) on.agent?.(text.trim(), corrected); },
-        tool(name, busy) { tools_ += busy ? 1 : -1; lastVoice = Date.now(); on.tool?.(name, busy); if (busy) state('piensa'); },
+        user(text, final) { if (!text.trim()) return; heardUser = true; gate.easier(); lastVoice = Date.now(); if (final) { said = text.trim(); owed = lastVoice; } else owed = 0; on.user?.(text.trim(), final); if (final && !speaking()) state('piensa'); },
+        agent(text, corrected) { if (text.trim()) owed = 0; if (text.trim()) on.agent?.(text.trim(), corrected); },
+        tool(name, busy) { tools_ += busy ? 1 : -1; lastVoice = Date.now(); owed = busy ? 0 : lastVoice; on.tool?.(name, busy); if (busy) state('piensa'); },
         end(code, reason) { if (talk === opened) rest(code === 1000 ? '' : 'cut', reason); },
       } });
       talk = opened; opening = 0;
@@ -164,7 +166,7 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
   /** Cierra la charla y vuelve a esperar con el micrófono abierto solo en el aparato. */
   function rest(why) {
     clearInterval(tick); if (openedAt) { const used = Math.round((Date.now() - openedAt) / 1000) % TICK_S; if (used) api({ seconds: used }).catch(() => {}); } openedAt = 0;
-    const had = talk, missed = had && !heardUser && !why, wasCalled = called; talk = null; opening = 0; tools_ = 0; called = false; had?.close(); frames.length = 0; gate.clear(); if (missed && !wasCalled) gate.harder();
+    const had = talk, missed = had && !heardUser && !why, wasCalled = called; talk = null; opening = 0; tools_ = 0; owed = 0; called = false; had?.close(); frames.length = 0; gate.clear(); if (missed && !wasCalled) gate.harder();
     if (missed && wasCalled) on.trouble?.('unheard');
     if (why) on.trouble?.(why); on.rest?.(); state('escucha');
   }
@@ -209,6 +211,8 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     watch = setInterval(() => {
       const now = Date.now(); if (context?.state === 'suspended') void context.resume().catch(() => {}); if (deaf || speaking()) alive = Math.max(alive, now); else if (mic && now - alive > DEAD_MS) void revive();
       if (!talk) return;
+      if (!openedAt && now - begun > OPEN_MS) { rest('cut'); return; } // la charla no llegó a abrirse
+      if (owed && !tools_ && !speaking() && now - owed > ANSWER_MS) { if (on.pending?.() === false) { owed = 0; return; } rest(''); on.trouble?.('silent', said); return; } // nunca se queda callado: contesta por otro camino
       if (speaking()) { sounding = true; lastVoice = now; } else if (sounding) { sounding = false; state('escucha'); }
       if (!tools_ && now - lastVoice > QUIET_MS) rest(''); else if (!heardUser && openedAt && now - openedAt > (called ? CALLED_MS : UNHEARD_MS) && !speaking()) rest('');
     }, 200);
@@ -221,6 +225,8 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
   }
   return {
     ask, start, stop, mayStart, wake: () => begin(true),
+    /** Suelta la charla abierta sin apagar el micrófono: la voz se decide al abrirla, así que cambiarla exige abrir otra. */
+    leave() { if (!talk && !opening) return false; heardUser = true; player?.interrupt(); rest(''); return true; },
     /** Janus habla por otro altavoz (saludo, lectura): no debe oírse a sí mismo. */
     deaf(value) { deaf = Boolean(value); frames.length = 0; gate.clear(); },
     tell(text) { if (talk && text) talk.send({ type: 'contextual_update', text }); },

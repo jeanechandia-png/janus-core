@@ -75,8 +75,8 @@ try {
     assert.match(page.headers.get('content-type') || '', /text\/html/);
     const html = await page.text();
     assert.match(html, /JanusGateway/);
-    assert.match(html, /JanusNexo3D/);
-    assert.match(html, /JanusAvatarCatalog/);
+    assert.doesNotMatch(html, /JanusNexo3D|Janus3D|JanusCreatures3D|JanusAvatarCatalog/, 'solo la cabeza dorada; las criaturas son de Kendra');
+    assert.match(html, /JANUS_GIRO/);
   }
   const unauthorizedEvolution = await fetch(`${base}/api/evolution`);
   assert.equal(unauthorizedEvolution.status, 401, 'premortem requiere Founder autenticado');

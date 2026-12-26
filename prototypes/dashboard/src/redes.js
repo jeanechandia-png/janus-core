@@ -32,8 +32,8 @@ function privateSection(path) {
     const now = session(); if (now !== S.session) Object.assign(S, { session: now, data: null, err: '', msg: '', at: 0, busy: false, form: null });
     if (!now || S.busy || (!force && Date.now() - S.at < 60000)) return;
     S.busy = true;
-    try { const res = await fetch(path + (force === 'live' ? '?refresh=1' : ''), { headers: cuentasHeaders(), cache: 'no-store' }); if (!res.ok) throw new Error(); const out = await res.json(); if (now !== session()) return; S.data = out; S.err = ''; }
-    catch (e) { if (now !== session()) return; S.err = rt('No se pudo leer ahora.'); }
+    try { const res = await fetch(path + (force === 'live' ? '?refresh=1' : ''), { headers: cuentasHeaders(), cache: 'no-store' }); if (!res.ok) throw new Error(res.status === 422 ? (await res.json().catch(() => ({}))).error || '' : ''); const out = await res.json(); if (now !== session()) return; S.data = out; S.err = ''; }
+    catch (e) { if (now !== session()) return; S.err = (!(e instanceof TypeError) && !(e instanceof SyntaxError) && e.message) || rt('No se pudo leer ahora.'); }
     S.busy = false; S.at = Date.now(); rerender();
   };
   S.send = async (action, body) => {

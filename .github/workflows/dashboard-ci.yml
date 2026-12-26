@@ -1,12 +1,6 @@
-name: Janus Dashboard A/B · build, 3D rigs y navegación
+name: Janus Dashboard A/B · build, cabeza 3D y navegación
 
 on:
-  push:
-    branches:
-      - chatgpt/janus-nexo-masculino-aprobado-20261104
-    paths:
-      - 'prototypes/dashboard/**'
-      - '.github/workflows/dashboard-ci.yml'
   pull_request:
     paths:
       - 'prototypes/dashboard/**'
@@ -42,7 +36,7 @@ jobs:
           node-version: '22'
       - name: Dependencias originales (sin credenciales)
         run: npm install --no-audit --no-fund
-      - name: Contratos LEGO · avatares Janus y Melanie, cuatro criaturas
+      - name: Una sola figura de Janus; criaturas solo para Kendra
         run: node --test prototypes/dashboard/tests/avatar-catalog.test.cjs
       - name: Seguridad infantil local - ningún mensaje sensible sin filtro ni registro privado literal
         run: node --test prototypes/dashboard/tests/child-evidence-safety.test.cjs prototypes/dashboard/tests/child-conversation-integration.test.cjs
@@ -62,8 +56,7 @@ jobs:
       - name: Compilar y validar JavaScript de pantallas
         run: |
           node --check prototypes/dashboard/lego/janus-avatar-catalog/janus-avatar-catalog.js
-          node --check prototypes/dashboard/lego/janus-nexo-3d/janus-nexo-3d.js
-          node --check prototypes/dashboard/lego/janus-3d/janus-3d.js
+          node --check prototypes/dashboard/lego/janus-activity/janus-activity.js
           node --check prototypes/dashboard/src/avatar.js
           node --check prototypes/dashboard/lego/janus-model-gateway/janus-model-gateway.js
           node --check prototypes/dashboard/tools/serve-with-core.cjs
@@ -90,7 +83,7 @@ jobs:
           export PLAYWRIGHT_MODULE="$PWD/node_modules/playwright" CHROMIUM_PATH="$CHROME_PATH"
           node --import tsx prototypes/dashboard/tests/efecto.mjs b
           SOLO_PORTADA=1 node --import tsx prototypes/dashboard/tests/efecto.mjs a
-      - name: Prueba en Chromium móvil y tablet (NEXO, criaturas, GLB)
+      - name: Cabeza de Janus en teléfono, tablet y computador (emociones, giro, aura)
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright
           SHARP_MODULE: ${{ github.workspace }}/node_modules/sharp
@@ -98,6 +91,14 @@ jobs:
         run: |
           cd prototypes/dashboard
           node tests/e2e-avatar.cjs
+      - name: Dashboard de Jean en claude.ai (datos reales, sin ejemplos, cuatro tamaños)
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright
+        run: |
+          cd prototypes/dashboard
+          for f in lego/janus-en-claude/*.js; do node --check "$f"; done
+          node build.cjs --claude
+          node tests/e2e-en-claude.cjs
       - name: Regresión de maquetación A/B
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright

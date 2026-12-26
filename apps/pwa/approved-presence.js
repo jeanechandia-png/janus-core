@@ -15,20 +15,10 @@ export const APPROVED_REFERENCES = Object.freeze({
       musgo: [744, 45, 288, 328],
       nimbo: [1068, 37, 255, 336]
     }
-  },
-  'nexo-masculino': {
-    sha256: 'fbb0ba9cf9923848600b866a0b31ecc44d17013e627024b7c5b566c09d78aeb1',
-    width: 1535, height: 1024, names: ['nexo-masculino'],
-    crops: { 'nexo-masculino': [128, 5, 613, 1010] }
-  },
-  'nexo-femenino': {
-    sha256: '4d21d78ab32c352a2207aa62043d32b52ef4971eede93051925b8c89b24861b1',
-    width: 1536, height: 1024, names: ['nexo-femenino'],
-    crops: { 'nexo-femenino': [207, 0, 646, 1012] }
   }
 });
 export const JANUS_CHARACTER_IDS = Object.freeze([
-  'lumi', 'bombo', 'musgo', 'nimbo', 'nexo-masculino', 'nexo-femenino'
+  'lumi', 'bombo', 'musgo', 'nimbo'
 ]);
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 const MAX_GLB_BYTES = 15 * 1024 * 1024;
@@ -367,7 +357,7 @@ export function openApprovedStageDialog(id) {
   dialog.showModal();
   void initApprovedPresence();
 }
-export function createApprovedAssetControls({ family = 'kendra' } = {}) {
+export function createApprovedAssetControls() {
   const panel = document.createElement('section');
   panel.className = 'janus-asset-manager';
   const title = document.createElement('h3');
@@ -376,10 +366,10 @@ export function createApprovedAssetControls({ family = 'kendra' } = {}) {
   status.setAttribute('role', 'status');
   status.textContent = 'Se conservan los originales exactos. No se generan ni suben archivos.';
   panel.append(title, status);
-  const keys = family === 'kendra' ? ['kendra'] : ['nexo-masculino', 'nexo-femenino'];
+  const keys = ['kendra'];
   for (const key of keys) {
     const label = document.createElement('label');
-    label.textContent = (key === 'kendra' ? 'Lámina original de Lumi, Bombo, Musgo y Nimbo' : key) + ': ';
+    label.textContent = 'Lámina original de Lumi, Bombo, Musgo y Nimbo' + ': ';
     const input = document.createElement('input');
     input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp';
     input.setAttribute('aria-label', 'Instalar referencia verificada ' + key);
@@ -393,7 +383,7 @@ export function createApprovedAssetControls({ family = 'kendra' } = {}) {
     });
     label.append(input); panel.append(label);
   }
-  for (const id of (family === 'kendra' ? JANUS_CHARACTER_IDS.slice(0,4) : JANUS_CHARACTER_IDS.slice(4))) {
+  for (const id of JANUS_CHARACTER_IDS) {
     const label = document.createElement('label');
     label.textContent = 'Modelo 3D ' + id + ': ';
     const input = document.createElement('input');

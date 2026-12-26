@@ -1,10 +1,10 @@
 'use strict';
 // e2e del espacio de criaturas (GLB), la cara con expresiones y la pasarela de modelo del chat.
-// Uso: PLAYWRIGHT_MODULE=… [DASH_FILE=ruta.html] [SHOTS=carpeta] node tests/e2e-slot.cjs
+// Las criaturas son de Kendra: antes, node build.cjs --kendra. Uso: PLAYWRIGHT_MODULE=… [DASH_FILE=ruta.html] [SHOTS=carpeta] node tests/e2e-slot.cjs
 // WebGL sin GPU: SwiftShader. Tablet (1194×834) y teléfono (430×932).
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path'), fs = require('fs');
-const F = 'file://' + path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
+const F = 'file://' + path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-Kendra-Companero.html'));
 const FIX = (n) => path.join(__dirname, 'fixtures', n + '.glb'), SHOTS = process.env.SHOTS || '';
 const launch = () => chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };

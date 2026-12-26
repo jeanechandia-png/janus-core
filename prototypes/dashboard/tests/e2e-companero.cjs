@@ -1,10 +1,10 @@
 'use strict';
 // e2e del Compañero 3D (la criatura vive dentro de la escena): lección, manipulación, canje 10↔1, vestidor, tienda, mundo, nombre y persistencia.
-// Uso: PLAYWRIGHT_MODULE=… [CHROME_PATH=…] [DASH_FILE=ruta.html] node tests/e2e-companero.cjs
+// Las criaturas son de Kendra: antes, node build.cjs --kendra. Uso: PLAYWRIGHT_MODULE=… [CHROME_PATH=…] [DASH_FILE=ruta.html] node tests/e2e-companero.cjs
 // WebGL sin GPU: SwiftShader (--use-angle=swiftshader). Corre en tablet (1194×834) y teléfono (430×932).
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path');
-const F = 'file://' + path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
+const F = 'file://' + path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-Kendra-Companero.html'));
 const launch = () => chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
 const solve = (q) => { const m = q.match(/(\d+)\s*([+−×÷])\s*(\d+)/); if (!m) return null; const a = +m[1], x = +m[3]; return { '+': a + x, '−': a - x, '×': a * x, '÷': a / x }[m[2]]; };
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };

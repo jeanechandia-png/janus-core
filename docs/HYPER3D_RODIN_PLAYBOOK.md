@@ -1,5 +1,7 @@
 # Hyper3D Rodin → Janus · guía de generación de las seis figuras (24-nov-2026)
 
+> **Superado (26-12-2026):** por orden de Jean, la única figura de Janus es la cabeza dorada (`lego/janus-activity`). Nexo y los demás robots están retirados; las criaturas solo van en la app de Kendra. Lo que sigue se conserva como historia.
+
 Para: Jean (Founder). Objetivo: generar en Rodin las 4 criaturas de Kendra y los 2 robots Nexo, y que lleguen a Janus, a la dashboard de Kendra y a la tuya **subiendo cada archivo una sola vez**.
 
 Etiquetas: **HECHO** (visto o probado), **INFERENCIA**, **RECOMENDACIÓN**, **POR CONFIRMAR**.

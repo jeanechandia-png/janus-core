@@ -1,0 +1,40 @@
+{
+  "piece": "janus-en-claude",
+  "name": "Datos reales del dashboard dentro de claude.ai",
+  "moduleVersion": "1.0.0",
+  "origin": "26 dic 2026, orden de Jean: su dashboard con datos reales y funcional, en arquitectura modular tipo Lego.",
+  "dependencies": [
+    "window.claude: mcp (Gmail, Google Calendar), sample (webSearch, images), speech"
+  ],
+  "datos": [
+    "nucleo.js",
+    "correo.js",
+    "agenda.js",
+    "internet.js",
+    "ofertas.js",
+    "rutas.js"
+  ],
+  "vistas": [
+    "piezas.js",
+    "resumen.js",
+    "portada.js",
+    "pestanas.js",
+    "sala.js",
+    "arranque.js"
+  ],
+  "css": "janus-en-claude.css",
+  "storagePrefix": "janus.ec.",
+  "behaviour": "Los archivos de «datos» leen cada fuente (una lectura a la vez, la última buena se conserva con su hora) y responden a /api/… con la misma forma que JANUS Core. Los de «vistas» los pintan sobre el mismo dashboard. Sin fuente, la pantalla lo dice; nunca rellena con ejemplos.",
+  "security": "Sin claves ni servidor propio. Crear una cita o un borrador espera siempre el toque de Jean. No envía correo. Los datos quedan en el navegador de quien abre la página.",
+  "mounts": [
+    {
+      "product": "JANUS · dashboard de Jean en claude.ai",
+      "file": "build.cjs --claude"
+    }
+  ],
+  "knownLimits": [
+    "La voz oficial (Melanie / Jean) y la casa funcionan en la tablet, no aquí.",
+    "El micrófono depende del navegador; en la app de Claude se dicta con el teclado.",
+    "El clima, las ofertas y las búsquedas salen de Internet por Claude y enseñan su fuente."
+  ]
+}

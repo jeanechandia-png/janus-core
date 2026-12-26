@@ -14,6 +14,11 @@ export interface HourForecast {
   /** Racha máxima de la hora. */
   gustKmh?: number;
   uv?: number;
+  /** Código del estado del cielo (OMM); desde 95, tormenta. */
+  code?: number;
+  visKm?: number;
+  /** Hay luz de día. */
+  day?: boolean;
 }
 
 export interface OutfitAdvice {

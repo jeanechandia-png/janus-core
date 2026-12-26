@@ -305,7 +305,8 @@ function parseSchoolRequest(command: string): SchoolRequest | null {
       label: 'Preparar sesión de estudio',
     };
   }
-  if (/\bjanus school\b|\bescuela de janus\b/.test(text) || /(quiero|necesito|vamos a|empecemos|ayudame a) (aprender|estudiar)|ensename|dame una (leccion|clase)|siguiente (leccion|unidad)|capacitar(me)?|formacion/.test(text)) {
+  // «Enséñame el tiempo» o «los correos» pide verlos; enseñar es «enséñame a…», «algo de…» o un tema del curso.
+  if (/\bjanus school\b|\bescuela de janus\b/.test(text) || /(quiero|necesito|vamos a|empecemos|ayudame a) (aprender|estudiar)|ensename(?=\s+(?:a\b|algo\b|sobre\b|como\b|que es\b|(?:una?|la|otra)\s+(?:leccion|clase)\b)|\s*[.!?]*$)|dame una (leccion|clase)|siguiente (leccion|unidad)|capacitar(me)?|formacion/.test(text) || (/^(?:janus[ ,]+)?ensename\s+(?:git|github|programacion|n8n|automatizacion|ia|inteligencia artificial|seguridad|arquitectura|marketing|html|css|javascript|react)\b/.test(text))) {
     for (const [pattern, lessonId] of LESSON_TOPICS) if (pattern.test(text)) return { action: 'lesson.get', input: { lessonId }, label: 'Lección' };
     return { action: 'lesson.next', input: {}, label: 'Siguiente lección' };
   }

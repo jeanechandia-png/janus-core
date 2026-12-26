@@ -1,0 +1,19 @@
+{
+  "id": "personal-desk",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Lo que se le pide a un asistente cada día: «resumen del día», «¿en qué estamos?», «¿qué está pendiente?», cuentas, gastos e ingresos.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "the words of the order; the module stores nothing",
+  "invariants": [
+    "Imports nothing. The host provides every real figure.",
+    "Never evaluates text as code: only numbers, the four operations, percentages and VAT.",
+    "What Janus cannot do yet is said plainly, with the closest thing it can do."
+  ],
+  "api": "parseDeskIntent · calculate · closedReply",
+  "reuseNotes": "Otro cliente: conectar sus propias fuentes en el anfitrión (véase apps/runtime/desk-runtime.ts)."
+}

@@ -14,7 +14,7 @@ const tempRoot = () => join(mkdtempSync(join(tmpdir(), 'janus-characters-')), 'p
 test('la biblioteca admite un GLB de Rodin como parcial y pendiente de revisión visual', () => {
   const lib = new CharacterLibrary(tempRoot(), { inspector });
   const bytes = glb(doc('rodin-a'));
-  const result = lib.admit({ slot: 'nexo-masculino', bytes, origin: 'hyper3d-rodin' });
+  const result = lib.admit({ slot: 'musgo', bytes, origin: 'hyper3d-rodin' });
   assert.ok(result.ok);
   assert.equal(result.duplicate, false);
   assert.equal(result.entry.tier, 'partial');
@@ -22,7 +22,7 @@ test('la biblioteca admite un GLB de Rodin como parcial y pendiente de revisión
   assert.equal(result.entry.sha256, sha(bytes));
   assert.equal(result.entry.origin, 'hyper3d-rodin');
   assert.ok(result.entry.warnings.some((w) => /static preview/.test(w)));
-  const view = lib.overview().find((item) => item.slot === 'nexo-masculino')!;
+  const view = lib.overview().find((item) => item.slot === 'musgo')!;
   assert.equal(view.active?.sha256, sha(bytes));
   assert.equal(view.servable, undefined, 'nada sin aprobar llega a superficies de menores');
   assert.deepEqual(lib.kidOverview(), []);
@@ -39,7 +39,7 @@ test('rechaza slots ajenos, orígenes desconocidos, GLB corruptos y archivos exc
   assert.ok(!broken.ok && broken.code === 'invalid_model');
   const huge = lib.admit({ slot: 'lumi', bytes: new Uint8Array(CHARACTER_UPLOAD_LIMIT + 1) });
   assert.ok(!huge.ok && huge.code === 'too_large');
-  assert.deepEqual(lib.overview().map((item) => item.versions), [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(lib.overview().map((item) => item.versions), [0, 0, 0, 0]);
 });
 
 test('subida idempotente: el mismo archivo no duplica ni reinicia la aprobación', () => {
@@ -103,15 +103,15 @@ test('adopta los GLB que dejó el comando forge:prepare y rehace un índice dañ
   const root = tempRoot();
   const bytes = glb(doc('staged'));
   const hash = sha(bytes);
-  mkdirSync(join(root, 'nexo-femenino'), { recursive: true });
-  writeFileSync(join(root, 'nexo-femenino', hash + '.glb'), bytes);
-  writeFileSync(join(root, 'nexo-femenino', hash + '.receipt.json'), JSON.stringify({ origin: 'hyper3d-rodin', createdAt: '2026-11-24T10:00:00.000Z' }));
+  mkdirSync(join(root, 'nimbo'), { recursive: true });
+  writeFileSync(join(root, 'nimbo', hash + '.glb'), bytes);
+  writeFileSync(join(root, 'nimbo', hash + '.receipt.json'), JSON.stringify({ origin: 'hyper3d-rodin', createdAt: '2026-11-24T10:00:00.000Z' }));
   const lib = new CharacterLibrary(root, { inspector });
-  assert.equal(lib.overview().find((item) => item.slot === 'nexo-femenino')!.active?.origin, 'hyper3d-rodin');
-  lib.review('nexo-femenino', hash, 'approved');
+  assert.equal(lib.overview().find((item) => item.slot === 'nimbo')!.active?.origin, 'hyper3d-rodin');
+  lib.review('nimbo', hash, 'approved');
   writeFileSync(join(root, 'library-index.json'), '{ esto no es json');
   const recovered = new CharacterLibrary(root, { inspector });
-  const entry = recovered.overview().find((item) => item.slot === 'nexo-femenino')!.active!;
+  const entry = recovered.overview().find((item) => item.slot === 'nimbo')!.active!;
   assert.equal(entry.sha256, hash);
   assert.equal(entry.review, 'pending_visual_review', 'si se pierde el índice, la aprobación vuelve a pedirse');
   assert.ok(readdirSync(root).some((name) => name.startsWith('library-index.json.corrupt-')));
@@ -121,7 +121,7 @@ test('se niega a guardar activos privados dentro del repositorio público', () =
   const repo = mkdtempSync(join(tmpdir(), 'janus-repo-'));
   assert.throws(() => new CharacterLibrary(join(repo, 'assets'), { inspector, repositoryRoot: repo }), /public JANUS repository/);
   assert.equal(existsSync(join(repo, 'assets')), false);
-  assert.equal(CHARACTER_SLOTS.length, 6);
+  assert.equal(CHARACTER_SLOTS.length, 4);
 });
 
 test('la lista de personajes y el tope de tamaño no se desincronizan de 3D Forge', () => {

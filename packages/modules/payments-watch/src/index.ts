@@ -174,6 +174,7 @@ export function parsePaymentIntent(text: string, today: string): PaymentIntent |
     return { type: 'set', service: service.id, next, ...(cost ? { amountMinor: parseMoney(cost[1] ?? cost[4])!, currency: /dol|\$|usd/.test(cost[2] ?? cost[3]!) ? 'USD' as const : 'EUR' as const } : {}) };
   }
   if (service && /^(cuando|que dia|cuanto)\b.*\b(pag|cobra|vence|renueva)/.test(said)) return { type: 'list', service: service.id };
+  if (/^(que|cuales|dime|cuando)\b.{0,20}\b(pagos|suscripciones|facturas|recibos)\b(?!.*\b(clientes?|cobrar)\b)/.test(said)) return { type: 'list' };
   if (/^(que|cuanto)\b.*\b(tengo|hay|me toca|debo|falta)\b.*\bpagar\b|\b(proximos|mis) pagos\b|\bmis suscripciones\b|\bpagos (pendientes|del mes|de este mes)\b/.test(said)) return { type: 'list' };
   return null;
 }

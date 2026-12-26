@@ -32,9 +32,7 @@ function speakText(t) {
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false;
     void escSay(t); return true;
   }
-  try { if (!('speechSynthesis' in window) || onCore()) return false; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-ES'; u.rate = 1.02;
-    u.onstart = () => { if (window.Janus3D) Janus3D.state.talking = true; }; u.onend = u.onerror = () => { if (window.Janus3D) Janus3D.state.talking = false; };
-    speechSynthesis.speak(u); return true; } catch (e) { return false; }
+  return false; // Janus solo habla con sus dos voces oficiales: nunca con la voz genérica del aparato.
 }
 function speakBriefing(full) {
   const M = model(), X = derived(M), B = janusBriefing(M, X);

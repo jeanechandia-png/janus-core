@@ -1,5 +1,7 @@
 # JANUS — Biblioteca de personajes 3D y guía Hyper3D · 24 noviembre 2026
 
+> **Superado (26-12-2026):** por orden de Jean, la única figura de Janus es la cabeza dorada (`lego/janus-activity`). Nexo y los demás robots están retirados; las criaturas solo van en la app de Kendra. Lo que sigue se conserva como historia.
+
 Rama `claude/biblioteca-3d-hyper3d` desde `origin/main` 44f1c6c5832650cc7afc528b0ed465e416b01aa8. Repositorio único `jeanechandia-png/janus-core`.
 
 ## Qué se pidió y qué quedó

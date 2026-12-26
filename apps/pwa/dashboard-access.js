@@ -1,12 +1,10 @@
 import { mountAppInstall } from './app-install.js';
-import { mountAssistantVoiceControls, selectFounderFigure, selectedFounderFigure } from './assistant-voice.js';
+import { mountAssistantVoiceControls } from './assistant-voice.js';
 import './knowledge-review.js';
 import { currentLanguage, mountLanguageButtons, uiLabel } from './language-buttons.js';
 import { authFailure, authHeaders, autoEntryAllowed, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
-import { createApprovedStage, createApprovedAssetControls, hasApprovedCharacterMotion, initApprovedPresence, openApprovedStageDialog } from './approved-presence.js';
-import { configureCharacterSync, createCharacterLibraryPanel, syncCharacters } from './character-sync.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 import { mountFounderHomeData } from './founder-home-data.js';
 import { mountFounderAgenda } from './founder-agenda.js';
@@ -82,37 +80,6 @@ install.type = 'button';
 install.textContent = uiLabel('founder', 'install');
 install.setAttribute('data-app-install', '');
 accessList.append(install);
-// La figura es solo el aspecto. La voz se elige aparte, en «Voz de Janus»: cambiar de robot nunca cambia quién habla.
-const nexoChoice = selectedFounderFigure;
-const robot = document.createElement('button');
-robot.type = 'button'; robot.textContent = 'JANUS 02 NEXO · 3D';
-robot.addEventListener('click', () => {
-  menu.open = false;
-  const dialog = document.createElement('dialog'); dialog.className = 'janus-3d-dialog';
-  const title = document.createElement('h2'); title.textContent = 'JANUS · 02 NEXO';
-  const close = document.createElement('button'); close.type = 'button'; close.textContent = uiLabel('founder', 'closeRobot');
-  close.addEventListener('click', () => dialog.close());
-  const choices = document.createElement('div'); choices.className = 'janus-nexo-choice';
-  const stage = document.createElement('div');
-  let selected = nexoChoice();
-  const paint = () => {
-    title.textContent = selected === 'nexo-femenino' ? 'MELANIE · NEXO' : 'JANUS · 02 NEXO';
-    choices.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.nexo === selected)));
-    stage.replaceChildren(createApprovedStage(selected));
-  };
-  for (const [id,label] of [['nexo-masculino','Janus NEXO'],['nexo-femenino','Melanie NEXO']]) {
-    const button = document.createElement('button'); button.type = 'button'; button.dataset.nexo = id; button.textContent = label;
-    button.addEventListener('click', () => { selectFounderFigure(id); selected = nexoChoice(); paint(); });
-    choices.append(button);
-  }
-  dialog.append(title, choices, stage); paint();
-  if (sessionToken()) dialog.append(createApprovedAssetControls({ family: 'janus' }), createCharacterLibraryPanel({ openStage: openApprovedStageDialog }));
-  dialog.append(close);
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.append(dialog); dialog.showModal();
-  void initApprovedPresence();
-});
-accessList.append(robot);
 // Recordatorios: la agenda propia del Core; los mismos que se crean hablando con Janus.
 const agenda = mountFounderAgenda();
 const reminders = document.createElement('button');
@@ -222,27 +189,6 @@ function lookForFounder() {
   })();
   return faceLooking;
 }
-// Tocar a Janus en la portada empieza a hablar con él (data-act="hablar"); su aspecto 3D se abre desde ☰.
-configureCharacterSync({ audience: 'founder', headers: authHeaders });
-const FOUNDER_NEXO_MOTION = ['idle', 'saluda', 'habla'];
-function mountFounderNexo() {
-  const button = document.querySelector('[data-founder-robot]');
-  if (!button) return;
-  const id = nexoChoice();
-  const current = button.querySelector('.janus-founder-nexo-stage');
-  if (!hasApprovedCharacterMotion(id, FOUNDER_NEXO_MOTION)) { current?.remove(); return; }
-  if (current?.dataset.character === id) return;
-  current?.remove();
-  const stage = createApprovedStage(id, { requiredClips: FOUNDER_NEXO_MOTION, embed: true });
-  stage.classList.add('janus-founder-nexo-stage');
-  stage.setAttribute('aria-hidden', 'true');
-  button.append(stage);
-}
-window.addEventListener('janus:characters-changed', mountFounderNexo);
-window.addEventListener('janus:voice-profile', mountFounderNexo);
-window.addEventListener('janus:founder-figure', mountFounderNexo);
-document.addEventListener('janus:founder-session-changed', () => { mountFounderNexo(); void initApprovedPresence().then(() => syncCharacters()); });
-if (sessionToken()) void initApprovedPresence();
 const status = document.createElement('span');
 status.setAttribute('role', 'status');
 status.className = 'janus-access-status';
@@ -431,7 +377,7 @@ function mountTeamCard() {
 }
 const app = document.getElementById('app');
 if (app) {
-  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry(); mountFounderNexo(); }).observe(app, { childList: true, subtree: true });
+  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry();}).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
   mountTeamCard();
   void checkFounderEntry().then(autoEnterFounder);

@@ -2,12 +2,12 @@ import { authHeaders, sessionToken } from './founder-session.js';
 import { PcmTtsPlayer } from './pcm-tts-player.js';
 
 // Melanie es la voz oficial del ecosistema y la predeterminada; la de Jean, la alternativa masculina.
-const STORAGE = 'janus.assistant.voice.official', FIGURE = 'janus.founder.figure', REPAIRED = 'janus.assistant.voice.repaired';
-// Hasta el 24-12-2026, elegir el robot masculino u oír la muestra de Jean cambiaba también la voz sin decirlo. Se devuelve Melanie una sola vez
-// y se conserva la figura; desde ahora la voz solo cambia en «Voz de Janus».
+const STORAGE = 'janus.assistant.voice.official', REPAIRED = 'janus.assistant.voice.repaired';
+// Hasta el 24-12-2026, oír la muestra de Jean cambiaba también la voz sin decirlo. Se devuelve Melanie una sola vez;
+// desde ahora la voz solo cambia en «Voz de Janus».
 try {
   if (!localStorage.getItem(REPAIRED)) {
-    if (localStorage.getItem(STORAGE) === 'janus') { localStorage.setItem(FIGURE, 'nexo-masculino'); localStorage.removeItem(STORAGE); }
+    if (localStorage.getItem(STORAGE) === 'janus') localStorage.removeItem(STORAGE);
     localStorage.setItem(REPAIRED, '1');
   }
 } catch { /* sin persistencia: Melanie es la predeterminada */ }
@@ -16,15 +16,6 @@ let pending;
 let playbackProfile = null;
 export function selectedAssistantVoice() {
   try { return localStorage.getItem(STORAGE) === 'janus' ? 'janus' : 'melanie'; } catch { return 'melanie'; }
-}
-export function selectedFounderFigure() {
-  try { const id = localStorage.getItem(FIGURE); if (id === 'nexo-masculino' || id === 'nexo-femenino') return id; } catch { /* sin persistencia */ }
-  return selectedAssistantVoice() === 'melanie' ? 'nexo-femenino' : 'nexo-masculino';
-}
-export function selectFounderFigure(id) {
-  if (id !== 'nexo-masculino' && id !== 'nexo-femenino') throw new Error('Figura no válida.');
-  try { localStorage.setItem(FIGURE, id); } catch { /* sin persistencia */ }
-  dispatchEvent(new CustomEvent('janus:founder-figure', { detail: { id } }));
 }
 export function selectAssistantVoice(profile) {
   if (profile !== 'janus' && profile !== 'melanie') throw new Error('Perfil de voz no válido.');
@@ -35,7 +26,7 @@ export function selectAssistantVoice(profile) {
 export function stopAssistantVoice() { pending?.abort(); pending = null; playbackProfile = null; player.interrupt(); }
 export function playingAssistantCharacter() {
   if (!sessionToken() || !playbackProfile || !player.isPlaying()) return null;
-  return selectedFounderFigure(); // mueve la boca la figura que se ve, suene la voz que suene
+  return 'janus'; // solo hay una figura: la cabeza dorada, suene la voz que suene
 }
 export async function speakAssistant(text, only, keep) {
   if (!sessionToken()) throw new Error('Entre como Founder antes de usar su voz.');
@@ -62,14 +53,14 @@ export async function speakAssistant(text, only, keep) {
 // Janus solo habla con sus voces oficiales. Si fallan, reintenta una vez y, si no, calla y dice por qué en pantalla:
 // nunca con la voz genérica del aparato, que parecía otro asistente.
 // keep: frase fija (el saludo); se guarda en el dispositivo y no vuelve a gastar letras.
-export async function speakOfficial(text, { keep = false } = {}) {
+export async function speakOfficial(text, { keep = false, only } = {}) {
   if (!sessionToken()) return 'none';
   for (let turn = 0; turn < 2; turn += 1) {
-    try { return await speakAssistant(text, undefined, keep) ? 'official' : 'stopped'; }
+    try { return await speakAssistant(text, only, keep) ? 'official' : 'stopped'; }
     catch (error) {
       if (error?.name === 'AbortError') return 'stopped';
       if (turn === 0) { await new Promise(resolve => setTimeout(resolve, 900)); continue; }
-      document.dispatchEvent(new CustomEvent('janus:voice-failed', { detail: { profile: selectedAssistantVoice(), message: error?.message || '' } }));
+      document.dispatchEvent(new CustomEvent('janus:voice-failed', { detail: { profile: only || selectedAssistantVoice(), message: error?.message || '' } }));
     }
   }
   return 'none';
@@ -103,7 +94,7 @@ export function mountAssistantVoiceControls(host) {
   addEventListener('janus:voice-profile', refresh);
   addEventListener('pagehide', stopAssistantVoice);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopAssistantVoice(); });
-  window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, playingCharacter: playingAssistantCharacter, level: () => player.level() };
+  window.JanusAssistantVoice = { speak: speakAssistant, say: speakOfficial, stop: stopAssistantVoice, selected: selectedAssistantVoice, select: selectAssistantVoice, playingCharacter: playingAssistantCharacter, level: () => player.level() };
   // Sin la clave de voz Janus hablaría con la voz del aparato: la portada lo dice y ofrece conectarla.
   const check = async () => {
     if (!sessionToken()) return;
