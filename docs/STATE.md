@@ -5,9 +5,13 @@
 - Pieza nueva `packages/modules/scheduled-orders` con `apps/runtime/scheduled-orders-runtime.ts`: «todas las noches a las 11 apaga las luces», «apaga la tele en 20 minutos», «todas las mañanas a las 8 dime el tiempo». Se ven y se quitan hablando. Cada orden avanza a su próxima fecha antes de cumplirse; con más de 15 minutos de retraso no se cumple y se avisa. Casa, tiempo y correo (solo lectura). Guardado cifrado.
 - «Pon mi voz», «habla con la voz de Melanie», «quiero escuchar mi voz» y «¿cómo cambio de voz?», por voz o texto. En plena charla la voz cambia al momento, también al tocar el botón: antes seguía la anterior hasta cerrar la charla.
 - «A la una de la noche» son las 01:00, no las 13:00.
+- Tareas hablando o escribiendo, pieza `lego/janus-tareas`: «apunta como tarea…», «¿qué tareas tengo?», «tarea hecha…». Con hora se vuelve un aviso. La lista vive en cada aparato.
+- Janus nunca se queda callado: si el servicio de voz no contesta en 10 s, responde por otro camino, sin repetir una orden ya hecha. Una orden larga avisa a los 15 s y dice el resultado al terminar. Con dos ventanas abiertas escucha solo la última. Si el navegador exige un toque, lo pide.
+- «Enséñame el tiempo» abre el clima; antes devolvía una lección del curso.
+- La cabeza, en un equipo lento, llega al gesto a tiempo, no congela un parpadeo y no pierde la cara mientras gira.
 **(b) Verificado:** `scheduled-orders.test.ts`, `ecosystem-runtime.test.ts`, `janus-live.test.ts` y `janus-vivo-browser.mjs`. Además, una orden real por el Core con casa simulada se cumplió a su minuto.
 **No comprobado:** aparatos y voces reales en la tablet.
-**(c) Siguiente:** encargos por voz, delegar cambios de código y la matriz completa de instrucciones.
+**(c) Siguiente:** delegar cambios de código y la matriz completa de instrucciones.
 
 ## 26-dic-2026 · Dashboard de Jean con datos reales, una sola cabeza y el mismo producto en teléfono, tablet y computador
 

@@ -160,7 +160,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   }
 
   /* ---- Fotogramas del giro ---- */
-  const IMGS = {}; let base = null;
+  const IMGS = {}; let base = null, baseG = 0;
   const grado = (a) => { const g = Math.abs(a); return g <= 30 ? Math.round(g) : Math.min(180, Math.round(g / 3) * 3); };
   function foto(g) {
     const src = (root.JANUS_GIRO || {})[g]; if (!src) return null;
@@ -171,7 +171,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   function pinta(el, st, f, yaw) {
     const cv = el.firstElementChild, css = el.clientWidth; if (!cv || !css) return;
     const S = Math.min(512, Math.max(64, Math.round(css * Math.min(3, root.devicePixelRatio || 1)))), a = vuelta(yaw), g = grado(a), im = foto(g) || base; if (!im) return;
-    if (foto(g)) base = im;
+    if (foto(g)) { base = im; baseG = g; } // mientras carga el ángulo exacto se enseña el último, con su gesto
     const firma = [S, g * Math.sign(a || 1), f.glow, f.furia, f.furia > .02 ? Math.sin(now() / 40) : 0, ...Object.values(f.l), ...Object.values(f.r), ...Object.values(f.m)].map((v) => Math.round(v * 400)).join(); if (st.firma === firma && st.im === im) return;
     st.firma = firma; st.im = im; if (cv.width !== S) cv.width = cv.height = S; const c = cv.getContext('2d');
     c.clearRect(0, 0, S, S); c.imageSmoothingQuality = 'high'; c.save(); if (a < 0) { c.translate(S, 0); c.scale(-1, 1); } c.drawImage(im, 0, 0, S, S); c.restore();
@@ -179,7 +179,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
       const w = c.createRadialGradient(S * .5, S * .6, S * .16, S * .5, S * .58, S * .52), l = f.furia * (.42 + .12 * Math.sin(now() / 47) * Math.sin(now() / 131)); w.addColorStop(0, 'rgba(255,120,20,0)'); w.addColorStop(1, 'rgba(255,150,40,' + l.toFixed(3) + ')');
       c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = w; c.fillRect(0, 0, S, S); c.restore();
     }
-    if (im === foto(g)) pintaCara(c, f, Math.sign(a) * g * Math.PI / 180, S);
+    pintaCara(c, f, Math.sign(a) * baseG * Math.PI / 180, S);
   }
   const mezcla = (p, q, k, km) => { const o = { l: {}, r: {}, m: {} }; for (const s of ['l', 'r']) for (const n in q[s]) o[s][n] = mix(p[s][n], q[s][n], k); for (const n in q.m) o.m[n] = mix(p.m[n], q.m[n], n === 'open' || n === 'up' ? km : k); for (const n of ['yaw', 'nod', 'tilt', 'glow', 'furia']) o[n] = mix(p[n], q[n], k * .55); return o; };
   const quieto = () => { try { return root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
@@ -187,6 +187,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
     const heads = root.document.querySelectorAll('.jh3'), t = now(); if (!heads.length) { root.clearInterval(H.timer); H.timer = 0; return; }
     if (root.document.hidden) return;
     const falta = t - (H.at || t), dt = Math.min(120, falta) || 40; H.at = t; // `falta`: lo que ha pasado de verdad desde la imagen anterior
+    if (falta > 200) { H.blink = 0; H.next = t + 2200; } // con imágenes tan espaciadas un parpadeo se quedaría congelado
     if (t > H.next) { H.blink = t + 130; H.next = t + 2200 + Math.random() * 3200; if (Math.random() < .18) H.next = t + 330; }
     if (t > H.look.next) { const mira = Math.random() < .55; H.look = { x: mira ? 0 : (Math.random() - .5) * .11, y: mira ? 0 : (Math.random() - .5) * .07, next: t + 900 + Math.random() * 2600 }; }
     // Giro: el dedo manda; al soltar sigue con su impulso y vuelve por el camino corto a mirarte.
