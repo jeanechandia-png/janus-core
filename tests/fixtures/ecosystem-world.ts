@@ -14,6 +14,13 @@ export function ecosystemWorld(product: Partial<EcosystemProduct> = {}) {
     const bearer = new Headers(init.headers).get('authorization') ?? '', secret = new Headers(init.headers).get('x-api-key') ?? '';
     if (/mala/.test(bearer + secret)) return json({ error: { message: 'bad key' } }, 401);
     if (url.host === 'openapi.tuyaeu.com') {
+      // Clave única de tuya.ai: las mismas rutas que publican sus repositorios oficiales.
+      if (url.pathname.startsWith('/v1.0/end-user/')) {
+        if (new Headers(init?.headers).get('authorization') !== 'Bearer sk-EUfixtureclave01') return json({ success: false, code: 1010 });
+        if (url.pathname.endsWith('/devices/all')) return json({ success: true, result: { devices: [{ device_id: 'a1', name: 'Luz terraza', category: 'dj', online: true }, { device_id: 'a2', name: 'Lamp 2', category: 'dj', online: true }] } });
+        if (url.pathname.endsWith('/model')) return json({ success: true, result: { model: JSON.stringify({ services: [{ properties: [{ code: 'switch_led', accessMode: 'rw', typeSpec: { type: 'bool' } }] }] }) } });
+        return json({ success: true, result: {} });
+      }
       if (path === '/v1.0/token') return json(new Headers(init.headers).get('client_id') === 'accesodeprueba01' ? { success: true, result: { access_token: 't', expire_time: 7200 } } : { success: false, code: 1004 });
       if (path.endsWith('/functions')) return json({ success: true, result: { functions: [{ code: 'switch_led', values: '{}' }] } });
       return json({ success: true, result: { devices: [{ id: 'l1', name: 'Luz terraza', category: 'dj', online: true, status: [{ code: 'switch_led', value: true }] }], has_more: false } });

@@ -65,8 +65,8 @@ const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string
   { id: 'meta', name: 'Facebook e Instagram', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Explorador de la API Graph → elige tu app → añade los permisos pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish → genera la clave y marca tus páginas → abre el depurador y toca «Extend Access Token» → copia esa.' },
   { id: 'threads', name: 'Threads', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Necesitas una app de Meta con el caso de uso de Threads y tu cuenta aceptada como probadora. En el Explorador de la API Graph elige «threads.com», marca threads_basic, threads_manage_insights y threads_content_publish, y genera la clave. La clave secreta de Threads está en los ajustes de esa app.',
     fields: [{ name: 'key', label: 'Clave generada', secret: true }, { name: 'account', label: 'Clave secreta de Threads de tu app', secret: true }] },
-  { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://platform.tuya.com/cloud', steps: 'Tuya → Cloud → Create Cloud Project, centro de datos «Central Europe». En Devices → Link App Account, escanea el código QR con la app Smart Life. Las dos claves están en Overview.',
-    fields: [{ name: 'account', label: 'Access ID' }, { name: 'key', label: 'Access Secret', secret: true }] },
+  { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://tuya.ai/', steps: 'En tuya.ai entra con «Get started» y la misma cuenta de la app donde están tus aparatos (Smart Life o Tuya Smart); luego «More» → «API key management», crea la clave y pégala aquí. Es gratuita y empieza por «sk-».',
+    fields: [{ name: 'key', label: 'Clave de Tuya', secret: true }, { name: 'account', label: 'Access ID (solo si usas un proyecto de Tuya)', optional: true }] },
   { id: 'tv', name: 'Tele Samsung', gives: 'La tele, su barra de sonido y la entrada de la PlayStation.', steps: 'Enciende la tele y ten su mando a mano: preguntará si permites el acceso. Elige «Permitir».', action: 'Buscar la tele',
     fields: [{ name: 'input', label: 'HDMI de la PlayStation, del 1 al 4 (si lo sabes)', optional: true }, { name: 'host', label: 'Dirección IP de la tele (solo si no la encuentra)', optional: true }] },
 ];
@@ -220,8 +220,11 @@ export class EcosystemRuntime {
       await this.options.storeToken('vercel', key); return { message: 'Vercel conectado.', restart: false };
     }
     if (id === 'home') {
-      const clientId = text('account'); if (!/^[a-z0-9]{10,64}$/i.test(clientId)) throw new Error('Falta el Access ID, o no está completo.');
-      const home = await homeSetup(), found = await home.connectTuya({ clientId, secret: key, known: home.readInventory(home.homePaths().inventory), fetchImpl: this.fetchImpl });
+      const clientId = text('account'), home = await homeSetup(), single = home.isTuyaKey(key);
+      if (!single && key.startsWith('sk-')) throw new Error('Esa clave no es de una región de Tuya que Janus conozca. Cópiala otra vez entera.');
+      if (!single && !clientId) throw new Error('Esa no es la clave de tuya.ai: empieza por «sk-». Si usas un proyecto de Tuya, falta el Access ID.');
+      if (!single && !/^[a-z0-9]{10,64}$/i.test(clientId)) throw new Error('El Access ID no está completo.');
+      const known = home.readInventory(home.homePaths().inventory), found = await (single ? home.connectTuyaKey({ key, known, fetchImpl: this.fetchImpl }) : home.connectTuya({ clientId, secret: key, known, fetchImpl: this.fetchImpl }));
       home.saveHome(found);
       return { message: `Casa conectada: ${found.devices.length} ${found.devices.length === 1 ? 'aparato' : 'aparatos'}. ${found.devices.map((item) => item.name).join(', ')}.`, restart: true };
     }
@@ -258,6 +261,7 @@ export class EcosystemRuntime {
 
 interface HomeSetup {
   homePaths: () => { inventory: string }; readInventory: (file: string) => unknown[]; saveHome: (found: object) => void;
+  isTuyaKey: (key: string) => boolean; connectTuyaKey: (input: Record<string, unknown>) => Promise<{ devices: Array<{ name: string }> }>;
   connectTuya: (input: Record<string, unknown>) => Promise<{ devices: Array<{ name: string }> }>; connectTv: (input: Record<string, unknown>) => Promise<object>;
 }
 /** El mismo alta de la casa que en Termux; se carga solo al usarla. */

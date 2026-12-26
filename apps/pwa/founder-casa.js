@@ -4,9 +4,9 @@ import { currentLanguage } from './language-buttons.js';
 
 const T = {
   es: { live: 'EN VIVO', unlinked: 'SIN CONECTAR', signin: 'Toca «Identificarme» para ver tu casa.', none: 'Tu casa todavía no está conectada.', link: 'Conectar mi casa', wait: 'Comprobando…', on: 'encendido', off: 'apagado', gone: 'sin conexión', linked: 'conectado', see: 'Ver', turnOn: 'Encender', turnOff: 'Apagar',
-    fail: 'No pude hacerlo ahora.', say: 'También puedes decírselo a Janus: «apaga la luz de la terraza», «pon la calefacción a 21», «sube el volumen de la tele».', up: 'Más', down: 'Menos', mute: 'Silencio', count: (n, t) => `${n} de ${t} encendidos`, cam: 'Cámara en directo', close: 'Cerrar', camFail: 'Este navegador no puede mostrar la imagen de la cámara.', empty: 'Sin órdenes en esta sesión.' },
+    fail: 'No pude hacerlo ahora.', say: 'También puedes decírselo a Janus: «apaga la luz de la terraza», «pon la calefacción a 21», «sube el volumen de la tele».', up: 'Más', down: 'Menos', mute: 'Silencio', count: (n, t) => `${n} de ${t} encendidos`, cam: 'Cámara en directo', close: 'Cerrar', camFail: 'Este navegador no puede mostrar la imagen de la cámara.', photo: 'Foto de este momento. Tuya la descifra en su nube para enseñártela; Janus no la guarda.', empty: 'Sin órdenes en esta sesión.' },
   nl: { live: 'LIVE', unlinked: 'NIET VERBONDEN', signin: 'Tik op “Inloggen” om je huis te zien.', none: 'Je huis is nog niet verbonden.', link: 'Mijn huis verbinden', wait: 'Controleren…', on: 'aan', off: 'uit', gone: 'geen verbinding', linked: 'verbonden', see: 'Bekijken', turnOn: 'Aan', turnOff: 'Uit',
-    fail: 'Dat lukt nu niet.', say: 'Je kunt het Janus ook zeggen (in het Spaans): “apaga la luz de la terraza”.', up: 'Harder', down: 'Zachter', mute: 'Dempen', count: (n, t) => `${n} van ${t} aan`, cam: 'Live camera', close: 'Sluiten', camFail: 'Deze browser kan het camerabeeld niet tonen.', empty: 'Nog geen opdrachten in deze sessie.' },
+    fail: 'Dat lukt nu niet.', say: 'Je kunt het Janus ook zeggen (in het Spaans): “apaga la luz de la terraza”.', up: 'Harder', down: 'Zachter', mute: 'Dempen', count: (n, t) => `${n} van ${t} aan`, cam: 'Live camera', close: 'Sluiten', camFail: 'Deze browser kan het camerabeeld niet tonen.', photo: 'Foto van dit moment. Tuya ontsleutelt hem in de cloud; Janus bewaart hem niet.', empty: 'Nog geen opdrachten in deze sessie.' },
 };
 const tr = () => T[currentLanguage('founder')] || T.es;
 const comma = (value) => String(value).replace('.', ',');
@@ -51,11 +51,11 @@ export function mountFounderCasa() {
   async function camera(device) {
     if (busy) return; busy = true; notice = tr().wait; stamp++; paint();
     try {
-      const { url } = await call({ id: device.id, camera: true }), t = tr();
-      const video = el('video', { autoplay: true, muted: true, controls: true, playsInline: true, src: url }), text = el('p', { textContent: '' });
-      const dialog = el('dialog', { className: 'jcasa-cam', 'aria-label': t.cam }, el('strong', { textContent: device.name }), video, text, el('button', { type: 'button', className: 'btn2', textContent: t.close, onclick: () => dialog.close() }));
-      video.addEventListener('error', () => { text.textContent = t.camFail; });
-      dialog.addEventListener('close', () => { video.removeAttribute('src'); video.load(); dialog.remove(); });
+      const { url, type } = await call({ id: device.id, camera: true }), t = tr(), photo = type === 'photo';
+      const view = photo ? el('img', { src: url, alt: `${t.cam}: ${device.name}` }) : el('video', { autoplay: true, muted: true, controls: true, playsInline: true, src: url }), text = el('p', { textContent: photo ? t.photo : '' });
+      const dialog = el('dialog', { className: 'jcasa-cam', 'aria-label': t.cam }, el('strong', { textContent: device.name }), view, text, el('button', { type: 'button', className: 'btn2', textContent: t.close, onclick: () => dialog.close() }));
+      view.addEventListener('error', () => { text.textContent = t.camFail; });
+      dialog.addEventListener('close', () => { view.removeAttribute('src'); view.load?.(); dialog.remove(); });
       document.body.append(dialog); dialog.showModal(); notice = '';
     } catch (error) { notice = error.message; }
     busy = false; stamp++; paint();
