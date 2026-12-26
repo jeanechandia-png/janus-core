@@ -152,6 +152,7 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   const strong = cut.take(/^\s*[¿¡]?\s*(?:(?:por favor|puedes|quiero que|necesito que)[ ,]+)?(?:me\s+|nos\s+)?(?:recuerda|recuerde|recuerdes|recordar)(me|nos|le|les)?\b/);
   const weak = strong ? null
     : cut.take(/^\s*(?:pon|crea|haz|programa|anade|agrega|apunta|anota)(me|nos|le)?\s+(?:un\s+|una\s+|el\s+)?(?:nuevo\s+|nueva\s+)?(?:recordatorio|aviso|alarma)\b/)
+      ?? cut.take(/^\s*(?:apunta|anota|anade|agrega)(me|nos|le)?\s+(?:como|en|a)\s+(?:mis\s+)?tareas?\s*[:,]?/) // con hora, una tarea es un aviso
       ?? cut.take(/^\s*(?:avisa|agenda|apunta|anota|programa)(me|nos|le)?\b/);
   if (!strong && !weak) return null;
   // «Recuérdame qué dijimos», «recuérdame cuál es…» son preguntas, no avisos.

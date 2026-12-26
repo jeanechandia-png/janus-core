@@ -149,6 +149,7 @@ function reply(pid, text, voice, tray) {
   list.push(msg);
   const pantalla = !atts.length && ordenPantalla(text);
   if (pantalla) { list.push({ who: 'ja', t: pantallaDicho(pantalla), at: hhmm(), via: 'Janus' }); saveState(); setTimeout(() => abrirPantalla(pantalla), 30); return; }
+  const tarea = !atts.length && ordenTarea(text); if (tarea) { list.push({ who: 'ja', t: tarea, at: hhmm(), via: 'Janus' }); saveState(); return; }
   const voz = !atts.length && ordenVoz(text);
   if (voz) { list.push({ who: 'ja', t: vozDicho(voz), at: hhmm(), via: 'Janus' }); saveState(); if (voz.type !== 'info') setTimeout(() => void vozHaz(voz), 0); return; }
   UI.js = 'pensando'; saveState(); clearSim();

@@ -1,0 +1,9 @@
+{
+  "id": "janus-tareas",
+  "version": "1.0.0",
+  "summary": "Tareas por voz o texto: apuntar, ver, marcar hecha y quitar.",
+  "files": ["janus-tareas.js"],
+  "api": "JanusTareas.parse(frase) -> { type: 'add'|'list'|'done'|'remove', text?, query? } | null · JanusTareas.find(tareas, frase)",
+  "dependencies": [],
+  "stores": "nothing (the host keeps the list)"
+}

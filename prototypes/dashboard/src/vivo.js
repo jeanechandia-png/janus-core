@@ -74,6 +74,7 @@ function vivo() {
     tools: {
       janus: async ({ orden }) => {
         const nav = ordenPantalla(orden); if (nav) { abrirPantalla(nav); return 'Pantalla abierta.'; }
+        const tarea = ordenTarea(orden); if (tarea) return tarea;
         const voz = ordenVoz(orden); if (voz?.type === 'info') return vozDicho(voz); if (voz) { push({ who: 'ja', t: vozDicho(voz), via: escT('voz', 'stem') }); setTimeout(() => void vozHaz(voz), 0); return 'Hecho: ya suena la voz pedida. No digas nada más.'; }
         const work = JanusGateway.ask({ messages: [{ role: 'user', content: String(orden || '') }], inputMode: 'voice' }), r = await Promise.race([work, new Promise((ok) => setTimeout(ok, 40000))]);
         if (!r) { void work.then((x) => { if (x.text) push({ who: 'ja', t: x.text, via: x.label }); }); return 'Sigue en marcha. El resultado saldrá escrito en la conversación en cuanto termine.'; }

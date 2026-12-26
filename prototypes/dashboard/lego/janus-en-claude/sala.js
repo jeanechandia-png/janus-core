@@ -44,6 +44,7 @@ reply = function (pid, text, voice, tray) {
   const list = chatsOf(pid), atts = tray && typeof JanusAttach !== 'undefined' ? JanusAttach.take() : [], msg = { who: 'me', t: text, at: hhmm(), v: !!voice };
   if (atts.length) { msg.att = atts.map(JanusAttach.meta); ATT_MODEL.set(msg, atts); } list.push(msg);
   const screen = !atts.length && ordenPantalla(text); if (screen && !/^[*!]/.test(PANTALLAS[screen])) { ecPush(list, { t: pantallaDicho(screen) }); setTimeout(() => abrirPantalla(screen), 30); return; }
+  const tarea = !atts.length && ordenTarea(text); if (tarea) { ecPush(list, { t: tarea }); return; }
   const voz = !atts.length && ordenVoz(text); if (voz) { if (voz.type === 'set') SALA_ACTS.voiceSet(voz.id); ecPush(list, { t: voz.type === 'set' ? 'Elegida: ' + vozDe(voz.id) + '. Aquí te contesto por escrito; se oye en Janus, en tu tablet.' : 'Aquí te contesto por escrito. Las voces, la tuya y la de Melanie, se oyen en Janus, en tu tablet.' }); return; }
   UI.js = 'pensando'; saveState(); void ecAnswer(pid, list, ++EC.turn);
 };
