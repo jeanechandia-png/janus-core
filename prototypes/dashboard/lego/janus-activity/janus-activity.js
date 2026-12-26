@@ -186,13 +186,13 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   function paintHeads() {
     const heads = root.document.querySelectorAll('.jh3'), t = now(); if (!heads.length) { root.clearInterval(H.timer); H.timer = 0; return; }
     if (root.document.hidden) return;
-    const falta = t - (H.at || t), dt = Math.min(120, falta) || 40; H.at = t; // `falta`: lo que ha pasado de verdad desde la imagen anterior
+    const falta = t - (H.at || t), dt = Math.min(120, falta) || 40, pasado = Math.min(1500, falta) || 40; H.at = t; // con `pasado` la vuelta tarda lo mismo en un equipo lento; `falta`: lo que ha pasado de verdad desde la imagen anterior
     if (falta > 200) { H.blink = 0; H.next = t + 2200; } // con imágenes tan espaciadas un parpadeo se quedaría congelado
     if (t > H.next) { H.blink = t + 130; H.next = t + 2200 + Math.random() * 3200; if (Math.random() < .18) H.next = t + 330; }
     if (t > H.look.next) { const mira = Math.random() < .55; H.look = { x: mira ? 0 : (Math.random() - .5) * .11, y: mira ? 0 : (Math.random() - .5) * .07, next: t + 900 + Math.random() * 2600 }; }
     // Giro: el dedo manda; al soltar sigue con su impulso y vuelve por el camino corto a mirarte.
     if (H.turn) { const paso = Math.sign(H.turn) * Math.min(Math.abs(H.turn), dt * .30 * clamp(Math.abs(H.turn) / 70, .22, 1)); H.free += paso; H.turn -= paso; if (Math.abs(H.turn) < .4) { H.turn = 0; H.free = vuelta(H.free); } }
-    else if (!H.drag) { if (Math.abs(H.vel) > .02) { H.free += H.vel * dt; H.vel *= Math.exp(-dt / 420); H.back = t + 900; } else { H.vel = 0; if (t > (H.back || 0)) { H.free = vuelta(H.free); H.free *= Math.exp(-dt / 260); if (Math.abs(H.free) < .3) H.free = 0; } } }
+    else if (!H.drag) { if (Math.abs(H.vel) > .02) { const roce = Math.exp(-pasado / 420); H.free += H.vel * 420 * (1 - roce); H.vel *= roce; H.back = t + 900; } else { H.vel = 0; if (t > (H.back || 0)) { H.free = vuelta(H.free); H.free *= Math.exp(-pasado / 260); if (Math.abs(H.free) < .3) H.free = 0; } } }
     heads.forEach((el) => {
       if (!el.clientWidth || el.checkVisibility?.({ visibilityProperty: true }) === false) return;
       const state = el.closest('[data-js]')?.getAttribute('data-js') || 'listo', g = gesto(state, t, H), f = cara(state, t, H); let st = H.seen.get(el);

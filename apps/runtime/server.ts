@@ -56,6 +56,8 @@ import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.j
 import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
 import { ErrandsRuntime } from './errands-runtime.js';
+import { DeskRuntime } from './desk-runtime.js';
+import { parseDeskIntent } from '../../packages/modules/personal-desk/src/index.js';
 import { parseErrand } from '../../packages/modules/claude-delegation/src/index.js';
 import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
 import { PlansRuntime } from './plans-runtime.js';
@@ -3046,6 +3048,7 @@ function appendGovernanceDecision(input: {
 
 /** Lo que Janus todavía no sabe hacer, dicho en claro. `chat: true` avisa a la pantalla: con Internet lo contesta conversando. */
 const UNSUPPORTED_REPLY = 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.';
+const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para noticias, traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
 
 /** «Actualízate»: por voz o por escrito, sin abrir Termux. */
 function updateSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
@@ -3086,7 +3089,7 @@ function demoSteps(command: string): JanusStep[] {
       run: async ({ emit, checkpoint }) => {
         await checkpoint();
         await emit('artifact.updated', 'Todavía no sé hacer esta tarea', {
-          preview: UNSUPPORTED_REPLY,
+          preview: modelGateway ? UNSUPPORTED_REPLY : NEEDS_MODEL_REPLY,
           chat: true,
           direct: true,
         });
@@ -3408,6 +3411,7 @@ const scheduledRunners: ScheduledRunner[] = [
     run: async (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); if (!home) throw new Error('ese aparato ya no está conectado.'); const done = await runHomeOrder(home); return { ok: done.ok !== false && home.type !== 'ask' && home.type !== 'unconnected', text: done.message }; } },
   { id: 'weather', can: (order, asked) => asked && weather.intent(order) !== null, run: async (order) => ({ ok: true, text: await weather.answer(weather.intent(order)!) }) },
   { id: 'mail', can: (order, asked) => asked && mail.intent(order)?.type === 'list', run: async (order) => ({ ok: true, text: await mail.answer(mail.intent(order)!) }) },
+  { id: 'desk', can: (order, asked) => { const type = parseDeskIntent(order)?.type; return type === 'brief' || (asked && (type === 'work' || type === 'pending')); }, run: async (order) => ({ ok: true, text: await desk.answer(parseDeskIntent(order)!) }) },
 ];
 const scheduledOrders = new ScheduledOrdersRuntime({
   ...privateSetting('scheduled-orders'),
@@ -3420,6 +3424,60 @@ const scheduledOrders = new ScheduledOrdersRuntime({
 const sweepScheduled = () => { void scheduledOrders.sweep().catch((error: unknown) => console.warn(`Programadas: ${error instanceof Error ? error.message.slice(0, 160) : 'error'}`)); };
 setTimeout(sweepScheduled, 8_000).unref();
 setInterval(sweepScheduled, 15_000).unref();
+
+/* ── La mesa del dueño: resumen, proyectos, pendientes, cuentas y gastos dichos ── */
+const SPOKEN_ACCOUNTS: ReadonlyArray<readonly [RegExp, string]> = [[/gasolin|diesel|parking|aparcam|tren|taxi|vuelo|viaje|peaje|billete/i, '6600'], [/hosting|dominio|software|suscripci|claude|chatgpt|netlify|elevenlabs|google/i, '6100'], [/publicidad|anuncio|marketing|campa/i, '6200'], [/tel[eé]fono|internet|oficina|papel|tinta|impresora/i, '6500']];
+const euroText = (minor: number): string => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(minor / 100);
+const desk = new DeskRuntime({
+  weather: async () => (weather.home() ? await weather.answer({ day: 0, rain: false }) : null),
+  agenda: async () => {
+    const now = localDateTime(new Date().toISOString(), timeZone); if (calendars.sources().length) await freshCalendars();
+    const own = agendaForOwner(store.listWorkAgendaItems('founder').map(agendaOpen), 'founder').filter((item) => item.kind === 'reminder' && !item.done && item.date <= now.date).map((item) => ({ time: item.date < now.date ? '' : item.time ?? '', text: item.date < now.date ? `${item.text} (atrasado)` : item.text }));
+    const events = calendars.sources().length ? calendars.events(now.date, now.date).filter((item) => item.end > Date.now()).map((item) => ({ time: item.time ?? '', text: item.title })) : [];
+    return [...own, ...events].sort((a, b) => a.time.localeCompare(b.time)).map((item) => `${item.time ? `a las ${item.time}, ` : ''}${item.text}`);
+  },
+  mail: () => mail.summary(),
+  payments: () => payments.soon(7),
+  approvals: () => approvalQueue.pending().map((item) => item.label),
+  projects: () => store.listProjectWorkspaces().filter((project) => project.status === 'active').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((project) => project.name),
+  products: () => ecosystem.summary(),
+  errands: () => errands.recent(),
+  scheduled: () => scheduledOrders.list().map((item) => item.order),
+  missing: () => { const on = (id: string) => ecosystem.connections().find((item) => item.id === id)?.connected; return [...(on('mail') ? [] : ['correo']), ...(on('google') || on('iphone') ? [] : ['calendario']), ...(on('home') ? [] : ['casa']), ...(weather.home() ? [] : ['ubicación para el tiempo'])]; },
+  money: ({ kind, amountMinor, what }) => {
+    const today = amsterdamToday(), account = kind === 'income' ? undefined : SPOKEN_ACCOUNTS.find(([pattern]) => pattern.test(what))?.[1];
+    const entry = createJournalEntry({ id: `je_${randomUUID()}`, date: today, description: what || (kind === 'income' ? 'Ingreso' : 'Gasto'), currency: 'EUR', lines: quickLines({ kind, amountMinor, vatBasisPoints: 0, ...(account ? { category: account } : {}) }), verified: false, source: `voice:${kind}`, createdAt: new Date().toISOString(), createdBy: 'founder' }, booksChart());
+    store.appendBooksEntrySealed(entry.id, entry.date, entry.createdAt, sealBooks(entry));
+    return `Apuntado en las cuentas de la empresa: ${kind === 'income' ? 'ingreso' : 'gasto'} de ${euroText(amountMinor)}${what ? `, ${what}` : ''}, sin IVA separado. Si no era de la empresa, di «anula el último apunte».`;
+  },
+  undoMoney: () => {
+    const entries = loadBooksEntries(), gone = new Set(entries.map((entry) => entry.reverses).filter(Boolean)), last = entries.filter((entry) => entry.source?.startsWith('voice:') && !gone.has(entry.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).at(-1);
+    if (!last) return 'No hay ningún apunte dicho por voz que anular.';
+    const back = reverseEntry(last, { id: `je_${randomUUID()}`, date: last.date, createdAt: new Date().toISOString(), reason: 'Anulado por su dueño', createdBy: 'founder' }, booksChart());
+    store.appendBooksEntrySealed(back.id, back.date, back.createdAt, sealBooks(back));
+    return `Anulado: ${last.description}.`;
+  },
+  spent: (kind, period) => {
+    const today = amsterdamToday(), year = Number(today.slice(0, 4)), month = Number(today.slice(5, 7)), pad = (value: number) => String(value).padStart(2, '0');
+    const before = month === 1 ? `${year - 1}-12` : `${year}-${pad(month - 1)}`, from = period === 'year' ? `${year}-01-01` : period === 'month' ? `${today.slice(0, 7)}-01` : `${before}-01`;
+    const to = period === 'last-month' ? new Date(Date.UTC(Number(before.slice(0, 4)), Number(before.slice(5)), 0)).toISOString().slice(0, 10) : today;
+    const report = incomeStatement(loadBooksEntries(), booksChart(), { from, to, currency: 'EUR' }), name = { month: 'este mes', 'last-month': 'el mes pasado', year: 'este año' }[period];
+    const total = kind === 'income' ? report.revenue.totalMinor + report.otherIncome.totalMinor : report.directCosts.totalMinor + report.operatingExpenses.totalMinor + report.financial.totalMinor;
+    return report.evidence.entries ? `En las cuentas de la empresa, ${name}: ${euroText(Math.abs(total))} de ${kind === 'income' ? 'ingresos' : 'gastos'} apuntados. Solo cuento lo que está apuntado en Janus.` : `No hay nada apuntado en las cuentas ${period === 'last-month' ? 'del mes pasado' : `de ${name}`}. Dime, por ejemplo: «apunta un gasto de 20 euros en gasolina».`;
+  },
+});
+/** `closed`: lo que todavía no puede hacer. Va después de la casa, las redes y los productos, por si alguna de esas piezas sí sabe. */
+function deskSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined, closed: boolean): JanusStep[] | null {
+  const intent = parseDeskIntent(command); if (!intent || (intent.type === 'closed') !== closed) return null;
+  return [{ id: 'desk', label: 'Tu mesa', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const open = intent.type === 'say' || intent.type === 'closed';
+    const reply = !open && !principal ? 'Para eso necesito que te identifiques primero en este dispositivo.'
+      : !open && (principal!.role !== 'founder_director' || runLearners.has(runId)) ? 'Eso solo lo abro cuando me habla su dueño.'
+        : await desk.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude mirarlo ahora.'));
+    await emit('artifact.updated', reply, { preview: reply, direct: true });
+  } }];
+}
 
 /** Órdenes con hora: «todas las noches a las 11 apaga las luces». Solo el dueño las pone, las ve o las quita. */
 function scheduledSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
@@ -4156,6 +4214,7 @@ function startRun(
           ?? updateSteps(said, runId, who)
           ?? selfSteps(said, runId, who)
           ?? errandSteps(said, runId, who, true)
+          ?? deskSteps(said, runId, who, false)
           ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
@@ -4164,6 +4223,7 @@ function startRun(
           ?? reminderSteps(said, runId, who)
           ?? homeSteps(said, runId, who)
           ?? ecosystemSteps(said, runId, who)
+          ?? deskSteps(said, runId, who, true)
           ?? errandSteps(said, runId, who, false)
           ?? fileSteps(said, runId, who, [])
           ?? (await fileFollowUpSteps(said, runId, who))

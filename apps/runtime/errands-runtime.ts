@@ -14,6 +14,7 @@ export class ErrandsRuntime {
   private list(): Errand[] {
     try { const saved = JSON.parse(this.options.load() ?? '[]') as unknown; return Array.isArray(saved) ? saved.filter((item): item is Errand => typeof item?.text === 'string' && typeof item?.at === 'string') : []; } catch { return []; }
   }
+  recent(): string[] { return this.list().slice(-3).reverse().map((item) => item.text.slice(0, 90)); }
   async stored(): Promise<RoutineLink | null> { try { const raw = await this.options.link(); if (!raw) return null; const { url, token } = JSON.parse(raw) as RoutineLink; return parseRoutineLink(url, token); } catch { return null; } }
 
   async answer(intent: ErrandIntent, say: (text: string) => Promise<void>, approve: (label: string) => Promise<{ approved: boolean; status: string }>): Promise<string> {

@@ -2,7 +2,15 @@
  * La misma lista de «Prioridades»: se apunta, se repasa, se marca hecha y se quita con una frase. Vive en este aparato.
  * Con dos tareas parecidas no elige: pregunta cuál. */
 const tareasVivas = () => ST.newFollow.filter((f) => !(ST.follow[f.id] || {}).done);
+/* El volumen de su voz vive en el reproductor (pcm-tts-player.js); donde Janus no suena, no se promete nada. */
+function ordenVolumen(text) {
+  const player = window.JanusVolume, o = !player || typeof JanusVolumen === 'undefined' ? null : JanusVolumen.parse(text, window.JanusTvLinked === true); if (!o) return '';
+  const before = player.get(), now = JanusVolumen.apply(o, before); player.set(now);
+  if (o.type === 'ask') return 'Mi voz está al ' + now + ' %.';
+  return now === before ? 'Ya estoy al ' + (now >= JanusVolumen.MAX ? 'máximo. Si aún me oyes bajo, sube el volumen con los botones de la tablet.' : 'mínimo.') : 'Mi voz, al ' + now + ' %.';
+}
 function ordenTarea(text) {
+  const vol = ordenVolumen(text); if (vol) return vol;
   const o = typeof JanusTareas === 'undefined' ? null : JanusTareas.parse(text); if (!o) return '';
   const open = tareasVivas(), names = (l) => l.map((t) => '«' + t.x + '»').join(', ');
   if (o.type === 'add') {

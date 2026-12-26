@@ -110,6 +110,13 @@ export class EcosystemRuntime {
     };
   }
 
+  /** Para el resumen hablado: cuántos responden y lo último que se publicó. */
+  async summary(): Promise<{ total: number; down: string[]; last: string | null }> {
+    await this.snapshot();
+    const last = this.history.filter((item) => item.published).at(-1), name = (id: string) => this.products.find((product) => product.id === id)?.name ?? id;
+    return { total: this.products.length, down: this.products.filter((product) => this.checks.get(product.id)?.up === false).map((product) => product.name), last: last ? `${name(last.productId)}, ${last.at.slice(8, 10)}/${last.at.slice(5, 7)}` : null };
+  }
+
   connections(): Array<Record<string, unknown>> {
     return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'claude' ? this.options.configured('claude-routine') : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
   }
@@ -122,7 +129,7 @@ export class EcosystemRuntime {
       const line = (product: EcosystemProduct) => { const check = this.checks.get(product.id)!; return check.up ? `${product.name}: en línea.` : `${product.name}: no responde${check.status ? ` (error ${check.status})` : ''}.`; };
       const down = list.filter((product) => !this.checks.get(product.id)!.up);
       if (order.productId) return line(list[0]!) + (down.length ? '' : ` ${list[0]!.url}`);
-      return down.length ? `${list.length - down.length} de ${list.length} en línea. ${down.map(line).join(' ')}` : `Tus ${list.length} productos están en línea: ${list.map((product) => product.name).join(', ')}.`;
+      return down.length ? `${list.length - down.length} de ${list.length} en línea. ${down.map(line).join(' ')}` : list.length === 1 ? `Tu producto está en línea: ${list[0]!.name}.` : `Tus ${list.length} productos están en línea: ${list.map((product) => product.name).join(', ')}.`;
     }
     const product = this.products.find((item) => item.id === order.productId)!;
     if (order.type === 'open') return `${product.name}: ${product.url}`;

@@ -33,6 +33,8 @@ export function parsePlansIntent(command: string): PlansIntent | null {
   const text = command.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, ' ').replace(/^\s*(?:(?:hola|oye|hey)\s+)?(?:janus\s+)?/, '').replace(/\s+/g, ' ').trim();
   const kid = '(?:con|para) (?:mi hija|la nina|la peque|mi nina|ella)', what = '(?:planes|actividades|festivales|fiestas|eventos|cosas)';
   if (new RegExp(`^(?:busca|buscame|encuentra) (?:nuev[ao]s )?${what}(?: \\w+){0,3} ${kid}(?: .{0,40})?$`).test(text)) return { type: 'search' };
+  const when = '(?:el |este |esta )?(?:fin de semana|finde|sabado|domingo|vacaciones)';
+  if (new RegExp(`^(?:(?:dime |busca |que )?(?:unos |algunos )?${what}(?: (?:hay|tenemos))? (?:para|de|en) ${when}|que (?:hago|hacemos|podemos hacer|puedo hacer|se puede hacer|hay)(?: para hacer)? ${when})$`).test(text)) return { type: 'list' };
   return new RegExp(`^(?:que ${what}(?: \\w+){0,3} ${kid}|(?:dime |ensename )?(?:los )?planes ${kid}|que (?:hago|hacemos|podemos hacer|puedo hacer) ${kid})(?: .{0,40})?$`).test(text) ? { type: 'list' } : null;
 }
 

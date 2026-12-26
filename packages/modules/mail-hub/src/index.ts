@@ -85,7 +85,7 @@ export function parseMailIntent(text: string): MailIntent | null {
   const rule = said.match(/^(?:avisame (?:de|con|si llegan?|cuando lleguen?)(?: los| un)? correos? de|pon(?:me)? (?:los correos de|como prioritarios? a|como prioritarios? los correos de)|marca como prioritarios? (?:a|los correos de)) (.{3,60}?)(?: (?:como|en) (?:la lista )?prioritari[oa]s?)?$/);
   if (rule) return { type: 'prioritize', value: rule[1]!.replace(/\.$/, '') };
   if (/\b(prioritari\w*|importantes?|pendientes?|sin (responder|respuesta|atender)|seguimiento|belangrijke?)\b/.test(said)) return { type: 'list', scope: 'priority' };
-  if (/\b(tengo|hay|nuevos?|llegado|llego|leer|leeme|lee|dime|ver|mira|muestra\w*|ensena\w*|revisa|resumen|sin leer|ultimos?|nieuwe|heb ik)\b/.test(said)) return { type: 'list', scope: 'new' };
+  if (/\b(tengo|hay|nuevos?|llegado|llego|leer|leeme|lee|dime|ver|mira|muestra\w*|ensena\w*|revisa|resum\w*|sin leer|ultimos?|nieuwe|heb ik)\b/.test(said)) return { type: 'list', scope: 'new' };
   return null;
 }
 

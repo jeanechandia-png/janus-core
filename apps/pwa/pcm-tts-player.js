@@ -20,6 +20,16 @@ export function parsePcmMimeType(mimeType) {
   return { sampleRate, channels, format };
 }
 
+/** Volumen de la voz de Janus en este aparato, en tanto por ciento. Uno solo para la conversación y para las respuestas leídas. */
+const outputs = new Set();
+const stored = () => { try { const value = Number(localStorage.getItem('janus-volume')); return value >= 20 && value <= 200 ? value : 100; } catch { return 100; } };
+let percent = stored();
+export const voiceVolume = {
+  get: () => percent,
+  set(value) { percent = Math.min(200, Math.max(20, Math.round(value))); try { localStorage.setItem('janus-volume', String(percent)); } catch { /* sin almacenamiento: vale para esta visita */ } for (const gain of outputs) gain.gain.value = percent / 100; },
+};
+globalThis.JanusVolume = voiceVolume;
+
 export class PcmTtsPlayer {
   constructor(options = {}) {
     this.audioContextFactory = options.audioContextFactory ?? (() => {
@@ -61,7 +71,7 @@ export class PcmTtsPlayer {
 
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    source.connect(this.output(context));
     const startAt = Math.max(context.currentTime + 0.015, this.nextStartTime);
     source.start(startAt);
     this.nextStartTime = startAt + buffer.duration;
@@ -70,6 +80,17 @@ export class PcmTtsPlayer {
     for (let from = 0; from < samples.length; from += step) { let sum = 0; const to = Math.min(samples.length, from + step); for (let i = from; i < to; i += 1) sum += samples[i] * samples[i]; loud.push(Math.sqrt(sum / (to - from))); }
     this.sources.set(source, { startAt, endAt: this.nextStartTime, loud });
     source.onended = () => this.sources.delete(source);
+  }
+
+  /** Salida común con el volumen elegido. El limitador evita que una voz subida suene rota. */
+  output(context) {
+    if (this.out?.context === context) return this.out.node;
+    if (typeof context.createGain !== 'function' || typeof context.createDynamicsCompressor !== 'function') return context.destination;
+    if (this.out) outputs.delete(this.out.node);
+    const node = context.createGain(), limit = context.createDynamicsCompressor();
+    limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
+    node.gain.value = percent / 100; node.connect(limit); limit.connect(context.destination); outputs.add(node); this.out = { context, node };
+    return node;
   }
 
   isPlaying() {
@@ -111,6 +132,7 @@ export class PcmTtsPlayer {
     this.interrupt();
     const context = this.context;
     this.context = null;
+    if (this.out) { outputs.delete(this.out.node); this.out = null; }
     if (context && context.state !== 'closed') await context.close().catch(() => undefined);
   }
 

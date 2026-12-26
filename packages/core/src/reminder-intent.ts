@@ -110,7 +110,7 @@ export function spokenDays(command: string, today: string): { from: string; days
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function parseReminderIntent(command: string, context: ReminderIntentContext): ReminderIntent | null {
-  const input = command.normalize('NFC').replace(/\s+/g, ' ').trim();
+  const input = command.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/^([¿¡\s]*(?:(?:oye|hola|ok|vale)[ ,]+)?(?:janus\b[\s,.:]*)?)(?:despi[eé]rtame|lev[aá]ntame)\b(.*)$/i, (_all, lead: string, rest: string) => `${lead}pon una alarma${/\b(?:tarde|noche|am|pm|en|dentro)\b|de la ma[nñ]ana/i.test(rest) ? rest : rest.replace(/\ba las? \S+(?: y (?:media|cuarto)| menos cuarto)?/i, '$& de la mañana')}`);
   if (!input || input.length > 600) return null;
   const kid = fold(context.kidName?.trim() || 'Kendra');
   const cut = new Cutter(input);

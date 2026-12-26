@@ -123,7 +123,7 @@ test('runtime full-duplex path carries PCM through local STT, run execution, saf
 
     assert.equal(ttsRequests.length, 1);
     assert.deepEqual(ttsRequests[0], {
-      text: 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.',
+      text: 'Eso todavía no lo sé hacer solo. Para noticias, traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en el menú, Conexiones.',
       voiceId: 'janus-e2e',
       language: 'Auto',
     });

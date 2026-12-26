@@ -8,6 +8,9 @@
 - Tareas hablando o escribiendo, pieza `lego/janus-tareas`: «apunta como tarea…», «¿qué tareas tengo?», «tarea hecha…». Con hora se vuelve un aviso. La lista vive en cada aparato.
 - Janus nunca se queda callado: si el servicio de voz no contesta en 10 s, responde por otro camino, sin repetir una orden ya hecha. Una orden larga avisa a los 15 s y dice el resultado al terminar. Con dos ventanas abiertas escucha solo la última. Si el navegador exige un toque, lo pide.
 - Encargos a Claude Code, pieza `packages/modules/claude-delegation`: «dile a Claude que…», «desarrolla…», «¿qué le he encargado a Claude?». Se conecta una vez en ☰ → Conexiones → Claude Code (dirección y clave de una rutina suya). Siempre pide el visto bueno en pantalla, sale una sola vez y deja el enlace. Función experimental de Anthropic; probada con un servicio simulado, no con la rutina real.
+- La mesa del dueño, pieza `packages/modules/personal-desk` + `apps/runtime/desk-runtime.ts`: «resumen del día», «¿en qué estamos?», «¿qué está pendiente?», cuentas, «apunta un gasto de…», «¿cuánto he gastado este mes?», «anula el último apunte». Lo que aún no puede (llamar, WhatsApp, música) lo dice y ofrece lo más cercano. El resumen también se puede programar.
+- Volumen de su voz, pieza `lego/janus-volumen`: «habla más alto», «volumen al 50». Con tele conectada, «sube el volumen» es de la tele.
+- Matriz completa de lo que debe hacer, hace y le falta: [2026-12-26-que-hace-janus.md](research/2026-12-26-que-hace-janus.md).
 - «Enséñame el tiempo» abre el clima; antes devolvía una lección del curso.
 - La cabeza, en un equipo lento, llega al gesto a tiempo, no congela un parpadeo y no pierde la cara mientras gira.
 **(b) Verificado:** `scheduled-orders.test.ts`, `ecosystem-runtime.test.ts`, `janus-live.test.ts` y `janus-vivo-browser.mjs`. Además, una orden real por el Core con casa simulada se cumplió a su minuto.

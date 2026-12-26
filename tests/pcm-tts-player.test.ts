@@ -128,3 +128,12 @@ test('el personaje solo se activa durante audio real programado y se detiene al 
   player.interrupt();
   assert.equal(player.isPlaying(), false, 'el avatar para al interrumpir');
 });
+
+test('el volumen de la voz es uno solo, se guarda entre 20 y 200 y se aplica a lo que ya suena', async () => {
+  const { voiceVolume } = await import(moduleUrl); const context = new FakeAudioContext() as any;
+  const gain = { gain: { value: 1 }, connect() {} }; context.createGain = () => gain;
+  context.createDynamicsCompressor = () => ({ threshold: {}, knee: {}, ratio: {}, attack: {}, release: {}, connect() {} });
+  const player = new PcmTtsPlayer({ audioContextFactory: () => context });
+  voiceVolume.set(150); await player.enqueue(new Int16Array(240).buffer, 'audio/pcm;rate=24000;channels=1;format=s16le');
+  assert.equal(gain.gain.value, 1.5); voiceVolume.set(50); assert.equal(gain.gain.value, 0.5); voiceVolume.set(900); assert.equal(voiceVolume.get(), 200); voiceVolume.set(100); await player.close();
+});

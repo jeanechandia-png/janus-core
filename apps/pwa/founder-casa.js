@@ -33,6 +33,7 @@ export function mountFounderCasa() {
     const response = await fetch('/api/home', { method: body ? 'POST' : 'GET', cache: 'no-store', headers: { ...authHeaders(), ...(body ? { 'content-type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(25000) });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.ok !== true) throw new Error(response.status === 502 && result.error ? result.error : tr().fail);
+    if (Array.isArray(result.devices)) window.JanusTvLinked = result.devices.some((device) => device.kind === 'tv'); // «sube el volumen» es de la tele si hay una
     return result;
   }
   async function load() {
