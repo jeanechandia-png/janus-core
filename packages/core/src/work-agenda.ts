@@ -26,7 +26,9 @@ export interface WorkAgendaItem {
   /** Zona horaria IANA del dispositivo que lo creó: los avisos saltan a la hora local de la persona. */
   timeZone?: string;
   /** Se repite: al pasar el día, el mismo elemento avanza a la fecha siguiente. */
-  repeat?: 'daily' | 'weekly';
+  repeat?: 'daily' | 'weekly' | 'monthly';
+  /** Solo con «cada mes»: el día pedido (1–31). En los meses más cortos vale su último día. */
+  repeatDay?: number;
   done: boolean;
   createdAt: string;
   updatedAt: string;
@@ -58,7 +60,9 @@ export function validateWorkAgendaItem(item: WorkAgendaItem): WorkAgendaItem {
   if (item.time !== undefined && !TIME.test(item.time)) throw new Error('agenda time is invalid');
   if (item.endTime !== undefined && !TIME.test(item.endTime)) throw new Error('agenda end time is invalid');
   if (item.time && item.endTime && item.endTime <= item.time) throw new Error('agenda end time must be after start');
-  if (item.repeat !== undefined && item.repeat !== 'daily' && item.repeat !== 'weekly') throw new Error('agenda repeat is invalid');
+  if (item.repeat !== undefined && item.repeat !== 'daily' && item.repeat !== 'weekly' && item.repeat !== 'monthly') throw new Error('agenda repeat is invalid');
+  const repeatDay = item.repeat === 'monthly' ? item.repeatDay ?? Number(item.date.slice(8)) : undefined;
+  if (repeatDay !== undefined && !(Number.isInteger(repeatDay) && repeatDay >= 1 && repeatDay <= 31)) throw new Error('agenda repeat day is invalid');
   const text = item.text.trim();
   if (item.kind === 'reminder' && !text) throw new Error('agenda text is required');
   if (text.length > WORK_AGENDA_TEXT_MAX) throw new Error('agenda text is too long');
@@ -82,6 +86,7 @@ export function validateWorkAgendaItem(item: WorkAgendaItem): WorkAgendaItem {
     ...(item.projectId ? { projectId: item.projectId } : {}),
     ...(validTimeZone(item.timeZone) ? { timeZone: item.timeZone } : {}),
     ...(item.repeat ? { repeat: item.repeat } : {}),
+    ...(repeatDay ? { repeatDay } : {}),
     done: item.done === true,
     createdAt: new Date(item.createdAt).toISOString(),
     updatedAt: new Date(item.updatedAt).toISOString(),

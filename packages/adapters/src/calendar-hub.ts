@@ -10,7 +10,7 @@ import ICAL from 'ical.js';
  */
 export type CalendarSource = 'google' | 'iphone';
 export interface CalendarEvent { title: string; date: string; time?: string; endTime?: string; start: number; end: number; source: CalendarSource; routine: boolean }
-export interface CalendarReminder { id: string; text: string; date: string; time?: string; repeat?: 'daily' | 'weekly'; timeZone?: string; done?: boolean }
+export interface CalendarReminder { id: string; text: string; date: string; time?: string; repeat?: 'daily' | 'weekly' | 'monthly'; repeatDay?: number; timeZone?: string; done?: boolean }
 
 const DAY = 86_400_000;
 const MAX_BYTES = 12_000_000;
@@ -96,6 +96,8 @@ function fold(line: string): string {
   for (const char of line) { if (Buffer.byteLength(row + char) > 73) { out.push(row); row = ' '; } row += char; }
   return [...out, row].join('\r\n');
 }
+/** El 31 en un mes de 30 es su último día: se piden los candidatos y se toma el mayor que exista. */
+const monthRule = (day: number): string => day <= 28 ? `;BYMONTHDAY=${day}` : `;BYMONTHDAY=${[28, 29, 30, 31].filter((one) => one <= day).join(',')};BYSETPOS=-1`;
 export function reminderCalendar(item: CalendarReminder, zone: string, now = Date.now()): string {
   const tz = item.timeZone && knownZone(item.timeZone) ? item.timeZone : zone, time = item.time ?? '09:00', local = Boolean(item.repeat) && CET_ZONES.has(tz);
   const text = item.text.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
@@ -103,7 +105,7 @@ export function reminderCalendar(item: CalendarReminder, zone: string, now = Dat
     ...(local ? ['BEGIN:VTIMEZONE', `TZID:${tz}`, ...CET, 'END:VTIMEZONE'] : []),
     'BEGIN:VEVENT', `UID:${item.id}@janus`, `DTSTAMP:${compact(now)}`,
     local ? `DTSTART;TZID=${tz}:${item.date.replaceAll('-', '')}T${time.replace(':', '')}00` : `DTSTART:${compact(zonedInstant(item.date, time, tz))}`,
-    'DURATION:PT15M', ...(item.repeat ? [`RRULE:FREQ=${item.repeat.toUpperCase()}`] : []), `SUMMARY:${text}`, 'TRANSP:TRANSPARENT',
+    'DURATION:PT15M', ...(item.repeat ? [`RRULE:FREQ=${item.repeat.toUpperCase()}${item.repeat === 'monthly' ? monthRule(item.repeatDay ?? Number(item.date.slice(8))) : ''}`] : []), `SUMMARY:${text}`, 'TRANSP:TRANSPARENT',
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
 
@@ -309,7 +311,7 @@ export class CalendarHub {
       if (passed) { keep.add(item.id); continue; } // ya sonó: queda como historial
       if (item.done) continue;
       // Lo que se repite avanza de fecha solo; el aviso del iPhone ya se repite, así que la fecha no cuenta como cambio.
-      const when = item.repeat === 'daily' ? 'daily' : item.repeat === 'weekly' ? `weekly${new Date(`${item.date}T00:00:00Z`).getUTCDay()}` : item.date;
+      const when = item.repeat === 'daily' ? 'daily' : item.repeat === 'weekly' ? `weekly${new Date(`${item.date}T00:00:00Z`).getUTCDay()}` : item.repeat === 'monthly' ? `monthly${item.repeatDay ?? item.date.slice(8)}` : item.date;
       wanted.set(item.id, { item, mark: createHash('sha256').update([item.id, when, item.time ?? '', item.timeZone ?? '', item.text].join('\0')).digest('hex').slice(0, 24) });
     }
     const add = [...wanted].filter(([id, { mark }]) => this.sent[id] !== mark), drop = Object.keys(this.sent).filter((id) => !wanted.has(id) && !keep.has(id));

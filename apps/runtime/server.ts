@@ -1572,7 +1572,7 @@ function rollRepeatingReminders(): void {
     if (!item.repeat) continue;
     const today = localDateTime(nowIso, item.timeZone ?? timeZone).date;
     if (item.date >= today) continue;
-    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1)), done: false, updatedAt: nowIso });
+    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1), item.repeatDay), done: false, updatedAt: nowIso });
   }
 }
 const addLocalDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -3221,6 +3221,7 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
   const pending = () => agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
     .filter((item) => item.kind === 'reminder' && !item.done);
   if (intent.type === 'incomplete') {
+    if (intent.reason === 'month-day') return '¿Qué día del mes? Por ejemplo: «recuérdame el día 1 de cada mes pagar el seguro».';
     if (intent.reason === 'past') return 'Esa hora ya pasó. Dime otra fecha u hora y lo apunto.';
     return intent.reason === 'when' ? '¿Para cuándo? Dímelo con día u hora, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».'
       : '¿Qué quieres que te recuerde? Dímelo completo, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».';
@@ -3262,12 +3263,12 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
     const at = new Date().toISOString();
     store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({
       id: `ag_${randomUUID()}`, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
-      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), done: false, createdAt: at, updatedAt: at,
+      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), ...(intent.repeatDay ? { repeatDay: intent.repeatDay } : {}), done: false, createdAt: at, updatedAt: at,
     }))); calendarChanged();
   }
   if (forKid) handleKidRoute.addTutorAgendaItem({ title: intent.text.slice(0, 80), date: intent.date, time: intent.time, kind: 'recordatorio' });
   const where = { self: '', kid: ' en la agenda de Kendra', both: ' en tu agenda y en la de Kendra' }[intent.audience];
-  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : '';
+  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : intent.repeat === 'monthly' ? 'cada mes, empezando ' : '';
   return `Apuntado${where}: «${intent.text}», ${repeat}${reminderWhen(intent.date, intent.time, now.date)}.`
     + (intent.assumedTime ? ' La hora la he supuesto; si no es esa, dímelo.' : '')
     + (intent.audience !== 'kid' && principal.role === 'founder_director' && calendars.sources().includes('iphone') ? ' También te avisará el iPhone.'
@@ -8756,7 +8757,7 @@ const server = createServer(async (request, response) => {
       if (!existing && (text('kind') ?? 'reminder') === 'reminder' && /^\s*recu[eé]rd/i.test(text('text') ?? '')) {
         const local = localDateTime(now, timeZone);
         const phrase = parseReminderIntent(text('text')!, { today: local.date, time: local.time });
-        if (phrase?.type === 'create') Object.assign(body, { text: phrase.text, date: phrase.date, time: phrase.time, ...(phrase.repeat ? { repeat: phrase.repeat } : {}) });
+        if (phrase?.type === 'create') Object.assign(body, { text: phrase.text, date: phrase.date, time: phrase.time, ...(phrase.repeat ? { repeat: phrase.repeat } : {}), ...(phrase.repeatDay ? { repeatDay: phrase.repeatDay } : {}) });
       }
       const time = body.time === null ? '' : text('time') ?? existing?.time ?? '';
       const endTime = body.endTime === null ? '' : text('endTime') ?? existing?.endTime ?? '';
@@ -8774,6 +8775,7 @@ const server = createServer(async (request, response) => {
           ...(projectId ? { projectId } : {}),
           ...((text('timeZone') ?? existing?.timeZone) ? { timeZone: text('timeZone') ?? existing?.timeZone } : {}),
           ...((body.repeat === null ? undefined : text('repeat') ?? existing?.repeat) ? { repeat: (text('repeat') ?? existing?.repeat) as WorkAgendaItem['repeat'] } : {}),
+          ...(typeof body.repeatDay === 'number' ? { repeatDay: body.repeatDay } : !text('date') && existing?.repeatDay ? { repeatDay: existing.repeatDay } : {}),
           done: typeof body.done === 'boolean' ? body.done : existing?.done ?? false,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,

@@ -71,6 +71,7 @@ export function parseScheduleIntent(command: string, context: ScheduleContext): 
   const repeats = Boolean(days ?? when.repeat), can = context.can(when.text, asked || repeats);
   if (can === false) return null;
   if (typeof can === 'string') return { type: 'say', message: can };
+  if (when.repeat === 'monthly') return { type: 'say', message: 'Las órdenes programadas pueden ser de una vez, de cada día o de cada semana. Cada mes solo puedo recordártelo.' };
   if (!days && when.repeat) days = when.repeat === 'weekly' ? [weekday(when.date)] : ALL;
   let date = when.date; if (days) while (!days.includes(weekday(date))) date = addDays(date, 1);
   return { type: 'create', order: when.text, date, time: when.time, ...(days ? { days: [...days] } : {}), assumedTime: Boolean(when.assumedTime) };

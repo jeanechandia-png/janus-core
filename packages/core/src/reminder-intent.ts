@@ -4,13 +4,13 @@
  * Módulo puro y local: no usa modelo ni red. Devuelve lo que entendió; guardar y contestar es cosa del runtime.
  * Regla: si falta el cuándo, se pregunta; una hora supuesta (p. ej. «por la mañana») se marca para decirlo en la respuesta.
  */
-export type ReminderRepeat = 'daily' | 'weekly';
+export type ReminderRepeat = 'daily' | 'weekly' | 'monthly';
 /** self = solo quien habla · kid = solo la niña · both = actividad conjunta (los dos). */
 export type ReminderAudience = 'self' | 'kid' | 'both';
 
 export type ReminderIntent =
-  | { type: 'create'; text: string; date: string; time: string; audience: ReminderAudience; repeat?: ReminderRepeat; assumedTime: boolean }
-  | { type: 'incomplete'; reason: 'when' | 'what' | 'past' }
+  | { type: 'create'; text: string; date: string; time: string; audience: ReminderAudience; repeat?: ReminderRepeat; /** Con «cada mes»: el día pedido, también cuando el mes es más corto. */ repeatDay?: number; assumedTime: boolean }
+  | { type: 'incomplete'; reason: 'when' | 'what' | 'past' | 'month-day' }
   | { type: 'list'; range: 'today' | 'tomorrow' | 'week' | 'all' | 'next' }
   /** Un día concreto: «¿qué tengo el jueves?». */
   | { type: 'list'; range: 'day'; date: string }
@@ -51,8 +51,18 @@ function validDate(year: number, month: number, day: number): string | null {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === ymd ? ymd : null;
 }
 
+/** Ese día del mes; si el mes no llega, su último día. */
+function monthDate(year: number, month: number, day: number): string {
+  return `${year}-${pad(month)}-${pad(Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()))}`;
+}
+
 /** Siguiente fecha de un recordatorio que se repite, siempre posterior a `after`. */
-export function nextRepeatDate(date: string, repeat: ReminderRepeat, after: string): string {
+export function nextRepeatDate(date: string, repeat: ReminderRepeat, after: string, day = Number(date.slice(8))): string {
+  if (repeat === 'monthly') {
+    let [year, month] = [Number(date.slice(0, 4)), Number(date.slice(5, 7))], next = date;
+    for (; next <= after; next = monthDate(year, month, day)) if (month === 12) { year += 1; month = 1; } else month += 1;
+    return next;
+  }
   const step = repeat === 'daily' ? 1 : 7;
   const behind = Math.floor((Date.parse(`${after}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000);
   return behind < 0 ? date : addDays(date, (Math.floor(behind / step) + 1) * step);
@@ -187,7 +197,15 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
     explicitDay = true;
   }
 
-  let weekday: RegExpExecArray | null = null;
+  let weekday: RegExpExecArray | null = null, monthDay: number | undefined;
+  const EACH_MONTH = '(?:cada\\s+mes|todos\\s+los\\s+meses|mensualmente|al\\s+mes)', MONTH_DAY = '(?:(?:el|los)\\s+)?(?:dias?\\s+)?(\\d{1,2}|primer(?:o)?(?:\\s+dia)?|ultimo(?:\\s+dia)?)';
+  const monthly = cut.take(new RegExp(`\\b${MONTH_DAY}\\s+(?:de\\s+)?${EACH_MONTH}\\b`)) ?? cut.take(new RegExp(`\\b${EACH_MONTH}[,]?\\s+(?:(?:el|los)\\s+dias?\\s+|el\\s+)(\\d{1,2}|primer(?:\\s+dia)?|ultimo(?:\\s+dia)?)\\b`)) ?? cut.take(new RegExp(`\\b${EACH_MONTH}\\b`));
+  if (monthly) {
+    const said = monthly[1]; monthDay = !said ? Number(cut.take(/\b(?:el\s+)?dia\s+(\d{1,2})\b/)?.[1]) || undefined : said.startsWith('primer') ? 1 : said.startsWith('ultimo') ? 31 : Number(said);
+    if (!monthDay || monthDay > 31) return { type: 'incomplete', reason: 'month-day' };
+    repeat = 'monthly'; const first = monthDate(Number(context.today.slice(0, 4)), Number(context.today.slice(5, 7)), monthDay);
+    date = first < context.today ? nextRepeatDate(first, 'monthly', context.today, monthDay) : first; explicitDay = true;
+  }
   if (cut.take(/\b(?:todos los dias|cada dia|a diario|diariamente)\b/)) repeat = 'daily';
   else if ((weekday = cut.take(/\b(?:todos los|cada)\s+(lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b/))) repeat = 'weekly';
 
@@ -280,11 +298,11 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   if (!text || /^(?:que|de|para|por favor)$/iu.test(text)) return { type: 'incomplete', reason: 'what' };
   if (!date && !time && !repeat) return { type: 'incomplete', reason: 'when' };
 
-  if (!time) { time = '09:00'; assumedTime = true; if (date === context.today && time <= context.time) return { type: 'incomplete', reason: 'when' }; }
+  if (!time) { time = '09:00'; assumedTime = true; if (date === context.today && time <= context.time && !repeat) return { type: 'incomplete', reason: 'when' }; }
   if (!date) date = time > context.time ? context.today : addDays(context.today, 1);
   if (date < context.today || (date === context.today && time < context.time)) {
-    if (repeat) date = nextRepeatDate(date, repeat, context.today);
+    if (repeat) date = nextRepeatDate(date, repeat, context.today, monthDay);
     else if (explicitDay) return { type: 'incomplete', reason: 'past' };
   }
-  return { type: 'create', text: text.charAt(0).toUpperCase() + text.slice(1, 300), date, time, audience, ...(repeat ? { repeat } : {}), assumedTime };
+  return { type: 'create', text: text.charAt(0).toUpperCase() + text.slice(1, 300), date, time, audience, ...(repeat ? { repeat } : {}), ...(monthDay ? { repeatDay: monthDay } : {}), assumedTime };
 }
