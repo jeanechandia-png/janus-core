@@ -186,7 +186,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   function paintHeads() {
     const heads = root.document.querySelectorAll('.jh3'), t = now(); if (!heads.length) { root.clearInterval(H.timer); H.timer = 0; return; }
     if (root.document.hidden) return;
-    const dt = Math.min(120, t - (H.at || t)) || 40; H.at = t;
+    const falta = t - (H.at || t), dt = Math.min(120, falta) || 40; H.at = t; // `falta`: lo que ha pasado de verdad desde la imagen anterior
     if (t > H.next) { H.blink = t + 130; H.next = t + 2200 + Math.random() * 3200; if (Math.random() < .18) H.next = t + 330; }
     if (t > H.look.next) { const mira = Math.random() < .55; H.look = { x: mira ? 0 : (Math.random() - .5) * .11, y: mira ? 0 : (Math.random() - .5) * .07, next: t + 900 + Math.random() * 2600 }; }
     // Giro: el dedo manda; al soltar sigue con su impulso y vuelve por el camino corto a mirarte.
@@ -197,7 +197,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
       const state = el.closest('[data-js]')?.getAttribute('data-js') || 'listo', g = gesto(state, t, H), f = cara(state, t, H); let st = H.seen.get(el);
       if (!st) { st = { p: H.last || f }; H.seen.set(el, st); if (!el.dataset.giro) { el.dataset.giro = '1'; agarra(el); } }
       if (state === 'saludando' && st.state !== state && !H.turn && !quieto()) H.turn = 360;                        // saluda con una vuelta entera
-      st.state = state; st.p = mezcla(st.p, f, 1 - Math.exp(-dt / 95), 1 - Math.exp(-dt / 38)); H.last = st.p;
+      st.state = state; st.p = falta > 350 ? f : mezcla(st.p, f, 1 - Math.exp(-dt / 95), 1 - Math.exp(-dt / 38)); H.last = st.p; // un equipo lento llega al gesto a tiempo en vez de arrastrarlo
       const v = { ...st.p, l: { ...st.p.l }, r: { ...st.p.r } }; if (t < H.blink) [v.l, v.r].forEach((e) => { if (e.joy < .5) { const k = Math.sin((1 - (H.blink - t) / 130) * Math.PI) ** .5; e.lid = mix(e.lid, .56, k); e.low = mix(e.low, .44, k); } });
       pinta(el, st, v, st.p.yaw + H.free); if (st.p.furia < .02) pintaAura(el, 0, t); else if (!arde) arde = root.requestAnimationFrame(quema); el.style.setProperty('--nod', (st.p.nod * .32 + (st.p.furia > .5 && !quieto() ? Math.sin(t / 19) * .9 : 0)).toFixed(1) + '%'); el.style.setProperty('--lado', st.p.tilt.toFixed(1) + 'deg');
       if (el.dataset.g !== g) el.dataset.g = g;
