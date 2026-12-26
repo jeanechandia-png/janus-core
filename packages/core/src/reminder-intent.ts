@@ -9,7 +9,9 @@ export type ReminderRepeat = 'daily' | 'weekly' | 'monthly';
 export type ReminderAudience = 'self' | 'kid' | 'both';
 
 export type ReminderIntent =
-  | { type: 'create'; text: string; date: string; time: string; audience: ReminderAudience; repeat?: ReminderRepeat; /** Con «cada mes»: el día pedido, también cuando el mes es más corto. */ repeatDay?: number; assumedTime: boolean }
+  | { type: 'create'; text: string; date: string; time: string; audience: ReminderAudience; repeat?: ReminderRepeat; /** Con «cada mes»: el día pedido, también cuando el mes es más corto. */ repeatDay?: number; /** Avisos previos, en minutos: «un día antes y 2 horas antes». */ leads?: number[]; assumedTime: boolean }
+  /** «Cambia el recordatorio del seguro para el lunes»: solo cambia lo que se dijo. */
+  | { type: 'move'; query: string; date?: string; time?: string }
   | { type: 'incomplete'; reason: 'when' | 'what' | 'past' | 'month-day' }
   | { type: 'list'; range: 'today' | 'tomorrow' | 'week' | 'all' | 'next' }
   /** Un día concreto: «¿qué tengo el jueves?». */
@@ -119,7 +121,13 @@ export function spokenDays(command: string, today: string): { from: string; days
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function parseReminderIntent(command: string, context: ReminderIntentContext): ReminderIntent | null {
+/** El aviso previo: mismo día y hora menos esos minutos. */
+export function leadTime(date: string, time: string, minutes: number): { date: string; time: string } {
+  const at = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) - minutes, days = Math.floor(at / 1440), rest = at - days * 1440;
+  return { date: addDays(date, days), time: `${pad(Math.floor(rest / 60))}:${pad(rest % 60)}` };
+}
+
+export function parseReminderIntent(command: string, context: ReminderIntentContext, said: { date?: boolean; time?: boolean } = {}): ReminderIntent | null {
   const input = command.normalize('NFC').replace(/\s+/g, ' ').trim().replace(/^([¿¡\s]*(?:(?:oye|hola|ok|vale)[ ,]+)?(?:janus\b[\s,.:]*)?)(?:despi[eé]rtame|lev[aá]ntame)\b(.*)$/i, (_all, lead: string, rest: string) => `${lead}pon una alarma${/\b(?:tarde|noche|am|pm|en|dentro)\b|de la ma[nñ]ana/i.test(rest) ? rest : rest.replace(/\ba las? \S+(?: y (?:media|cuarto)| menos cuarto)?/i, '$& de la mañana')}`);
   if (!input || input.length > 600) return null;
   const kid = fold(context.kidName?.trim() || 'Kendra');
@@ -131,6 +139,13 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   if (complete) return { type: 'complete', query: complete[1]!.trim() };
   const remove = all.match(/^(?:borra|elimina|anula|quita|cancela|para|apaga)(?:me)?\s+(?:el\s+|la\s+|mi\s+|ese\s+|esa\s+)?(?:(recordatorio|aviso|cita)\s+(?:de\s+(?:que\s+)?|del\s+|con\s+)?(.{2,120}?)|(alarma|temporizador)(?:\s+de\s+(?:las?\s+)?.{1,40}?)?)[.!]*$/);
   if (remove) return { type: 'complete', query: (remove[2] ?? remove[3])!.trim(), remove: true };
+
+  const move = all.match(/^(?:cambia|mueve|pasa|pospon|aplaza|retrasa|adelanta)(?:me)?\s+(?:el\s+|la\s+|mi\s+)?(?:recordatorio|aviso|alarma)\s+(?:de\s+(?:que\s+)?|del\s+)(?=\S)/);
+  if (move) {
+    const seen: { date?: boolean; time?: boolean } = {}, inner = parseReminderIntent(`recuérdame ${cut.rest().replace(/^[¿¡\s]+/, '').slice(move[0].length).replace(/\s+(?:para|al?)\s+(?=(?:el|la|las|dentro|ma[ñn]ana|pasado|hoy|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|\d{1,2})\b)/i, (gap) => (/a\s*$/i.test(gap) && !/para/i.test(gap) ? ' a ' : /al\s*$/i.test(gap) ? ' el ' : ' '))}`, context, seen);
+    if (inner?.type !== 'create' || (!seen.date && !seen.time)) return { type: 'incomplete', reason: inner?.type === 'incomplete' ? inner.reason : 'when' };
+    return { type: 'move', query: fold(inner.text).replace(/^(?:el|la|los|las|lo)\s+/, ''), ...(seen.date ? { date: inner.date } : {}), ...(seen.time ? { time: inner.time } : {}) };
+  }
 
   // «Pon un temporizador de 5 minutos»: un aviso a la hora exacta en que termina.
   const timer = all.match(new RegExp(`^(?:pon|inicia|activa|programa|crea|haz)(?:me|nos)?\\s+(?:un\\s+|el\\s+)?(?:temporizador|timer|cuenta atras)\\s+(?:de|en|a|para|con)\\s+(?:(media)\\s+hora|(${NUMBER})\\s*(segundos?|minutos?|horas?)(?:\\s+y\\s+(media))?)(?:\\s+(?:para|de)\\s+(.{2,120}?))?[.!]*$`));
@@ -183,6 +198,13 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   let explicitDay = false;
   let assumedTime = false;
   const nowMinutes = Number(context.time.slice(0, 2)) * 60 + Number(context.time.slice(3, 5));
+
+  // Avisos previos: «…, un día antes y 2 horas antes». Van aparte de la hora, que sigue siendo la de la cita.
+  const leads: number[] = [];
+  for (let one: RegExpExecArray | null; (one = cut.take(new RegExp(`(?:,?\\s*\\b(?:y|e|con|avisame|aviso|tambien)\\s+|,\\s*)*\\b(?:(media)\\s+hora|(el|${NUMBER})\\s+(minutos?|horas?|dias?|semanas?))\\s+antes\\b(?!\\s+(?:de|del|que)\\b)`)));) {
+    const unit = one[1] ? 'm' : one[3]![0]!, minutes = (one[1] ? 30 : one[2] === 'el' ? 1 : amount(one[2]!)) * ({ m: 1, h: 60, d: 1440, s: 10_080 }[unit] ?? 1);
+    if (minutes > 0 && minutes <= 43_200 && !leads.includes(minutes)) leads.push(minutes);
+  }
 
   // Relativo: «en 20 minutos», «dentro de media hora», «en 3 días».
   const relative = cut.take(new RegExp(`\\b(?:en|dentro de)\\s+(?:(media)\\s+hora|(${NUMBER})\\s+(minutos?|horas?|dias?|semanas?)(?:\\s+y\\s+(media))?)(?![a-z0-9])`));
@@ -279,6 +301,7 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
     }
   }
 
+  said.date = explicitDay; said.time = time !== null;
   if (weak && !date && !time && !repeat) return /\b(?:recordatorio|aviso|alarma)\b/.test(weak[0]) ? { type: 'incomplete', reason: 'when' } : null;
 
   let text = cut.rest().replace(/^[\s,.:;–-]+|[\s,.:;–-]+$/g, '');
@@ -304,5 +327,5 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
     if (repeat) date = nextRepeatDate(date, repeat, context.today, monthDay);
     else if (explicitDay) return { type: 'incomplete', reason: 'past' };
   }
-  return { type: 'create', text: text.charAt(0).toUpperCase() + text.slice(1, 300), date, time, audience, ...(repeat ? { repeat } : {}), ...(monthDay ? { repeatDay: monthDay } : {}), assumedTime };
+  return { type: 'create', text: text.charAt(0).toUpperCase() + text.slice(1, 300), date, time, audience, ...(repeat ? { repeat } : {}), ...(monthDay ? { repeatDay: monthDay } : {}), ...(leads.length ? { leads: leads.sort((one, two) => two - one) } : {}), assumedTime };
 }

@@ -3,7 +3,7 @@
   "products": [
     { "id": "web", "name": "InfinitySeed Group", "icon": "🌐", "kind": "Web principal", "aliases": ["infinity seed group", "infinityseed group", "infinity seed", "infinityseed", "web principal", "pagina principal", "mi web", "la web"],
       "url": "https://www.infinityseed.group/", "repo": "jeanechandia-png/infinityseed-group-website", "branch": "feature/v8-premium-continuity-20261012", "publish": { "type": "hostinger", "domain": "infinityseed.group" } },
-    { "id": "chatbox", "name": "Infinity ChatBox", "icon": "🤖", "kind": "Producto", "aliases": ["infinity chatbox", "infinity chat box", "chatbox", "chat box"],
+    { "id": "chatbox", "name": "Infinity ChatBox", "icon": "🤖", "kind": "Producto", "aliases": ["infinity chatbox", "infinity chat box", "infinitychatbox", "chatbox", "chat box"],
       "url": "https://infinitychatbox.nl/", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "claude/catalogo-20261215-chatbox", "paths": ["app/", "lib/", "components/", "config/"], "publish": { "type": "manual", "note": "ChatBox se publica desde Netlify y cada publicación gasta 15 créditos." } },
     { "id": "iba", "name": "Infinity Business Assistant", "icon": "🧠", "kind": "Producto", "aliases": ["infinity business assistant", "business assistant", "iba"],
       "url": "https://www.infinitybusinessassistant.nl/", "repo": "jeanechandia-png/infinity-chatbox-platform", "branch": "claude/catalogo-20261215-iba", "paths": ["app/", "lib/", "components/", "config/"], "publish": { "type": "vercel", "project": "infinity-business-assistant" } },

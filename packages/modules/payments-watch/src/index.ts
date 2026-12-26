@@ -158,7 +158,7 @@ export function paymentsFromCalendar(events: readonly PaymentEvent[], now: strin
   return [...found.values()];
 }
 
-export type PaymentIntent = { type: 'list'; service?: string } | { type: 'paid'; service: string } | { type: 'set'; service: string; next: string; amountMinor?: number; currency?: PaymentCurrency };
+export type PaymentIntent = { type: 'total' } | { type: 'list'; service?: string } | { type: 'paid'; service: string } | { type: 'set'; service: string; next: string; amountMinor?: number; currency?: PaymentCurrency };
 /** «¿Qué tengo que pagar?», «¿cuándo se paga Claude?», «Claude se paga el día 5, 21,99 euros», «ya pagué iCloud». */
 export function parsePaymentIntent(text: string, today: string): PaymentIntent | null {
   const said = plain(text).replace(/[¿?¡!]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -174,6 +174,7 @@ export function parsePaymentIntent(text: string, today: string): PaymentIntent |
     return { type: 'set', service: service.id, next, ...(cost ? { amountMinor: parseMoney(cost[1] ?? cost[4])!, currency: /dol|\$|usd/.test(cost[2] ?? cost[3]!) ? 'USD' as const : 'EUR' as const } : {}) };
   }
   if (service && /^(cuando|que dia|cuanto)\b.*\b(pag|cobra|vence|renueva)/.test(said)) return { type: 'list', service: service.id };
+  if (/^(?:dime )?cuanto (?:pago|gasto|me gasto|cuestan?|suman?|son)\b.*\b(?:suscripci\w+|servicios|cuotas)\b/.test(said)) return { type: 'total' };
   if (/^(que|cuales|dime|cuando)\b.{0,20}\b(pagos|suscripciones|facturas|recibos)\b(?!.*\b(clientes?|cobrar)\b)/.test(said)) return { type: 'list' };
   if (/^(que|cuanto)\b.*\b(tengo|hay|me toca|debo|falta)\b.*\bpagar\b|\b(proximos|mis) pagos\b|\bmis suscripciones\b|\bpagos (pendientes|del mes|de este mes)\b/.test(said)) return { type: 'list' };
   return null;

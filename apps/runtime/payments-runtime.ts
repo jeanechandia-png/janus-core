@@ -175,6 +175,11 @@ export class PaymentsRuntime {
       const item = this.save({ id: intent.service, next: intent.next, active: true, ...(intent.amountMinor === undefined ? {} : { amount: (intent.amountMinor / 100).toFixed(2), currency: intent.currency }) });
       return `Apuntado: ${item.name}${item.amountMinor === undefined ? '' : `, ${money(item.amountMinor, item.currency)}`}, el ${longDay(item.next!)}. Te aviso dos días antes y un día antes.`;
     }
+    if (intent.type === 'total') {
+      const view = this.view(), known = view.items.filter((item) => item.active && item.amount), missing = view.items.filter((item) => item.active && !item.amount).map((item) => item.name);
+      if (!known.length) return `Todavía no tengo el importe de ninguna. Dímelo así: «Claude se paga el día 5, 21,99 euros». Me faltan: ${missing.join(', ')}.`;
+      return `Al mes, ${view.totals.map((one) => money(one.minor, one.currency)).join(' y ')}, con lo anual repartido.${missing.length ? ` Sin contar ${missing.join(', ')}: no tengo su importe.` : ''}`;
+    }
     const rows = this.view().items.filter((item) => item.active);
     const line = (item: typeof rows[number]) => `${item.name}${item.amount ? `, ${item.amount}` : ''}: ${item.when}`;
     if (intent.service) {
