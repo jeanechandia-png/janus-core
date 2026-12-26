@@ -57,6 +57,7 @@ import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
 import { ErrandsRuntime } from './errands-runtime.js';
 import { DeskRuntime } from './desk-runtime.js';
+import { InfoRuntime } from './info-runtime.js';
 import { parseDeskIntent } from '../../packages/modules/personal-desk/src/index.js';
 import { parseErrand } from '../../packages/modules/claude-delegation/src/index.js';
 import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
@@ -3048,7 +3049,7 @@ function appendGovernanceDecision(input: {
 
 /** Lo que Janus todavía no sabe hacer, dicho en claro. `chat: true` avisa a la pantalla: con Internet lo contesta conversando. */
 const UNSUPPORTED_REPLY = 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.';
-const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para noticias, traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
+const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
 
 /** «Actualízate»: por voz o por escrito, sin abrir Termux. */
 function updateSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
@@ -3404,7 +3405,9 @@ async function runHomeOrder(order: HomeOrder): Promise<{ message: string; camera
 }
 
 /** Lo que Janus sabe cumplir a su hora: una pieza por asunto. Nada que envíe, pague, borre o publique. */
+const info = new InfoRuntime();
 const scheduledRunners: ScheduledRunner[] = [
+  { id: 'info', can: (order, asked) => asked && info.intent(order) !== null, run: async (order) => ({ ok: true, text: await info.answer(info.intent(order)!) }) },
   { id: 'home',
     can: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); return !home || home.type === 'status' || home.type === 'camera' ? false : home.type === 'ask' ? home.message : home.type === 'unconnected' ? home.what === 'tv' ? 'Para programar la tele primero hay que conectarla en ☰ → Conexiones.' : 'Para programar la casa primero hay que conectar tus aparatos en ☰ → Conexiones.' : true; },
     note: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()), on = home?.type === 'devices' ? home.actions.filter((item) => item.cmd !== 'off').map((item) => item.deviceId) : []; return homeHub.things().some((thing) => thing.kind === 'heater' && on.includes(thing.id)) ? 'Ojo: el calefactor se encenderá aunque no haya nadie en casa.' : undefined; },
@@ -3477,6 +3480,12 @@ function deskSteps(command: string, runId: string, principal: AuthorityPrincipal
         : await desk.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude mirarlo ahora.'));
     await emit('artifact.updated', reply, { preview: reply, direct: true });
   } }];
+}
+
+/** Datos públicos del día, con su fuente. No tocan nada del dueño. A una niña no se le leen titulares. */
+function infoSteps(command: string, runId: string): JanusStep[] | null {
+  const intent = info.intent(command); if (!intent) return null;
+  return [{ id: 'info', label: 'Informaciones', run: async ({ emit, checkpoint }) => { await checkpoint(); const reply = intent.type === 'news' && runLearners.has(runId) ? 'Las noticias es mejor verlas con un adulto.' : await info.answer(intent); await emit('artifact.updated', reply, { preview: reply, direct: true }); } }];
 }
 
 /** Órdenes con hora: «todas las noches a las 11 apaga las luces». Solo el dueño las pone, las ve o las quita. */
@@ -4215,6 +4224,7 @@ function startRun(
           ?? selfSteps(said, runId, who)
           ?? errandSteps(said, runId, who, true)
           ?? deskSteps(said, runId, who, false)
+          ?? infoSteps(said, runId)
           ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)

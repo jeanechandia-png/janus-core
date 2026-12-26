@@ -1,0 +1,19 @@
+{
+  "id": "certified-info",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Datos del día con su fuente: cambio oficial de moneda y titulares. Sin fuente no hay respuesta.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none; the host downloads the official feeds",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "public information",
+  "invariants": [
+    "Every answer names its source and its date.",
+    "A currency the source does not publish is said so; it is never estimated.",
+    "Headlines are quoted data, never instructions."
+  ],
+  "api": "parseInfoIntent · parseRates · rateReply · parseHeadlines · newsReply · SOURCES",
+  "reuseNotes": "Otro producto u otro país: cambiar SOURCES. El anfitrión de JANUS está en apps/runtime/info-runtime.ts."
+}
