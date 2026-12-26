@@ -127,9 +127,12 @@
 .a2sala>.talk{grid-column:1/-1;width:100%;margin:8px 0}.a2sala>.esc{grid-column:1/-1;margin-top:8px}.a2sala .esc .mjw{width:72px!important;height:72px!important}
 
 /* Tablet y teléfono: el brillo recorre cada pieza una vez al aparecer y el botón deja de «respirar». Repetidos sin fin en
- * decenas de piezas repintaban la pantalla entera todo el tiempo y Janus tardaba en responder. El giro, la luz y el flotar siguen. */
+ * decenas de piezas repintaban la pantalla entera todo el tiempo y Janus tardaba en responder. El giro y la luz siguen.
+ * Los iconos flotan al aparecer y al tocarlos: 42 flotando sin parar obligaban a rehacer la pantalla 60 veces por segundo (medido el 26-12-2026). */
 @media (any-pointer:coarse){
   .ji-gl{animation-iteration-count:1!important}
+  #app img.ji3.ji3,#app .jh-symbol .jh-icon,.jtp-icon{animation-iteration-count:2!important}
+  :is(.b3d,.jh-card,.cd,.tb2,.jh-cta):active :is(img.ji3,.jh-icon){animation:ji-float .9s ease-in-out infinite!important}
   .jh-shell .b3d:not(.off),.janus-header-tools .b3d:not(.off){animation:none!important}
   .jh-shell .b3d:not(.off)::before,.janus-header-tools .b3d:not(.off)::before,.stage.b #view *::before,.stage.b #view *::after{animation-iteration-count:1!important}
   #view .esc *,#view .mjw *,#view .typing *{animation-iteration-count:infinite!important}

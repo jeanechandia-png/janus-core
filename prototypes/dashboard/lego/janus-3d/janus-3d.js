@@ -14,7 +14,7 @@ const Janus3D = (() => {
   const T = window.THREE; if (!T) return { hydrate() {}, state: {}, FORMS: ['robot'], MOODS: [], setForm() { return false; }, form: () => 'robot', setMood() {}, setLook() {}, setEyes() {}, refresh() {}, react() {} };
   const state = { talking: false, listening: false, thinking: false, wave: 0, still: false }; // still: pose neutra fija (capturas de referencia)
   const inst = {};
-  let raf = 0, t0 = performance.now();
+  let raf = 0, nap = 0, t0 = performance.now();
   /* ---------- formas y emociones (compartidas por todas las instancias del robot) ---------- */
   const FORMS = (window.JanusAvatarCatalog ? [...JanusAvatarCatalog.ids] : ['nexo-masculino', 'nexo-femenino', 'robot', 'cabeza', 'cara', 'lumi', 'bombo', 'musgo', 'nimbo']), CREATURES = (window.JanusAvatarCatalog ? [...JanusAvatarCatalog.creatureIds] : ['lumi', 'bombo', 'musgo', 'nimbo']);
   const MOODS = ['alegre', 'contento', 'triste', 'enojado', 'sorprendido', 'pensativo'];
@@ -239,13 +239,14 @@ const Janus3D = (() => {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { o.drag = null; });
     return o;
   }
+  /** Sin ningún 3D a la vista el bucle duerme (mira dos veces por segundo): pedir un fotograma continuo tenía ocupada a la tablet en la portada. */
+  function again(wait) { clearTimeout(nap); raf = 0; if (wait < 17) raf = requestAnimationFrame(frame); else nap = setTimeout(() => { raf = requestAnimationFrame(frame); }, wait - 8); }
   function frame() {
-    raf = requestAnimationFrame(frame);
-    const nowF = performance.now(); if (nowF - lastFrame < Math.max(GAP, Math.min(600, cost * 5))) return; lastFrame = nowF;
-    const t = (performance.now() - t0) / 1000;
+    const nowF = performance.now(), due = Math.max(GAP, Math.min(600, cost * 5)) - (nowF - lastFrame); if (due > 1) { again(due); return; } lastFrame = nowF;
+    const t = (performance.now() - t0) / 1000; let seen = false;
     Object.values(inst).forEach((o) => {
       const cv = o.renderer.domElement; if (!cv.isConnected || !cv.offsetParent) return; const vw = document.getElementById('view'); if (vw && !vw.hidden && !vw.contains(cv)) return;
-      const host = cv.parentElement, w = host.clientWidth, h = host.clientHeight;
+      seen = true; const host = cv.parentElement, w = host.clientWidth, h = host.clientHeight;
       if (w && h && (w !== o.w || h !== o.h)) { o.w = w; o.h = h; o.renderer.setSize(w, h, false); o.cam.aspect = w / h; o.cam.updateProjectionMatrix(); if (o.fitSpec) fitTo(o, o.fitSpec.obj, o.fitSpec.H, o.fitSpec.cy); }
       const dt = Math.min(0.05, Math.max(0.001, t - (o.lt || t))); o.lt = t;
       if (o.kind === 'bot' && (o.formKey !== FORM.key || o.formGen !== FORM.gen)) applyForm(o);
@@ -260,6 +261,7 @@ const Janus3D = (() => {
       if (o.drawn) host.classList.add('j3d-on');
     });
     cost += (performance.now() - nowF - cost) * 0.3;
+    again(seen ? GAP : 500);
   }
   function hydrate(root) {
     (root || document).querySelectorAll('[data-3d]').forEach((host) => {
@@ -275,7 +277,7 @@ const Janus3D = (() => {
       const to = host.getAttribute('data-tap'), ta = host.getAttribute('data-tapact');
       o.onTap = to ? () => { location.hash = to; } : ta ? () => { try { if (typeof ACTS !== 'undefined' && ACTS[ta]) { ACTS[ta](); if (typeof rerender === 'function') rerender(); } } catch (e) { } } : null;
     });
-    if (!raf) frame();
+    if (!raf) again(0);
   }
   return { hydrate, state, _inst: inst, FORMS, MOODS, setForm, form: () => FORM.key, setMood, mood: effMood, setLook, setEyes, refresh, react, eyes: () => FORM.eyes };
 })();
