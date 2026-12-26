@@ -34,3 +34,10 @@ Las claves quedan en `janus.env` y el inventario en `home-devices.local.json`, a
 
 ## Fuentes
 Firma: conector oficial `@tuya/tuya-connector-nodejs` 2.1.2. Rutas y centros de datos: `jasonacox/tinytuya`. Televisor: `xchwarze/samsung-tv-ws-api`.
+
+## Órdenes con hora
+
+- «Todas las noches a las 11 apaga las luces» · «de lunes a viernes a las 7 enciende la luz de la cocina» · «apaga la tele en 20 minutos» · «todas las mañanas a las 8 dime el tiempo».
+- «¿Qué tienes programado?» enseña la lista y cómo quedó la última vez. «Quita la orden programada de la cocina» la quita.
+- Janus tiene que estar en marcha a esa hora. Si llega más de 15 minutos tarde, no la cumple y lo dice.
+- Piezas: `packages/modules/scheduled-orders` (entiende y decide cuándo) y `apps/runtime/scheduled-orders-runtime.ts` (guarda cifrado, cumple y avisa). Para enseñarle otro asunto se añade una pieza a `scheduledRunners` en `server.ts`; nada que envíe, pague, borre o publique.

@@ -55,6 +55,7 @@ import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
 import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
+import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
 import { PlansRuntime } from './plans-runtime.js';
 import { searchPlans } from '../../packages/adapters/src/plan-search-adapter.js';
 import { searchOffers } from '../../packages/adapters/src/offer-search-adapter.js';
@@ -3347,7 +3348,7 @@ function ecosystemSteps(command: string, runId: string, principal: AuthorityPrin
 const homeStateLine = (name: string, state: HomeThingState | undefined) => `${name}: ${!state?.online ? 'sin conexión' : [state.on === undefined ? '' : state.on ? 'encendido' : 'apagado',
   state.temp === undefined ? '' : `a ${String(state.temp).replace('.', ',')}°`, state.current === undefined ? '' : `(hay ${String(state.current).replace('.', ',')}°)`].filter(Boolean).join(' ') || 'conectado'}`;
 
-async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string }> {
+async function runHomeOrder(order: HomeOrder): Promise<{ message: string; cameraId?: string; ok?: boolean }> {
   try {
     if (order.type === 'ask') {
       const only = order.pick ? onlyCandidate(order.pick, await homeHub.states(true)) : null, thing = only && homeHub.things().find((item) => item.id === only.deviceId);
@@ -3379,8 +3380,41 @@ async function runHomeOrder(order: HomeOrder): Promise<{ message: string; camera
       const first = actions[0]!, what = order.names.slice(0, 4).join(', ') + (order.names.length > 4 ? ` y ${order.names.length - 4} más` : '');
       done = `${what}: ${first.cmd === 'on' ? 'encendido' : first.cmd === 'off' ? 'apagado' : first.cmd === 'brightness' ? `brillo al ${first.value} %` : first.cmd === 'setTemp' ? `a ${String(first.value).replace('.', ',')}°` : (first.value ?? 0) > 0 ? 'un grado más' : 'un grado menos'}.`;
     }
-    return { message: describeHomeResults(await homeHub.execute(actions), done) };
-  } catch (error) { return { message: error instanceof Error ? error.message : 'No pude hacerlo ahora.' }; }
+    const results = await homeHub.execute(actions);
+    return { message: describeHomeResults(results, done), ok: results.every((item) => item.ok) };
+  } catch (error) { return { message: error instanceof Error ? error.message : 'No pude hacerlo ahora.', ok: false }; }
+}
+
+/** Lo que Janus sabe cumplir a su hora: una pieza por asunto. Nada que envíe, pague, borre o publique. */
+const scheduledRunners: ScheduledRunner[] = [
+  { id: 'home',
+    can: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); return !home || home.type === 'status' || home.type === 'camera' ? false : home.type === 'ask' ? home.message : home.type === 'unconnected' ? home.what === 'tv' ? 'Para programar la tele primero hay que conectarla en ☰ → Conexiones.' : 'Para programar la casa primero hay que conectar tus aparatos en ☰ → Conexiones.' : true; },
+    note: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()), on = home?.type === 'devices' ? home.actions.filter((item) => item.cmd !== 'off').map((item) => item.deviceId) : []; return homeHub.things().some((thing) => thing.kind === 'heater' && on.includes(thing.id)) ? 'Ojo: el calefactor se encenderá aunque no haya nadie en casa.' : undefined; },
+    run: async (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); if (!home) throw new Error('ese aparato ya no está conectado.'); const done = await runHomeOrder(home); return { ok: done.ok !== false && home.type !== 'ask' && home.type !== 'unconnected', text: done.message }; } },
+  { id: 'weather', can: (order, asked) => asked && weather.intent(order) !== null, run: async (order) => ({ ok: true, text: await weather.answer(weather.intent(order)!) }) },
+  { id: 'mail', can: (order, asked) => asked && mail.intent(order)?.type === 'list', run: async (order) => ({ ok: true, text: await mail.answer(mail.intent(order)!) }) },
+];
+const scheduledOrders = new ScheduledOrdersRuntime({
+  ...privateSetting('scheduled-orders'),
+  now: () => localDateTime(new Date().toISOString(), timeZone),
+  when: (text, now) => parseReminderIntent(text, { today: now.date, time: now.time }),
+  runners: scheduledRunners,
+  notify: (message) => sendPush('founder', message),
+  reachable: () => Boolean(pushKeys && store.listPushSubscriptions('founder').length),
+});
+const sweepScheduled = () => { void scheduledOrders.sweep().catch((error: unknown) => console.warn(`Programadas: ${error instanceof Error ? error.message.slice(0, 160) : 'error'}`)); };
+setTimeout(sweepScheduled, 8_000).unref();
+setInterval(sweepScheduled, 15_000).unref();
+
+/** Órdenes con hora: «todas las noches a las 11 apaga las luces». Solo el dueño las pone, las ve o las quita. */
+function scheduledSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
+  const intent = scheduledOrders.intent(command); if (!intent) return null;
+  return [{ id: 'scheduled', label: 'Órdenes programadas', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const reply = !principal ? 'Para programar órdenes necesito que te identifiques primero en este dispositivo.'
+      : principal.role !== 'founder_director' || runLearners.has(runId) ? 'Las órdenes solo las programo cuando me lo pide su dueño.' : scheduledOrders.answer(intent);
+    await emit('artifact.updated', reply, { preview: reply });
+  } }];
 }
 
 async function prepareSteps(command: string, runId: string): Promise<JanusStep[] | null> {
@@ -4106,6 +4140,7 @@ function startRun(
           ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
           ?? updateSteps(said, runId, who)
           ?? selfSteps(said, runId, who)
+          ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
           ?? socialSteps(said, runId, who)

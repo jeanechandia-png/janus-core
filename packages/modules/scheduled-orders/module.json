@@ -1,0 +1,20 @@
+{
+  "id": "scheduled-orders",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Órdenes que se cumplen a su hora: «todas las noches a las 11 apaga las luces», «en 10 minutos enciende la luz del salón».",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "none",
+  "network": "none",
+  "secrets": [],
+  "dataClassification": "domestic (the host stores the orders; the module stores nothing)",
+  "invariants": [
+    "Imports nothing. The host provides the date parser and says which orders it knows how to run.",
+    "Only orders the host already understands are scheduled; anything else is left to the rest of the chain.",
+    "An order advances to its next date before it runs: it is never run twice.",
+    "An order more than 15 minutes late is not run; the owner is told."
+  ],
+  "api": "parseScheduleIntent · nextRun · dueState · describeSchedule · findScheduled · validateScheduled",
+  "reuseNotes": "Otro cliente: pasar su analizador de fechas (`when`) y una función `can` con las órdenes que sabe cumplir."
+}

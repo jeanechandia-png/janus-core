@@ -205,7 +205,8 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
       }
       period = clock[4] ?? (clock[5]?.startsWith('p') ? 'tarde' : clock[5] ? 'manana' : undefined);
       if (!period) period = cut.take(/\b(?:por|de|en)\s+la\s+(manana|tarde|noche)\b/)?.[1] ?? cut.take(/\besta\s+(tarde|noche)\b/)?.[1];
-      if ((period === 'tarde' || period === 'noche') && hour < 12) hour += 12;
+      if (period === 'noche' && hour >= 1 && hour <= 4) { /* «la una de la noche» ya es la madrugada */ }
+      else if ((period === 'tarde' || period === 'noche') && hour < 12) hour += 12;
       else if (period === 'manana' && hour === 12) hour = 0;
       // «a las 5» sin más se entiende por la tarde (y se dice); «05:00» es literal.
       else if (!period && hour >= 1 && hour <= 6 && !clock[1]!.startsWith('0')) { hour += 12; assumedTime = true; }
