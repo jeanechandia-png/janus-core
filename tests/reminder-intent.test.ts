@@ -87,3 +87,9 @@ test('no secuestra otras órdenes', () => {
     assert.equal(parseReminderIntent(text, at), null, text);
   }
 });
+
+test('temporizadores, alarmas y quitar sin dar por hecho', () => {
+  const timer = parseReminderIntent('Pon un temporizador de 10 minutos', at); assert.equal(timer?.type, 'create');
+  assert.equal(parseReminderIntent('Pon una alarma mañana a las 7', at)?.type, 'create');
+  assert.deepEqual(parseReminderIntent('Quita el recordatorio de llamar al gestor', at), { type: 'complete', query: 'llamar al gestor', remove: true });
+});
