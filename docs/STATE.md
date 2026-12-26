@@ -1,3 +1,16 @@
+## 26-dic-2026 · Dashboard de Jean con datos reales, una sola cabeza y el mismo producto en teléfono, tablet y computador
+
+**Órdenes Founder (26-dic):** «No quiero datos de prueba, quiero datos reales… que sea funcional… arquitectura modular tipo Lego»; primero su dashboard, la de Kendra después. Fuera los tres robots de «Estado de Janus»: la cabeza dorada es la única aprobada. Ninguna criatura en su dashboard: son de la app de Kendra. La cabeza gira 360°, con ojos y boca expresivos; ojos en luz dorada, salvo la «explosión» (llamas en movimiento y ojos naranja rojizo).
+**(a) Qué se cambió**
+- `prototypes/dashboard/lego/janus-en-claude` (nuevo, `node build.cjs --claude`): la página de claude.ai con su Gmail, su Google Calendar y Claude. Resumen, prioridades, agenda, clima con viento para la carpa, ofertas, proyectos y conversación con herramientas. Crear una cita o un borrador espera su toque.
+- `build.cjs`: esa página y la que sirve JANUS Core ya no llevan los datos de ejemplo ni escondidos; solo la vista previa de desarrollo los conserva. Pruebas: `public-safe.test.cjs`, `e2e-en-claude.cjs`.
+- Teléfono: la misma portada que la tablet, con las dos voces a la vista.
+- `lego/janus-activity` 1.0.0 (`tools/cabeza3d`): 81 fotogramas del giro y fuego en vivo. Retirados `janus-nexo-3d`, `janus-3d` y la vista previa del PR #81. `build.cjs --kendra` monta las criaturas en archivo aparte; hoy ninguna pantalla enlaza ese juego.
+- Casa: una sola clave de tuya.ai; conversación seguida (`home-scenes/src/talk.ts`). Recordatorios: temporizadores, alarmas y quitar. Clima: preguntas por día y lugar. Portada quieta: de 60 a 4 redibujos por segundo.
+**(b) Intacto y verificado:** núcleo, tipos, maquetación, desplazamiento, sin red, redes y pagos, piel A/B y cabeza en cinco tamaños. Las pantallas servidas por el Core dicen lo mismo con y sin los ejemplos.
+**No comprobado:** iPhone y Samsung reales; clave de tuya.ai con aparatos de verdad; Open-Meteo (bloqueado en el entorno de trabajo).
+**(c) Siguiente:** encargos y órdenes programadas por voz, herramientas propias para el agente en directo, y la matriz completa de instrucciones.
+
 ## 24-dic-2026 · Auditoría del panel: sin saltos, sin datos inventados, botones que cumplen
 
 **Orden Founder (24-dic):** auditar qué hace cada botón y corregirlo. Informe: `docs/research/2026-12-24-auditoria-dashboard.md`. Incluye la rama `claude/janus-vivo-20261224` (voz en directo): se publican juntas.

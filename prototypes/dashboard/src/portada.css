@@ -226,3 +226,82 @@
 #janus-float .esc-stop{min-height:44px;padding:.3em .9em;border-radius:12px;border:1px solid #ffc2bd;color:#fff;font:800 15px/1.1 Inter,system-ui,sans-serif;background:linear-gradient(180deg,#ff7a72,#d32a36 45%,#8f0f1a);cursor:pointer}
 .esc-eq{--nivel:0}.esc[data-esc="escucha"] .esc-eq i{animation:none!important;height:calc(18% + var(--nivel)*(82% - 12%));transition:height .09s}.esc[data-esc="escucha"] .esc-eq i:nth-child(2n){height:calc(18% + var(--nivel)*50%)}
 .jh-shell .jh-card[data-home-card="clima"] .jh-card-body>.jh-empty{margin:auto 0}
+
+/* ===== Teléfono de pie: la misma portada, con medidas de teléfono. La letra crece y la página baja; nada se corta. ===== */
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){
+  .stage.janus-home-layout{--u:clamp(8.4px,2.32vw,14px);overflow:hidden auto!important}
+  .jh-shell{height:auto;min-height:100dvh;grid-template-rows:auto auto auto auto;align-content:start;padding:calc(env(safe-area-inset-top) + var(--u)) var(--u) calc(env(safe-area-inset-bottom) + 1.4*var(--u))}
+  .jh-shell .jh-now{height:auto;min-height:calc(5*var(--u))}
+  .jh-shell .jh-header>.jh-alerts{gap:calc(.7*var(--u))}
+  .jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){flex:1 1 auto;padding:calc(.4*var(--u)) calc(.55*var(--u));font-size:calc(1.38*var(--u));letter-spacing:-.01em}
+  .jh-shell .jh-hero{grid-template-rows:auto auto;gap:calc(1.1*var(--u))}
+  .jh-shell .jh-presence{grid-template:auto auto/auto minmax(0,1fr)}
+  .jh-shell .jh-robot{width:calc(12.5*var(--u));height:auto}
+  .jh-shell .jh-presence h1{font-size:calc(3*var(--u))}
+  .jh-shell .jh-thread{flex:0 1 auto;max-height:52dvh;min-height:0}
+  .jh-shell .jh-thread .msg .bub,.jh-shell .jh-thread .msg,.jh-greeting,.jh-typing{font-size:calc(1.8*var(--u))!important}
+  .jh-shell .jh-quick button{min-height:calc(6.4*var(--u));font-size:calc(1.72*var(--u))}
+  /* Escribir ocupa todo el ancho; añadir, dictar y enviar van debajo. */
+  .jh-shell .jh-composer{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr)}
+  .jh-shell .jh-composer .jh-input{grid-column:1/-1;order:-1}
+  .jh-shell .jh-composer textarea{height:calc(7.6*var(--u));font-size:16px;line-height:1.35}
+  .jh-shell .jh-composer .attp{width:calc(5.4*var(--u));height:calc(5.4*var(--u))}
+  .jh-shell .jh-composer :is(.jh-mic.dict,.jh-send:not(.off)){justify-content:center;width:100%;min-height:calc(5.4*var(--u));font-size:calc(1.75*var(--u))}
+  .jh-shell .jh-cards{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:auto}
+  .jh-shell .jh-card-body{min-height:calc(7*var(--u));padding:calc(1.2*var(--u)) calc(1.4*var(--u))}
+  .jh-shell .jh-card :is(.jh-card-body>p,li){-webkit-line-clamp:4}
+  .jh-shell .jh-nav :is(.jh-cta,.jh-more>summary):not(.off){font-size:calc(1.5*var(--u));min-height:calc(7*var(--u))}
+  .jh-shell .jh-more-list{position:fixed;inset:auto var(--u) calc(env(safe-area-inset-bottom) + 10*var(--u)) var(--u);width:auto;max-width:none;max-height:70dvh;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Teléfono tumbado: misma portada, con letra legible y desplazamiento vertical. */
+@media (max-height:31.25em) and (min-aspect-ratio:1/1) and (max-width:62em){
+  .stage.janus-home-layout{--u:clamp(8.2px,1.02vw,10px);overflow:hidden auto!important}
+  .jh-shell,.jh-shell:has(.jh-thread .msg){height:auto;min-height:100dvh;grid-template-rows:auto minmax(calc(30*var(--u)),auto) minmax(calc(20*var(--u)),auto) auto}
+}
+
+/* Las dos voces oficiales, a la vista y a un toque. */
+.jh-vozs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font:700 15px/1.2 Inter,system-ui,sans-serif}
+.jh-shell .jh-vozs{font-size:max(12px,calc(1.3*var(--u)));gap:4px}
+.jh-shell .jh-vozs>span{flex:1 0 100%}.jh-shell .jh-vozs .jh-voz{min-height:32px;padding:2px 9px}
+:is(#view,.jh-shell) .jh-vozs .jh-voz{margin:0;min-height:34px;padding:3px 12px;border:2px solid #6b8fd6;border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+:is(#view,.jh-shell) .jh-vozs .jh-voz.on{border-color:#ffe08a;background:linear-gradient(180deg,#2bb9f2,#0b5fd6 50%,#0a2f96);color:#fff;text-shadow:0 1px 2px #0009}
+#view .jsp .jh-vozs{justify-content:center;margin:.5em 0}
+/* Janus en grande: la cabeza dorada aprobada, al tamaño que su imagen aguanta nítida. */
+#view .j3head{height:auto!important;display:grid;place-items:center;padding:8px 0}
+#view .j3head .jh3{width:clamp(124px,19dvh,190px);height:clamp(124px,19dvh,190px)}
+#view .av-see .j3head .jh3{width:min(40dvh,300px,78%);height:auto;aspect-ratio:1}#view .av-see{padding-top:clamp(34px,14dvh,130px)}#view .av-win .jh-vozs>span{display:none}#view .av-see small{display:block;opacity:.8;font-size:15px;margin-top:4px}
+#view .avopen{justify-content:center;margin:.2em 0 .5em}#view .avopen .btn{min-height:40px;padding:6px 16px;font:700 16px/1.2 Inter,system-ui,sans-serif}
+/* Tablet de pie: Janus debajo de los proyectos. Teléfono tumbado: debajo del chat, como de pie. Antes ahí no se le veía. */
+@media (min-width:47.51em) and (max-width:1100px) and (min-height:31.26em){#view .sala{grid-template-rows:minmax(0,1fr) auto!important}#view .sala>.col3{display:block!important;grid-column:1;grid-row:2}#view .sala>.col3>.cd:not(.jsp){display:none}#view .sala>.cd:nth-child(2){grid-row:1/3;grid-column:2}}
+@media (max-height:31.25em){#view .sala>.col3{display:flex!important}}
+
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){
+  .jh-shell .jh-presence{grid-template-columns:auto minmax(0,1fr)}
+  /* Pestañas: una fila con volver y título, otra con los destinos. */
+  #view .vh{padding:8px!important;gap:6px 8px!important}
+  #view .vh>.nt{display:none!important}
+  #view .vh>h1{font-size:20px!important;white-space:nowrap;overflow:hidden!important;text-overflow:ellipsis}
+  #view .vh .tb2{flex:1 0 auto!important;min-width:56px;min-height:58px;padding:3px 5px!important;justify-content:space-between}
+  #view .vh .tb2 i{font-size:30px;height:32px;line-height:1}
+  #view .vh .tb2 i :is(img.ji3,.jiw,svg){width:30px!important;height:30px!important;margin:0!important}
+  #view .vh .tb2 em{font-size:12.5px!important;overflow:visible}
+  #view>.vb{padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+  /* Sala: la conversación llena la pantalla y escribir queda siempre a mano. */
+  #view .sala .chat{min-height:0;height:calc(100dvh - 148px)}
+  #view .sala .chat .thr{flex:1 1 0;min-height:0}
+  #view .chd .talk{flex:none;max-width:52%;white-space:normal}
+  #view .empty .j3mic{height:min(17dvh,130px)}
+  #view .empty>b.gld{display:none}
+  #view .cmp-card .cmp{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+  #view .cmp-card .cmp .inp{grid-column:1/-1;order:-1;width:100%}
+  #view .cmp-card textarea{width:100%;height:68px;font-size:16px;box-sizing:border-box}
+  #view .cmp-card .cmp :is(.jh-mic.dict,.gsend){width:100%;margin:0;justify-content:center;min-height:48px;font-size:17px}
+  #view .jsp .talk{display:none}
+  #view .vb-dia>.mono.dim,#view .vb-dia :is(.sgr,.top)>.dim{flex-basis:100%}
+}
+
+/* Oraciones: dos columnas con sitio; en el teléfono, una. Los títulos dorados se encogen antes que cortarse. */
+.ora-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start}
+@media (max-width:779px){.ora-2{grid-template-columns:minmax(0,1fr)}#view .vh h1.vt{overflow:hidden}#view .vh h1.vt :is(.jg-wordmark-wrap,.jg-wordmark){max-width:100%}}
+@media (max-width:779px){#view .vb .seg{flex-wrap:wrap;max-width:100%;min-width:0;border-radius:18px}}
+@media (max-width:779px){#view .vb .topbar{flex-wrap:wrap;min-width:0}#view .vb .topbar>.mono.dim{flex:1 1 12em;min-width:0;white-space:normal}}

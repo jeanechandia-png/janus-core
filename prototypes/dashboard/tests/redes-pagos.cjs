@@ -4,7 +4,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path'), fs = require('fs');
 const HTML = fs.readFileSync(path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html')), 'utf8').replace(/<meta name="janus-runtime"[^>]*>/, '').replace('<head>', '<head><meta name="janus-runtime" content="core">');
-const SIZES = [[1280, 575], [1422, 639], [800, 1055], [1067, 479], [1920, 950], [390, 780], [844, 390]];
+const SIZES = process.env.SOLO ? [process.env.SOLO.split('x').map(Number)] : [[1280, 575], [1422, 639], [800, 1055], [1067, 479], [1920, 950], [390, 780], [844, 390]];
 const VIEWS = ['clima', 'dia', 'familia', 'prioridades', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'datos', 'radar', 'casos', 'cuentas', 'offline', 'ofertas', 'correo', 'redes', 'archivos', 'pagos', 'solicitudes', 'casa'];
 const acc = (id, platform, name, state, extra) => Object.assign({ id, platform, name, url: 'https://example.com/' + id, brand: 'Marca de muestra', state, saved: '2026-10-01', live: false }, extra);
 let social = { open: [acc('a', 'instagram', '@marca_nueva', 'current', { live: true, followers: 1240, opened: '2026-10-01' }), acc('b', 'threads', '@marca_nueva', 'unconfirmed'), acc('c', 'facebook', 'Marca nueva', 'unconfirmed')], closed: [acc('d', 'instagram', '@marca_vieja', 'closed', { closed: '2026-09-10' })],
@@ -36,7 +36,8 @@ const measure = () => {
   v.scrollTop = 0;
   for (const e of v.querySelectorAll('.cd,.kpi,.note,.topbar,.cutop,[class*=card],img,button,input,textarea,canvas')) { const q = e.getBoundingClientRect(); if (!q.width) continue; for (let y = Math.max(0, Math.floor((q.top - V.top) / C)); y < Math.min(rows, Math.ceil((q.bottom - V.top) / C)); y++) for (let x = Math.max(0, Math.floor((q.left - V.left) / C)); x < Math.min(cols, Math.ceil((q.right - V.left) / C)); x++) g[y][x] = 1; }
   for (let y = 0; y < rows; y++) { for (let x = 0; x < cols; x++) ht[x] = g[y][x] ? 0 : ht[x] + 1; for (let x = 0; x < cols; x++) { let m = 1e9; for (let k = x; k < cols && ht[k]; k++) { m = Math.min(m, ht[k]); if (m >= 4 && k - x >= 3) best = Math.max(best, m * (k - x + 1)); } } }
-  return { hole: best * C * C, side: v.scrollWidth > v.clientWidth + 2 || document.documentElement.scrollWidth > innerWidth + 1, cut: [...v.querySelectorAll('input[type=time],input[type=date]')].some((e) => { const w = e.getBoundingClientRect().width; return w && w < 110; }) };
+  const side = v.scrollWidth > v.clientWidth + 2 || document.documentElement.scrollWidth > innerWidth + 1;
+  return { hole: best * C * C, side, who: side ? [innerWidth, ...[...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))].join(' | ') : '', cut: [...v.querySelectorAll('input[type=time],input[type=date]')].some((e) => { const w = e.getBoundingClientRect().width; return w && w < 110; }) };
 };
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] });

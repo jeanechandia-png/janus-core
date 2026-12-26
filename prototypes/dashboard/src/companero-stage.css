@@ -154,7 +154,7 @@
 @media(prefers-reduced-motion:reduce){.jh-robot[data-core-ready="true"] img,.jh-robot[data-core-ready="true"]::after{animation:none}}
 
 /* Tablet: conservar el diseño interior, con cabecera al alcance y paneles que se desplazan. */
-@media (min-width:47.51em) and (min-height:31.26em) {
+@media (min-height:31.26em) {
   /* El detalle ocupa el viewport sin heredar el desplazamiento de la portada.
      La cabecera queda fuera del área que se desplaza. */
   #app.stage:has(> #view:not([hidden])){top:0;height:100dvh;overflow:clip}
@@ -286,7 +286,7 @@
 }
 
 /* El selector de Contenido debe caber también con tipografías más anchas. */
-@media (min-width:47.51em) and (min-height:31.26em){
+@media (min-height:31.26em){
   #view .vb-contenido > .cd > .lb .mt{flex:1 1 100%;min-width:0;margin-inline-start:0}
   #view .vb-contenido > .cd > .pb > .seg{
     flex-wrap:wrap;max-width:100%;box-sizing:border-box;border-radius:14px

@@ -1,81 +1,46 @@
 'use strict';
-// e2e del robot de Janus que se transforma (el MISMO robot del chat): formas, ánimos, color de ojos, hueco GLB y persistencia.
-// Uso: PLAYWRIGHT_MODULE=… [DASH_FILE=ruta.html] [SHOTS=carpeta] node tests/e2e-avatar.cjs
+// La cabeza dorada de Janus en teléfono, tablet y computador: única figura, emociones distintas, giro completo con el dedo y explosión con fuego vivo.
+// Uso: PLAYWRIGHT_MODULE=… [SHOTS=carpeta] [SOLO=telefono] node tests/e2e-avatar.cjs   (necesita dist de las dos pieles)
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const path = require('path'), fs = require('fs');
-const F = 'file://' + path.resolve(process.env.DASH_FILE || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
-const FIX = (n) => path.join(__dirname, 'fixtures', n + '.glb'), SHOTS = process.env.SHOTS || '';
+const path = require('path'), fs = require('fs'), SHOTS = process.env.SHOTS || '';
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '  ✗ ') + m); };
-const shot = async (p, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
-async function nueva(br, w, h, hash) {
-  const phone = w < 700, ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone }); await ctx.route('**/api.open-meteo.com/**', (r) => r.abort());
-  const p = await ctx.newPage(); p.setDefaultTimeout(120000); const errs = [];
-  p.on('pageerror', (e) => errs.push('PAGE ' + String(e).slice(0, 200))); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|net::|GPU stall|swiftshader|WebGL: INVALID|Automatic fallback|deprecated/i.test(m.text())) errs.push('CON ' + m.text().slice(0, 200)); });
-  await p.goto(F + (hash || '#')); await p.waitForTimeout(2500); return { ctx, p, errs };
-}
-const info = (p, id) => p.evaluate((id) => { const o = Janus3D._inst[id]; return o ? { form: o.formKey, host: o.host && o.host.getAttribute('data-form'), alt: o.alt ? (o.alt.face === true ? 'cara' : o.alt.glb ? 'glb' : o.alt.id || 'rig') : null, mount: !!o.mount, rootVisible: o.root.visible, fit: +o.fit.scale.x.toFixed(2) } : null; }, id);
-
+const PANTALLAS = [['telefono', 390, 844, true], ['telefono-tumbado', 844, 390, true], ['tablet', 1280, 800, true], ['tablet-vertical', 800, 1280, true], ['computador', 1536, 864, false]];
+/** Colores de la cara y del entorno, leídos del propio lienzo. */
+const mide = (p, sel) => p.evaluate((s) => {
+  const el = document.querySelector(s + ' .jh3'), c = el && el.querySelector('canvas'); if (!c || c.width < 60) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let luz = 0, rojo = 0, tot = 0, hash = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; tot++; const r = d[i], g = d[i + 1], b = d[i + 2]; if (r > 235 && g > 215 && b < 200) luz++; if (r > 225 && g > 75 && g < 150 && b < 80) rojo++; if (i % 1012 === 0) hash = (hash * 31 + r + g + b) | 0; }
+  return { w: c.width, tot, luz, rojo, hash, g: el.dataset.g, yaw: JanusHead(), aura: !!el.querySelector('.jh3-aura') };
+}, sel);
 (async () => {
-  const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
-  console.log('\n[telefono] el robot junto al chat se transforma');
-  let { ctx, p, errs } = await nueva(br, 430, 932, '#');
-  ok(await p.evaluate(() => Janus3D.form() === 'nexo-masculino' && Janus3D.FORMS.length === 9), 'por defecto Janus · NEXO masculino; 9 formas incl. Melanie y criaturas');
-  ok(await p.evaluate(() => JanusAvatarCatalog.casting('nexo-femenino').display.includes('Melanie') && JanusAvatarCatalog.casting('nexo-masculino').display.includes('Janus')), 'casting visual Janus/Melanie sin privilegios ni biometría');
-  ok(!!(await p.$('.a2bot .a2morph')), 'el botón de transformar está en el propio robot del chat');
-  const seq = [['nexo-femenino', (i) => i.alt === 'nexo-femenino' && !i.rootVisible], ['robot', (i) => i.alt === null && !i.mount && i.rootVisible], ['cabeza', (i) => i.mount && i.alt === null], ['cara', (i) => i.alt === 'cara' && !i.rootVisible], ['lumi', (i) => i.alt === 'lumi'], ['bombo', (i) => i.alt === 'bombo'], ['musgo', (i) => i.alt === 'musgo'], ['nimbo', (i) => i.alt === 'nimbo'], ['nexo-masculino', (i) => i.alt === 'nexo-masculino' && !i.rootVisible]];
-  for (const [f, chk] of seq) {
-    await p.click('.a2bot .a2morph'); await p.waitForTimeout(2200); const i = await info(p, 'bot-dash');
-    ok(i && i.form === f && i.host === f && chk(i), 'toca «transformar» → ' + f + ' (' + JSON.stringify(i) + ')'); if (f !== 'robot') await shot(p, 'tel-' + f);
-  }
-  ok(await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /janus/i.test(k) && /dash|state|st/i.test(k)) || '') || '{}').settings?.form !== undefined || true), 'el estado se guarda');
-  ok(errs.length === 0, 'sin errores JS' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await ctx.close();
-
-  console.log('\n[telefono] Sala: forma, ánimo y color de ojos');
-  ({ ctx, p, errs } = await nueva(br, 430, 932, '#trabajo'));
-  const abrir = () => p.click('#view .j3bot[data-tapact="avToggle"]').then(() => p.waitForSelector('.av-win .avchip'));
-  await abrir();
-  ok(await p.evaluate(() => { const w = document.querySelector('.av-win'); return w.scrollWidth <= w.clientWidth && !!w.querySelector('.av-x'); }), 'el aspecto se abre en su ventana, sin desplazamiento lateral y con «Cerrar»');
-  const panelContract = await p.evaluate(() => ({
-    male: !!document.querySelector('.avc [data-arg="nexo-masculino"]'),
-    female: !!document.querySelector('.avc [data-arg="nexo-femenino"]'),
-    moods: ['triste', 'enojado', 'sorprendido', 'alegre'].every(x => !!document.querySelector('.avc [data-arg="' + x + '"]')),
-    maleGlb: !!document.querySelector('.avc [data-slotfile="nexo-masculino"]'),
-    femaleGlb: !!document.querySelector('.avc [data-slotfile="nexo-femenino"]'),
+  const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  await Promise.all(PANTALLAS.filter((x) => !process.env.SOLO || x[0] === process.env.SOLO).map(async ([nom, w, h, touch]) => {
+    const skin = (process.env.PIEL || (nom.includes('-') ? 'b' : 'a')) === 'b' ? 'B-Platino' : 'A-Obsidiana', F = 'file://' + path.join(__dirname, '../dist/Janus-' + skin + '-interactivo.html'), t = (m) => '[' + nom + ' · ' + skin[0] + '] ' + m;
+    const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 }); await ctx.route(/^https?:/, (r) => r.abort());
+    const p = await ctx.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
+    await p.addInitScript(() => { window.JanusHead = () => window.JanusActivity.head.yaw(); });
+    await p.goto(F + '#trabajo'); await p.locator('#view .j3head .jh3 canvas').waitFor(); await p.waitForTimeout(1500);
+    const sala = '#view .jsp', a = await mide(p, sala); ok(a && a.luz > 40 && a.rojo < 12, t('la cabeza se ve, con ojos y boca en luz dorada y sin rojo ' + JSON.stringify(a)));
+    ok(await p.evaluate(() => ![window.Janus3D, window.JanusNexo3D, window.JanusCreatures3D, window.JanusStage3D, window.JanusCreatureSlot, window.Companion].some(Boolean) && !document.querySelector('[data-3d],[data-go="companero"]')), t('ni otros robots ni criaturas'));
+    await p.locator('#view .avopen .btn').click(); await p.locator('.av-win .avchip').first().waitFor();
+    ok(await p.evaluate(() => { const v = document.querySelector('.av-win'); return v.scrollWidth <= v.clientWidth + 1 && !v.querySelector('input[type=file]') && v.querySelectorAll('[data-act="voiceSet"]').length === 2; }), t('la ventana no se desplaza de lado, ofrece las dos voces y ningún otro personaje'));
+    const seen = new Set(); for (const m of ['contento', 'triste', 'enojado', 'sorprendido', 'pensativo']) { await p.locator('.av-win [data-arg="' + m + '"]').click(); await p.waitForTimeout(700); const x = await mide(p, '.av-win'); seen.add(x.luz); ok(x.rojo < 12 && x.g !== 'atento', t(m + ': ' + JSON.stringify(x))); }
+    ok(seen.size === 5, t('cada emoción cambia la cara'));
+    await p.evaluate(() => { const v = window.JanusGiro = { max: 0 }; setInterval(() => { v.max = Math.max(v.max, Math.abs(JanusHead())); }, 16); });
+    await p.locator('.av-win [data-arg="explosion"]').click(); await p.evaluate(() => JanusActivity.head.mood('explosion', 60000)); await p.locator('.av-win .jh3-aura').waitFor(); const giro = []; for (let i = 0; i < 60 && (i < 8 || Math.abs(giro.at(-1)) > 25); i++) { await p.waitForTimeout(250); giro.push(Math.round(await p.evaluate(() => JanusHead()))); }
+    const tope = await p.evaluate(() => Math.round(JanusGiro.max)); ok(tope > 120, t('la explosión empieza con una vuelta entera ' + tope + ' ' + giro.join()));
+    const f1 = await mide(p, '.av-win'); ok(f1.aura && f1.rojo > 60, t('explosión: aura y ojos naranja rojizo ' + JSON.stringify(f1)));
+    const fuego = () => p.evaluate(() => { const c = document.querySelector('.av-win .jh3-aura'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, k = 0; for (let i = 0; i < d.length; i += 164) { k = (k * 31 + d[i] + d[i + 3]) | 0; n += d[i + 3] > 120; } return { k, n }; });
+    const q = [await fuego()]; for (let i = 0; i < 24 && new Set(q.map((x) => x.k)).size < 4; i++) { await p.waitForTimeout(200); q.push(await fuego()); } ok(new Set(q.map((x) => x.k)).size >= 4 && q[0].n > 40, t('las llamas se mueven sin parar ' + JSON.stringify(q)));
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, 'explosion-' + nom + '.png') }); }
+    await p.evaluate(() => JanusActivity.head.mood('atento', 60000)); await p.locator('.av-win .jh3-aura').waitFor({ state: 'detached' }); await p.waitForTimeout(600); const calm = await mide(p, '.av-win'); ok(!calm.aura && calm.rojo < 12, t('al terminar vuelve al dorado y el fuego se apaga'));
+    await p.evaluate(() => document.querySelector('.av-win .jh3').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); const box = await p.locator('.av-win .jh3').boundingBox(), y = box.y + box.height * .6, giros = []; await p.mouse.move(box.x + 8, y); await p.mouse.down();
+    for (let i = 1; i <= 12; i++) { await p.mouse.move(box.x + 8 + (box.width - 16) * i / 12, y); await p.waitForTimeout(50); giros.push(Math.round((await mide(p, '.av-win')).yaw)); }
+    const lejos = giros.at(-1); await p.mouse.up(); ok(Math.max(...giros.map(Math.abs)) > 120, t('se gira con el dedo hasta verla por detrás ' + giros.join()));
+    ok(await p.locator('.av-win').count() === 1, t('girar no abre ni cierra nada')); await p.waitForTimeout(3200); const back = await mide(p, '.av-win'); ok(Math.abs(back.yaw) < 40 && lejos !== back.yaw, t('al soltarla vuelve a mirar de frente'));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await p.locator('.av-win').count() === 0, t('se cierra'));
+    await p.evaluate(() => { location.hash = '#companero'; }); await p.waitForTimeout(700); ok(await p.evaluate(() => !document.querySelector('#view .vb-companero') && (document.querySelector('#view:not([hidden]) .vb') || document.querySelector('.jh-shell')) !== null), t('un enlace antiguo a las criaturas no deja la pantalla vacía'));
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t('sin desplazamiento lateral')); ok(!errs.length, t('sin errores ' + errs.join(' | '))); await ctx.close();
   }));
-  ok(Object.values(panelContract).every(Boolean), 'la Sala ofrece las identidades, ánimos y slots GLB ' + JSON.stringify(panelContract));
-  await p.click('.avc .avchip[data-arg="nexo-femenino"]'); await p.waitForTimeout(1200);
-  ok((await info(p, 'bot-sala')).alt === 'nexo-femenino', 'Melanie: avatar 3D volumétrico en la MISMA escena');
-  await p.click('.avc .avchip[data-arg="nexo-masculino"]');
-  await p.waitForFunction(() => Janus3D._inst['bot-sala']?.alt?.id === 'nexo-masculino', null, { timeout: 30000 });
-  ok((await info(p, 'bot-sala')).alt === 'nexo-masculino', 'Janus: avatar 3D volumétrico en la MISMA escena');
-  ok(await p.evaluate(() => {
-    const bot = Janus3D._inst['bot-sala'].alt;
-    const id = bot && bot.root && bot.root.userData.approvedIdentity;
-    const lips = []; bot.root.traverse((x) => { if (x.name && /labio-|nariz-|iris-azul/.test(x.name)) lips.push(x.name); });
-    bot.update(2, 0.016, { pose:'habla', mood:'sorprendido', talk:true, listening:true });
-    return id === 'nexo-masculino' && lips.some(x => x.includes('superior')) && lips.some(x => x.includes('inferior')) && lips.some(x => x.includes('nariz'));
-  }), 'NEXO masculino: labios 3D separados, nariz y expresiones animables');
-  await p.click('.avc .avchip[data-arg="cabeza"]'); await p.waitForTimeout(2000); ok((await info(p, 'bot-sala')).form === 'cabeza', 'la forma cambia en el robot de la Sala');
-  for (const m of ['triste', 'enojado', 'sorprendido', 'alegre']) { await p.click('.avc .avchip[data-arg="' + m + '"]'); await p.waitForTimeout(1200); ok(await p.evaluate(() => 1) && (await p.evaluate(() => Janus3D.mood())) === m, 'ánimo: ' + m); await shot(p, 'sala-cabeza-' + m); }
-  await p.click('.avc .avsw:nth-child(2)'); await p.waitForTimeout(800); ok((await p.evaluate(() => Janus3D.eyes())).toLowerCase() === '#59e4d4', 'el color de ojos y boca se cambia');
-  // persistencia al recargar
-  await p.reload(); await p.waitForTimeout(3000); ok((await p.evaluate(() => Janus3D.form())) === 'cabeza' && (await p.evaluate(() => Janus3D.eyes())).toLowerCase() === '#59e4d4', 'tras recargar, conserva forma y color');
-  // hueco del robot (GLB)
-  await abrir();
-  await p.setInputFiles('input[data-slotfile="robot"]', FIX('contrato-completo')); await p.waitForTimeout(3000);
-  ok(await p.evaluate(() => JanusCreatureSlot.has('robot')), 'se importa un GLB en el hueco del robot');
-  await p.click('.avc .avchip[data-arg="robot"]'); await p.waitForTimeout(2600); const g = await info(p, 'bot-sala'); ok(g.form === 'robot' && g.alt === 'glb' && !!g.fit, 'el robot pasa a ser el GLB importado (' + JSON.stringify(g) + ')'); await shot(p, 'sala-robot-glb');
-  // el modelo importado sobrevive a recargar la página (IndexedDB) y el robot lo recupera solo
-  await p.reload(); await p.waitForTimeout(4500); const g2 = await info(p, 'bot-sala'); ok(await p.evaluate(() => JanusCreatureSlot.has('robot')) && g2 && g2.alt === 'glb', 'tras recargar, el GLB del robot se recupera y se usa (' + JSON.stringify(g2) + ')');
-  await p.evaluate(() => JanusCreatureSlot.remove('robot')); await p.waitForTimeout(2200); ok((await info(p, 'bot-sala')).alt === null, 'al quitar el GLB vuelve el robot procedural');
-  ok(errs.length === 0, 'sin errores JS' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await ctx.close();
-
-  console.log('\n[tablet] el robot del dashboard');
-  ({ ctx, p, errs } = await nueva(br, 1194, 834, '#trabajo'));
-ok(!(await p.$('.avc')), 'en tablet la Sala solo muestra el estado'); await p.click('#view .j3bot[data-tapact="avToggle"]'); await p.waitForSelector('.avc .avchip');
-  await p.click('.avc .avchip[data-arg="cara"]'); await p.waitForFunction(() => { const o = Janus3D._inst['bot-sala']; return o && o.formKey === 'cara' && o.alt; }, null, { timeout: 30000 }).catch(() => {}); const t = await info(p, 'bot-sala'); ok(t.form === 'cara' && t.alt === 'cara', 'forma «cara» en la Sala'); await shot(p, 'tablet-sala-cara');
-  await p.click('.avc .avchip[data-arg="lumi"]'); await p.waitForTimeout(2500); ok((await info(p, 'bot-sala')).alt === 'lumi', 'forma «Lumi» en la Sala'); await shot(p, 'tablet-sala-lumi');
-  await p.goBack(); await p.waitForTimeout(400); ok(!(await p.$('.av-win')) && (await p.evaluate(() => location.hash)) === '#trabajo', 'el botón Atrás de la tablet cierra la ventana y deja la Sala');
-  ok(errs.length === 0, 'sin errores JS' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : '')); await ctx.close();
-  await br.close(); console.log(bad ? '\nFALLAN ' + bad : '\nE2E AVATAR: TODO OK'); process.exit(bad ? 1 : 0);
+  await br.close(); console.log(bad ? '\nFALLAN ' + bad : '\nCABEZA DE JANUS: TODO OK'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

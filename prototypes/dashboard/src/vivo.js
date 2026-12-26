@@ -127,7 +127,7 @@ function vivoNivel(n) { nivel = Math.max(n, nivel * .9); if (Date.now() - nivelA
 /* ---- Janus siempre a la vista ---- */
 const vivoBoca = (n) => JanusActivity.head.mouth(Math.min(1, n * 6));
 /** Lo que siente al hablar lo marca él mismo («[happy]», «[sad]»…): la cara lo enseña y la marca no se lee en pantalla. */
-const SIENTE = [[/sad|sorry|sympath|concern|apolog|regret/, 'triste'], [/surpris|shock|amaz|gasp/, 'sorprendido'], [/think|thought|curious|ponder|hmm/, 'pensativo'], [/serious|determin|firm|focus/, 'serio'], [/happy|excit|laugh|cheer|warm|smil|playful|joy|chuckl/, 'contento']];
+const SIENTE = [[/furious|rage|power|explo|shout|yell|scream/, 'explosion'], [/angry|annoy|frustrat|mad\b/, 'enojado'], [/worr|anxious|nervous/, 'preocupado'], [/sad|sorry|sympath|concern|apolog|regret/, 'triste'], [/tired|sigh|sleep|yawn/, 'cansado'], [/surpris|shock|amaz|gasp/, 'sorprendido'], [/curious|intrigu/, 'curioso'], [/think|thought|ponder|hmm/, 'pensativo'], [/proud|confident/, 'orgulloso'], [/serious|determin|firm|focus/, 'serio'], [/wink|mischiev|sarcas|teas/, 'guino'], [/affection|tender|caring|warm|gentle/, 'carino'], [/laugh|excit|chuckl|giggl/, 'alegre'], [/happy|cheer|smil|playful|joy/, 'contento']];
 function vivoCara(text) {
   const tags = String(text || '').match(/\[[^\]\n]{1,30}\]/g) || [], moods = tags.map((tag) => SIENTE.find(([re]) => re.test(tag.toLowerCase()))?.[1]).filter(Boolean);
   moods.slice(0, 4).forEach((mood, i) => setTimeout(() => JanusActivity.head.mood(mood, 3600), i * 3400));

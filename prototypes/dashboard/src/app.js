@@ -56,12 +56,13 @@ function render() {
   const panes = sameDetail ? Array.from(view.querySelectorAll(scrollTargets), el => [el.scrollTop, el.scrollLeft]) : [];
   const previousTabs = sameDetail ? view.querySelector('.tabs')?.scrollLeft : undefined;
   const skin = skinNow(), phone = isPhone() && !(innerWidth >= 780 && innerWidth > innerHeight), isB = skin === 'b';
-  const tabletHome = !phone && (!ROUTE.v || ROUTE.v === 'inicio');
+  // Un solo producto: el teléfono abre la misma portada que la tablet; solo cambian las medidas (portada.css).
+  const tabletHome = !ROUTE.v || ROUTE.v === 'inicio';
   $root.className = 'stage ' + skin + (isB && phone ? ' pl-flow' : '') + (tabletHome ? ' janus-home-layout' : '');
   // A: sin cambios. B: el dashboard de tablet se compone aparte; el resto (teléfono, vistas de detalle, Sala) es el HTML de A con la paleta traducida.
   const sk = (h) => (isB ? SkinMap.mapHtml(h) : h);
   if (tabletHome) paint(dash, renderApprovedTabletHome(M, X));
-  else { paintForget(dash); dash.innerHTML = phone ? sk(renderPhoneV(M, X)) : ''; }
+  else { paintForget(dash); dash.innerHTML = ''; }
   if (ROUTE.v && VIEWS[ROUTE.v] && !tabletHome) {
     // La Sala se pinta por diferencias. Las demás pestañas se rehacen solo si su contenido cambió de verdad.
     const html = sk(VIEWS[ROUTE.v](M, X, ROUTE.sub)), plain = ROUTE.v !== 'companero' && AMP.key === null && !VIEW_LAST.amp;
@@ -90,9 +91,7 @@ function render() {
   }
   else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; paintForget(view); view.innerHTML = ''; VIEW_LAST = {}; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
   decorate(ROUTE.v || '');
-  if (typeof avatarSync === 'function') avatarSync();
   avatarWindow();
-  if (window.Janus3D) Janus3D.hydrate(document);
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
   if (typeof cpAfterRender === 'function') cpAfterRender();
   syncFounderMedal();
@@ -159,7 +158,7 @@ const ACTS = {
   geoMe: () => { if (!navigator.geolocation) { UI.geoMsg = 'Este navegador no da ubicación'; return; } UI.geoMsg = 'Pidiendo permiso…'; navigator.geolocation.getCurrentPosition((p) => { Object.assign(ST.settings, { lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), place: 'Mi ubicación', placeSrc: 'GPS', mode: 'vivo' }); WX.picked = true; UI.geoMsg = ''; saveState(); refreshWeather(); }, (e) => { UI.geoMsg = 'Ubicación no disponible: ' + e.message; rerender(); }, { timeout: 10000, maximumAge: 600000 }); },
   reset: () => { resetState(); Object.assign(UI, { clDay: null, clH: null, dSel: null, mSel: 'm0', iSel: null }); refreshWeather(); }
 };
-Object.assign(ACTS, SALA_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, REDES_ACTS, PAGOS_ACTS, CORREO_ACTS, OFERTAS_ACTS, PLANES_ACTS, ARCHIVOS_ACTS, OFFL_ACTS, AMP_ACTS, COMP_ACTS, HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
+Object.assign(ACTS, SALA_ACTS, RADAR_ACTS, CASOS_ACTS, (typeof SOLI_ACTS === 'object' ? SOLI_ACTS : {}), (typeof ORA_ACTS === 'object' ? ORA_ACTS : {}), CUENTAS_ACTS, REDES_ACTS, PAGOS_ACTS, CORREO_ACTS, OFERTAS_ACTS, PLANES_ACTS, ARCHIVOS_ACTS, OFFL_ACTS, AMP_ACTS, (typeof COMP_ACTS === 'object' ? COMP_ACTS : {}), HOME_ACTS, BRIEF_ACTS, AV_ACTS, ATT_ACTS);
 if (typeof slotWire === 'function') slotWire();
 setTimeout(wxLocate, 1200); document.addEventListener('visibilitychange', () => { if (!document.hidden) wxLocate(); });
 async function refreshWeather() { if (ST.settings.mode !== 'vivo') { rerender(); return; } if (!WX.live && WX.status !== 'error') { WX.status = 'loading'; wxRestore(); rerender(); } await loadLiveWeather(); rerender(); }
