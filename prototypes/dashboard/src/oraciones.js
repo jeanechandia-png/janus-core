@@ -49,7 +49,7 @@ function vOraciones(M, X, sub) {
       : '<div class="note mono">Este aparato no tiene voz en ' + esc(L.name.toLowerCase()) + ': se intentará con la voz por defecto.</div>');
   const center = panel('', '✝', esc(p.title), esc(p.latinTitle || ''), tabs + text + play + say + es +
     '<div class="note mono">' + esc(t.source) + (L.note ? ' ' + esc(L.note) : '') + '</div>');
-  return frame('oraciones', sub, M, '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px;align-items:start"><div>' + left + '</div><div>' + center + '</div></div>');
+  return frame('oraciones', sub, M, '<div class="ora-2"><div>' + left + '</div><div>' + center + '</div></div>');
 }
 VIEWS.oraciones = vOraciones;
 // No ocupa sitio en la barra de pestañas (orden del Founder: sin desplazamiento lateral). Se abre desde el menú ☰ y solo

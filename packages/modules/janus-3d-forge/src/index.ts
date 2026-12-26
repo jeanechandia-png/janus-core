@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
  * Existing PWA JanusCreatureSlot remains the final visual/rig quality gate.
  */
 export const FORGE_SLOTS = [
-  'lumi', 'bombo', 'musgo', 'nimbo', 'nexo-masculino', 'nexo-femenino',
+  'lumi', 'bombo', 'musgo', 'nimbo',
 ] as const;
 export type ForgeSlot = typeof FORGE_SLOTS[number];
 export type ForgeOrigin = 'hyper3d-rodin' | 'janus-trellis2-local' | 'manual-local';

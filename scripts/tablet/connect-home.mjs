@@ -12,7 +12,8 @@ import { loadEnvFile } from '../lib/env-file.mjs';
 import { setEnvValue } from './configure-local.mjs';
 
 register();
-const { TuyaClient, listTuyaDevices, tuyaControls, tuyaKind } = await import('../../packages/adapters/src/tuya-client.ts');
+const { TuyaClient, tuyaKind } = await import('../../packages/adapters/src/tuya-client.ts');
+const { TuyaKeyClient, isTuyaKey } = await import('../../packages/adapters/src/tuya-key-client.ts');
 const { SamsungTv } = await import('../../packages/adapters/src/samsung-tv.ts');
 
 function writePrivate(file, text) {
@@ -22,7 +23,7 @@ function writePrivate(file, text) {
   renameSync(temp, file); chmodSync(file, 0o600);
 }
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const ROOMS = [['terraza', /terra[zs]a|balcon|jardin|tuin/], ['cocina', /cocina|keuken/], ['dormitorio', /dormitorio|cuarto|habitacion|cama|slaapkamer/], ['salón', /salon|sala|living|woonkamer|comedor/], ['baño', /bano|badkamer/], ['pasillo', /pasillo|entrada|hall|gang/]];
+const ROOMS = [['terraza', /terra[zs]a|balcon|jardin|tuin/], ['cocina', /cocina|keuken/], ['dormitorio', /dormitorio|cuarto|habitacion|\bcamas?\b|slaapkamer/], ['salón', /salon|sala|living|woonkamer|comedor/], ['baño', /bano|badkamer/], ['pasillo', /pasillo|entrada|hall|gang/]];
 const roomOf = (name) => ROOMS.find(([, pattern]) => pattern.test(plain(name)))?.[0] ?? 'casa';
 function tagsOf(name, kind, room) {
   if (/navidad|arbol|kerst/.test(plain(name))) return ['navidad'];
@@ -32,13 +33,10 @@ function tagsOf(name, kind, room) {
 
 /** Lee los aparatos reales de la cuenta. Conserva nombres, habitaciones y etiquetas que el titular ya hubiera cambiado. */
 export async function discoverHome(client, known = []) {
-  const found = [];
-  for (const device of await listTuyaDevices(client)) {
-    const spec = await client.request('GET', `/v1.0/iot-03/devices/${encodeURIComponent(device.id)}/functions`).catch(() => ({ functions: [] }));
-    const kind = tuyaKind(device.category), mine = known.find((item) => item.id === device.id), room = mine?.room ?? roomOf(device.name);
-    found.push({ id: device.id, name: mine?.name ?? device.name.trim(), room, kind: mine?.kind ?? kind, tags: mine?.tags ?? tagsOf(device.name, kind, room), adapter: 'tuya', controls: tuyaControls(device.category, spec.functions ?? [], device.status ?? []) });
-  }
-  return found;
+  return (await client.discover()).map((device) => {
+    const kind = tuyaKind(device.category), mine = known.find((item) => item.id === device.id), room = mine?.room ?? device.room ?? roomOf(device.name);
+    return { id: device.id, name: mine?.name ?? device.name.trim(), room, kind: mine?.kind ?? kind, tags: mine?.tags ?? tagsOf(device.name, kind, room), adapter: 'tuya', controls: device.controls };
+  });
 }
 
 /** Dirección de este aparato en la red de casa; no envía nada. */
@@ -73,10 +71,18 @@ export function saveHome({ tuya, devices, tv, tvToken }, env = process.env) {
   const cloud = devices ?? current.filter((item) => item.adapter !== 'samsung-tv'), screens = tv ? [tv] : current.filter((item) => item.adapter === 'samsung-tv');
   writePrivate(inventory, JSON.stringify({ devices: [...cloud, ...screens] }, null, 2) + '\n');
   let text = readFileSync(envFile, 'utf8');
-  const next = { JANUS_HOME_DEVICES_PATH: inventory, ...(tuya ? { JANUS_TUYA_CLIENT_ID: tuya.clientId, JANUS_TUYA_CLIENT_SECRET: tuya.secret, JANUS_TUYA_REGION: tuya.region } : {}), ...(tvToken ? { JANUS_SAMSUNG_TV_TOKEN: tvToken } : {}) };
+  const next = { JANUS_HOME_DEVICES_PATH: inventory, ...(tuya?.key ? { JANUS_TUYA_API_KEY: tuya.key } : tuya ? { JANUS_TUYA_CLIENT_ID: tuya.clientId, JANUS_TUYA_CLIENT_SECRET: tuya.secret, JANUS_TUYA_REGION: tuya.region, JANUS_TUYA_API_KEY: '' } : {}), ...(tvToken ? { JANUS_SAMSUNG_TV_TOKEN: tvToken } : {}) };
   for (const [name, value] of Object.entries(next)) text = setEnvValue(text, name, value);
   writePrivate(envFile, text);
 }
+
+/** Comprueba la clave de tuya.ai con los aparatos reales de la cuenta. No guarda nada. */
+export async function connectTuyaKey({ key, known = [], fetchImpl = fetch }) {
+  const devices = await discoverHome(new TuyaKeyClient({ key, fetchImpl }), known).catch((error) => { throw error.name === 'TuyaError' ? error : new Error('No hubo respuesta de Tuya. Inténtalo de nuevo.'); });
+  if (!devices.length) throw new Error('La clave es correcta, pero esa cuenta no tiene aparatos. Añádelos a la app Smart Life con la misma cuenta y repite.');
+  return { tuya: { key }, devices };
+}
+export { isTuyaKey };
 
 /** Comprueba la cuenta de Tuya en los dos centros de datos europeos y devuelve los aparatos reales. No guarda nada. */
 export async function connectTuya({ clientId, secret, known = [], fetchImpl = fetch }) {
@@ -113,11 +119,13 @@ function asker() {
 async function main() {
   const { inventory } = homePaths(), known = readInventory(inventory), io = asker(), result = {};
   try {
-    const clientId = await io.ask('1) Pega el Access ID de Tuya (Intro para saltar): ');
-    if (clientId) {
-      const secret = await io.ask('   Pega el Access Secret (no se verá): ', true);
+    const key = await io.ask('1) Pega la clave de tuya.ai, empieza por sk- (no se verá; Intro para saltar): ', true);
+    const clientId = key ? '' : await io.ask('   ¿Usas un proyecto de Tuya? Pega su Access ID (Intro para saltar): ');
+    if (key || clientId) {
+      const secret = key ? '' : await io.ask('   Pega el Access Secret (no se verá): ', true);
       try {
-        Object.assign(result, await connectTuya({ clientId, secret, known }));
+        if (key && !isTuyaKey(key)) throw new Error('Esa no es una clave de tuya.ai: empieza por «sk-».');
+        Object.assign(result, key ? await connectTuyaKey({ key, known }) : await connectTuya({ clientId, secret, known }));
         console.log(`   ${result.devices.length} aparatos conectados:`); for (const item of result.devices) console.log(`   - ${item.name} (${item.room})`);
       } catch (error) { console.log('   ' + error.message); }
     }

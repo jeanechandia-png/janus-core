@@ -19,7 +19,22 @@ const PLAIN: Record<number, string> = {
   28841002: 'La suscripción gratuita de Tuya caducó: hay que renovarla en la web de Tuya.', 28841105: 'El proyecto de Tuya no tiene activado ese permiso.',
 };
 
-export class TuyaClient {
+/** Lo que la casa necesita de la nube de sus aparatos, venga del acceso que venga: proyecto de Tuya o clave única. */
+export interface TuyaCommand { code: string; value: unknown }
+export interface DeviceReading { online: boolean; values: Record<string, unknown> }
+export interface DeviceFound { id: string; name: string; category: string; room?: string; controls: TuyaControls }
+export interface CameraView { url: string; type: 'video' | 'photo' }
+export interface HomeCloud {
+  discover(): Promise<DeviceFound[]>;
+  read(ids: readonly string[]): Promise<Record<string, DeviceReading>>;
+  send(id: string, commands: readonly TuyaCommand[]): Promise<void>;
+  camera(id: string): Promise<CameraView>;
+  /** Cuánto vale una lectura cuando nadie ha dado una orden. */
+  readonly restMs: number;
+}
+
+export class TuyaClient implements HomeCloud {
+  readonly restMs = 5000;
   private token = ''; private expires = 0; private pending: Promise<void> | undefined;
   private readonly base: string; private readonly fetchImpl: typeof fetch; private readonly now: () => number;
   constructor(private readonly options: TuyaOptions) {
@@ -27,7 +42,7 @@ export class TuyaClient {
     this.fetchImpl = options.fetchImpl ?? fetch; this.now = options.now ?? Date.now;
   }
 
-  private async send(method: 'GET' | 'POST', path: string, body: string, token: string): Promise<{ success?: boolean; code?: number; msg?: string; result?: unknown }> {
+  private async signed(method: 'GET' | 'POST', path: string, body: string, token: string): Promise<{ success?: boolean; code?: number; msg?: string; result?: unknown }> {
     const t = String(this.now());
     const stringToSign = [method, createHash('sha256').update(body).digest('hex'), '', path].join('\n');
     const sign = createHmac('sha256', this.options.secret).update(this.options.clientId + token + t + stringToSign).digest('hex').toUpperCase();
@@ -45,7 +60,7 @@ export class TuyaClient {
   private async login(): Promise<void> {
     if (this.token && this.now() < this.expires) return;
     this.pending ??= (async () => {
-      const body = await this.send('GET', '/v1.0/token?grant_type=1', '', '');
+      const body = await this.signed('GET', '/v1.0/token?grant_type=1', '', '');
       const result = body.result as { access_token?: string; expire_time?: number } | undefined;
       if (!body.success || !result?.access_token) this.fail(body);
       this.token = result!.access_token!; this.expires = this.now() + Math.max(60, (result!.expire_time ?? 3600) - 120) * 1000;
@@ -56,11 +71,39 @@ export class TuyaClient {
     const body = payload === undefined ? '' : JSON.stringify(payload);
     for (let attempt = 0; ; attempt += 1) {
       await this.login();
-      const answer = await this.send(method, path, body, this.token);
+      const answer = await this.signed(method, path, body, this.token);
       if (answer.success) return answer.result as T;
       if (attempt === 0 && TOKEN_INVALID.has(Number(answer.code))) { this.token = ''; continue; }
       this.fail(answer);
     }
+  }
+
+  async discover(): Promise<DeviceFound[]> {
+    const found: DeviceFound[] = [];
+    for (const device of await listTuyaDevices(this)) {
+      const spec = await this.request<{ functions?: Array<{ code: string; values?: string }> }>('GET', `/v1.0/iot-03/devices/${encodeURIComponent(device.id)}/functions`).catch(() => ({ functions: [] }));
+      found.push({ id: device.id, name: device.name, category: device.category, controls: tuyaControls(device.category, spec.functions ?? [], device.status ?? []) });
+    }
+    return found;
+  }
+  async read(ids: readonly string[]): Promise<Record<string, DeviceReading>> {
+    const readings: Record<string, DeviceReading> = {}, batches = Array.from({ length: Math.ceil(ids.length / 20) }, (_, i) => ids.slice(i * 20, i * 20 + 20).join(','));
+    await Promise.all(batches.map(async (batch) => {
+      const [info, values] = await Promise.all([
+        this.request<{ list?: Array<{ id: string; online: boolean }> }>('GET', `/v1.0/iot-03/devices?device_ids=${batch}`),
+        this.request<Array<{ id: string; status?: Array<{ code: string; value: unknown }> }>>('GET', `/v1.0/iot-03/devices/status?device_ids=${batch}`),
+      ]);
+      for (const item of info.list ?? []) readings[item.id] = { online: item.online === true, values: Object.fromEntries((values.find((entry) => entry.id === item.id)?.status ?? []).map((entry) => [entry.code, entry.value])) };
+    }));
+    return readings;
+  }
+  async send(id: string, commands: readonly TuyaCommand[]): Promise<void> {
+    await this.request('POST', `/v1.0/iot-03/devices/${encodeURIComponent(id)}/commands`, { commands });
+  }
+  /** Enlace temporal de vídeo en directo; lo emite Tuya y caduca solo. No se guarda ni se registra. */
+  async camera(id: string): Promise<CameraView> {
+    const result = await this.request<{ url?: string }>('POST', `/v1.0/devices/${encodeURIComponent(id)}/stream/actions/allocate`, { type: 'hls' });
+    return { url: result?.url ?? '', type: 'video' };
   }
 }
 
@@ -88,7 +131,7 @@ export function tuyaControls(category: string, functions: Array<{ code: string; 
 }
 
 /** Todos los aparatos de la cuenta de la app vinculada al proyecto. */
-export async function listTuyaDevices(client: TuyaClient): Promise<TuyaDevice[]> {
+export async function listTuyaDevices(client: Pick<TuyaClient, 'request'>): Promise<TuyaDevice[]> {
   const found: TuyaDevice[] = []; let last = '';
   for (let page = 0; page < 10; page += 1) {
     // Los parámetros van en orden alfabético porque forman parte de la firma.

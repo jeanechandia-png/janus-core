@@ -1,0 +1,23 @@
+'use strict';
+/* ---- Internet, por Claude, con sus fuentes a la vista ---- */
+const ecHttps = (u) => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch (_) { return ''; } };
+async function ecWeb(prompt) {
+  const sample = await ecUse('sample'); if (!sample) { const e = new Error('Sin Claude'); e.code = 'server_unavailable'; throw e; }
+  if (typeof sample.limits === 'function' && !(await sample.limits().catch(() => null))?.webSearch) { const e = new Error('Sin búsqueda'); e.code = 'not_granted'; throw e; }
+  const r = await sample(prompt, { webSearch: true, modelTier: 'default' }); EC.web = true;
+  return { text: String(r.text || ''), sources: (r.sources || []).map((s) => ({ url: ecHttps(s.url), title: String(s.title || '').slice(0, 120) })).filter((s) => s.url) };
+}
+function ecJson(text) { const a = text.search(/[[{]/), z = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']')); return JSON.parse(text.slice(a, z + 1)); }
+const ecNum = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : null);
+const ecPlace = () => ecKeep.get('place', '__CLIMA_LUGAR_CLAUDE__'.startsWith('__') ? '' : '__CLIMA_LUGAR_CLAUDE__');
+const ecWeather = (force) => ecLoad('wx', 90, async () => {
+  const place = ecPlace(); if (!place) return null;
+  const r = await ecWeb('Busca en Internet el tiempo actual y el pronóstico para ' + place + ' (Países Bajos) hoy, ' + ecDay() + ', y los tres días siguientes. Usa servicios meteorológicos (KNMI, Buienradar, Weeronline, Weerplaza…). Viento y rachas en km/h. Si un dato no aparece en las fuentes, pon null: no lo calcules ni lo inventes.\nDevuelve solo JSON: {"temp":n|null,"sensacion":n|null,"estado":"soleado|parcial|nublado|lluvia|tormenta|nieve|niebla"|null,"viento":n|null,"rachas":n|null,"lluvia":n|null,"min":n|null,"max":n|null,"dias":[{"fecha":"AAAA-MM-DD","min":n|null,"max":n|null,"lluvia":n|null,"rachas":n|null,"estado":"…"|null}],"fuente":{"nombre":"…","url":"https://…"}}');
+  const j = ecJson(r.text), day = (d) => ({ min: ecNum(d.min, -40, 50), max: ecNum(d.max, -40, 50), rain: ecNum(d.lluvia, 0, 100), gust: ecNum(d.rachas, 0, 200), sky: String(d.estado || '') });
+  const src = j.fuente && ecHttps(j.fuente.url) ? { name: String(j.fuente.nombre || '').slice(0, 40), url: ecHttps(j.fuente.url) } : r.sources[0] ? { name: r.sources[0].title.slice(0, 40), url: r.sources[0].url } : null;
+  const out = { place, temp: ecNum(j.temp, -40, 50), feel: ecNum(j.sensacion, -50, 55), wind: ecNum(j.viento, 0, 200), ...day({ ...j, estado: j.estado }), days: (Array.isArray(j.dias) ? j.dias : []).filter((d) => d && /^\d{4}-\d\d-\d\d$/.test(d.fecha) && d.fecha > ecDay()).slice(0, 4).map((d) => ({ date: d.fecha, ...day(d) })), src };
+  if (!src || (out.temp == null && out.max == null)) { const e = new Error('Sin datos comprobables'); e.code = 'upstream_error'; throw e; }
+  ecKeep.set('wx', { data: out, at: Date.now() }); return out;
+}, force);
+const ecWind = () => { const w = EC.wx.data; if (!w) return null; const all = [{ when: 'hoy', gust: Math.max(w.gust || 0, w.wind || 0) }, ...w.days.map((d) => ({ when: ecDayName(d.date), gust: d.gust || 0 }))]; return all.find((x) => x.gust >= 35) || null; };
+const ecDayName = (iso) => { const n = Math.round((new Date(iso + 'T12:00:00Z') - new Date(ecDay() + 'T12:00:00Z')) / 864e5); return n === 0 ? 'hoy' : n === 1 ? 'mañana' : new Date(iso + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', ...(n > 6 ? { month: 'long' } : {}), timeZone: 'UTC' }); };

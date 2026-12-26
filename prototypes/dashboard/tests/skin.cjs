@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 let sharp = null; try { sharp = require(process.env.SHARP_MODULE || 'sharp'); } catch (e) { /* sin auditoría de contraste */ }
 const FA = path.resolve(process.env.DASH_A || path.join(__dirname, '../dist/Janus-A-Obsidiana-interactivo.html'));
 const FB = path.resolve(process.env.DASH_B || path.join(__dirname, '../dist/Janus-B-Platino-interactivo.html'));
-const ROUTES = ['clima', 'dia', 'familia', 'planes', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'redes', 'archivos', 'pagos', 'ofertas', 'casa', 'companero', 'datos'];
+const ROUTES = ['clima', 'dia', 'familia', 'planes', 'prioridades', 'trabajo/janus', 'janus', 'ingresos', 'alcance', 'chatbots', 'contenido', 'clientes', 'correo', 'redes', 'archivos', 'pagos', 'ofertas', 'casa', 'datos'];
 const TABLET = { width: 1194, height: 834 }, PHONE = { width: 430, height: 932 };
 
 let ok = 0, bad = 0; const fail = [];
@@ -119,12 +119,13 @@ async function contrast(page, size) {
 
   console.log('\n[4] Dashboard B en móvil');
   { const { ctx, page, errs } = await open(br, FA, '?skin=b', PHONE);
-    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, a2: !!document.querySelector('.a2c'), sk: !!document.querySelector('.a2sk[data-act=skin]') }));
+    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, a2: !!document.querySelector('.jh-shell[data-layout=approved-option-2] .jh-hero'), sk: !!document.querySelector('.jh-shell [data-act=skin]') }));
     check('sin desbordamiento horizontal', m.sw <= m.iw + 1, JSON.stringify(m));
-    check('diseño de móvil (A2) con el botón A/B', m.a2 && m.sk);
-    await page.click('.a2sk[data-act=skin]'); await page.waitForTimeout(400);
+    check('el teléfono usa la misma portada que la tablet, con el botón de piel', m.a2 && m.sk);
+    const piel = async () => { if (!await page.evaluate(() => document.querySelector('.jh-more').open)) await page.click('.jh-more summary'); await page.click('.jh-shell [data-act=skin]'); await page.waitForTimeout(400); };
+    await piel();
     check('el botón del móvil cambia a A y vuelve', await page.evaluate(() => !!document.querySelector('.stage.a')));
-    await page.click('.a2sk[data-act=skin]'); await page.waitForTimeout(400);
+    await piel();
     check('…y de nuevo a B', await page.evaluate(() => !!document.querySelector('.stage.b')));
     check('sin errores JS', errs.length === 0, errs.slice(0, 2).join(' | ')); await ctx.close(); }
 

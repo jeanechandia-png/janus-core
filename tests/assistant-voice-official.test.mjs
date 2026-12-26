@@ -17,14 +17,12 @@ globalThis.window = globalThis; globalThis.AudioContext = Audio;
 store.set('janus.assistant.voice.official', 'janus'); // la tablet que se quedó con la voz cambiada
 const voice = await import('../apps/pwa/assistant-voice.js');
 
-test('la tablet que perdió a Melanie la recupera sola y conserva su robot', () => {
+test('la tablet que perdió a Melanie la recupera sola', () => {
   assert.equal(voice.selectedAssistantVoice(), 'melanie');
-  assert.equal(voice.selectedFounderFigure(), 'nexo-masculino');
 });
-test('cambiar de robot no cambia la voz; el selector de voz sí, y se conserva', () => {
-  voice.selectFounderFigure('nexo-masculino'); assert.equal(voice.selectedAssistantVoice(), 'melanie');
+test('solo el selector de voz cambia la voz, y se conserva; no hay otra figura que elegir', () => {
+  assert.equal(voice.selectFounderFigure, undefined);
   voice.selectAssistantVoice('janus'); assert.equal(voice.selectedAssistantVoice(), 'janus');
-  voice.selectFounderFigure('nexo-femenino'); assert.equal(voice.selectedAssistantVoice(), 'janus');
   voice.selectAssistantVoice('melanie');
 });
 test('si la voz oficial falla se reintenta con Melanie y se avisa; nunca habla la del aparato', async () => {

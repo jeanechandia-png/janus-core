@@ -22,7 +22,12 @@ function heardText(results) {
   return out;
 }
 const escHeard = () => joinWords(ESC.done, ESC.live);
-const voiceName = () => (window.JanusAssistantVoice?.selected?.() === 'janus' ? OWNER : 'Melanie');
+const VOICE_KEY = 'janus.assistant.voice.official';
+const voiceId = () => { const V = window.JanusAssistantVoice; if (V?.selected) return V.selected(); try { return localStorage.getItem(VOICE_KEY) === 'janus' ? 'janus' : 'melanie'; } catch (_) { return 'melanie'; } };
+const voiceName = () => (voiceId() === 'janus' ? OWNER : 'Melanie');
+/** Las dos voces oficiales, siempre a la vista y a un toque: la de Melanie y la de Jean. */
+const voiceSeg = () => '<span class="jh-vozs" role="group" aria-label="' + escT('Voz de Janus', 'Stem van Janus') + '"><span>' + escT('Voz', 'Stem') + '</span>' +
+  [['melanie', 'Melanie'], ['janus', OWNER]].map(([id, n]) => '<button type="button" class="jh-voz' + (voiceId() === id ? ' on' : '') + '" data-act="voiceSet" data-arg="' + id + '" aria-pressed="' + (voiceId() === id) + '">' + n + '</button>').join('') + '</span>';
 // Si la voz oficial no responde se dice en claro; la respuesta sigue escrita.
 document.addEventListener('janus:voice-failed', (ev) => {
   UI.micMsg = escT('La voz de ' + voiceName() + ' no ha respondido. ', 'De stem van ' + voiceName() + ' reageerde niet. ') + (ev.detail?.message || '') + escT(' Te dejo la respuesta escrita.', ' Het antwoord staat hieronder.');
@@ -30,9 +35,9 @@ document.addEventListener('janus:voice-failed', (ev) => {
 });
 /** Qué voz está activa, siempre a la vista. Tocarla abre el selector; si a esta tablet le falta la clave, lo dice y la abre. */
 const voiceChip = () => {
-  const V = window.JanusAssistantVoice; if (!V?.selected) return '';
+  const V = window.JanusAssistantVoice || {};
   if (V.ready === false && hasSession()) return '<button type="button" class="jh-voz off" data-janus-ecosystem="voice">' + escT('Activar la voz de ', 'Stem activeren: ') + '<b>' + voiceName() + '</b></button>';
-  return '<button type="button" class="jh-voz" data-act="voicePick">' + escT('Voz: ', 'Stem: ') + '<b>' + voiceName() + '</b></button>';
+  return voiceSeg();
 };
 window.addEventListener('janus:voice-profile', () => rerender());
 function escTitle() {
@@ -67,7 +72,6 @@ function escSwap() {
 }
 function escState(state) {
   ESC.state = state; UI.listening = !!ESC.mode && state === 'escucha';
-  if (window.Janus3D) { Janus3D.state.listening = UI.listening; Janus3D.state.talking = state === 'habla' || state === 'saluda'; }
   if (ESC.mode && state === 'escucha') UI.js = 'escuchando'; else if (UI.js === 'escuchando') UI.js = 'listo';
   if (escTyping()) escSwap(); else refreshSala();
   if (typeof vivoFloat === 'function') vivoFloat();
@@ -141,9 +145,9 @@ function escSpoken(text) {
   const cut = t.slice(0, 600), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > 200 ? cut.slice(0, end + 1) : cut;
 }
 /** Termina cuando deja de sonar, no cuando llega el audio: el micrófono no debe oír a Janus. */
-async function escSay(text, keep) {
+async function escSay(text, keep, only) {
   const V = window.JanusAssistantVoice; if (!V || !V.say) return false;
-  const how = await V.say(escSpoken(text), { keep }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const how = await V.say(escSpoken(text), { keep, only }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (how === 'official') { await wait(150); while (V.playingCharacter && V.playingCharacter()) { vivoBoca(V.level?.() || 0); await wait(80); } vivoBoca(0); return true; }
   return false;
 }
@@ -170,6 +174,9 @@ const ESC_ACTS = {
   mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); },
   // Tocar a Janus siempre es para que atienda, nunca lo apaga: para eso están «Terminar» y «Parar».
   despierta: () => { if (ESC.mode !== 'hablar') void escStart('hablar'); else if (ESC.engine === 'vivo' && ESC.state === 'escucha') { VIVO.auto = false; UI.micMsg = ''; VIVO.it?.wake(); refreshSala(); } }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
+  voiceSet: (id) => {
+    const V = window.JanusAssistantVoice; if (V?.select) V.select(id); else { try { if (id === 'janus') localStorage.setItem(VOICE_KEY, id); else localStorage.removeItem(VOICE_KEY); } catch (_) { } }
+  },
   voicePick: () => setTimeout(() => {
     const menu = document.querySelector('.jh-shell .janus-access-menu'), pick = menu?.querySelector('select[aria-label="Voz de Janus"]'); if (!pick) return;
     menu.open = true; const list = pick.closest('.janus-access-links'); if (list) list.scrollTop = pick.offsetTop; pick.focus({ preventScroll: true });

@@ -58,9 +58,19 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     // La casa se conecta igual, sin Termux: dos claves para Tuya; la tele, con un botón.
     const secret = 'secreto_de_prueba_' + 'k'.repeat(14);
     const wrongHome = await call('/api/ecosystem/connections', token, { id: 'home', account: 'accesoequivocado', key: secret }); assert.equal(wrongHome.status, 422); assert.match(wrongHome.body.error, /clave de Tuya no es correcta/);
-    assert.match((await call('/api/ecosystem/connections', token, { id: 'home', key: secret })).body.error, /Falta el Access ID/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'home', key: secret })).body.error, /empieza por «sk-»/);
     const home = await call('/api/ecosystem/connections', token, { id: 'home', account: 'accesodeprueba01', key: secret }); assert.match(home.body.message, /Casa conectada: 1 aparato\. Luz terraza\./);
     const inventory = readFileSync(join(scratch, 'home-devices.local.json'), 'utf8'); assert.equal(JSON.parse(inventory).devices[0].room, 'terraza'); assert.ok(!inventory.includes(secret)); assert.match(readFileSync(envFile, 'utf8'), /JANUS_TUYA_REGION="?eu/);
+    // Y con una sola clave, la de tuya.ai: conserva lo que ya había y no enseña la clave.
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'home', key: 'sk-EUotraclave0001' })).body.error, /ya no vale/); assert.match((await call('/api/ecosystem/connections', token, { id: 'home', key: 'sk-ZZotraclave0001' })).body.error, /región/);
+    const single = await call('/api/ecosystem/connections', token, { id: 'home', key: 'sk-EUfixtureclave01' }); assert.match(single.body.message, /Casa conectada: 2 aparatos\. Luz terraza, Lamp 2\./);
+    assert.match(readFileSync(envFile, 'utf8'), /JANUS_TUYA_API_KEY="?sk-EUfixtureclave01/); assert.ok(!readFileSync(join(scratch, 'home-devices.local.json'), 'utf8').includes('sk-EU'));
+    // Una orden con hora se guarda cifrada, se ve y se quita hablando; sin identificarse, nada. La casa se estrena al reiniciar.
+    const early = 'todas las mañanas a las 8 dime el tiempo'; assert.match((await say(early)).last!, /identifiques/);
+    assert.match((await say('todas las noches a las 11 apaga la luz de la terraza', token)).last!, /primero hay que conectar/);
+    assert.match((await say(early, token)).last!, /Programado: «Dime el tiempo», todos los días a las 08:00\./);
+    { const sql = new DatabaseSync(database, { readOnly: true }); try { const rows = sql.prepare("SELECT * FROM books_settings WHERE key = 'scheduled-orders'").all(); assert.equal(rows.length, 1); assert.ok(!JSON.stringify(rows).includes('tiempo')); } finally { sql.close(); } }
+    assert.match((await say('¿qué tienes programado?', token)).last!, /Dime el tiempo/); assert.match((await say('quita la orden programada del tiempo', token)).last!, /Quitada/);
     assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', host: '8.8.8.8' })).body.error, /red de casa/); assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', input: '9' })).body.error, /del 1 al 4/);
     assert.equal((await call('/api/ecosystem/connections', '', { id: 'tv' })).status, 401);
 

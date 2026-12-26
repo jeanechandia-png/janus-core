@@ -15,9 +15,38 @@ const UNIR = { conectar_correo: /^(correos?|gmail|mails?|emails?|icloud|correo d
 /** «Ábreme los correos», «conecta mi correo»… Solo frases exactas: cualquier otra cosa la entiende Janus. */
 function ordenPantalla(text) {
   const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 -]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((oye|hola|por favor|janus) )+/, '').replace(/ (por favor|janus)$/, '');
-  const m = /^(abre|abreme|abrir|ve a|vete a|ir a|llevame a|conecta|conectame|conectar|configura|configurame|configurar|enlaza|vincula)( con)?( de| a| al| el| la| los| las| mi| mis| tu| tus| pantalla| pestana)* (.+)$/.exec(t); if (!m) return '';
+  const m = /^(abre|abreme|abrir|ve a|vete a|ir a|llevame a|conecta|conectame|conectar|configura|configurame|configurar|enlaza|vincula|ensename|muestrame|muestra|quiero ver|dejame ver|ver)( con)?( de| a| al| el| la| los| las| mi| mis| tu| tus| pantalla| pestana)* (.+)$/.exec(t); if (!m) return '';
   const set = /^(conecta|config|enlaza|vincula)/.test(m[1]) ? UNIR : VER;
   return Object.keys(set).find((id) => set[id].test(m[4])) || '';
+}
+/**
+ * La voz también se cambia hablando: «pon mi voz», «habla con la voz de Melanie», «quiero escuchar mi voz», «¿cómo cambio de voz?».
+ * Solo frases cortas sobre la voz de Janus; clonar una voz o la de una web es otro trabajo.
+ */
+function ordenVoz(text) {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^((oye|hola|por favor|janus|quiero que|necesito que|me) )+/, '').replace(/ (por favor|janus|gracias)$/, '');
+  if (!/\bvoz\b|^hab(la|lame|les|larme) (como|con)\b/.test(t) || t.split(' ').length > 12 || /\b(clon\w*|eleven\w*|web|pagina|agente|whatsapp|chat\w*|client\w*|product\w*|video|audio|mensaje|correo|alta|baja|volumen)\b/.test(t)) return null;
+  const at = (re) => [...t.matchAll(re)].at(-1)?.index ?? -1, mine = at(/\b(mi (propia )?voz|voz mia|la mia|jean|jan|masculina|hombre)\b/g), hers = at(/\b(melanie|femenina|mujer|voz oficial)\b/g), id = mine < 0 && hers < 0 ? '' : mine > hers ? 'janus' : 'melanie';
+  if (/^(como|puedo|se puede|donde|que|cual|cuales|con que)\b/.test(t)) return /\b(cambi\w*|pon\w*|elij\w*|escoj\w*|tienes|usas|hay|hablas|estas usando)\b/.test(t) ? { type: 'info' } : null;
+  if (id && /^(quiero |dejame |puedes |quisiera )?(escuchar|oir|oye|probar|prueba|reproduce|ensename|escucha)\b/.test(t)) return { type: 'sample', id };
+  if (!/^(quiero|quisiera|puedes|cambi\w*|pon\w*|usa\w*|uses|habl\w*|contest\w*|activ\w*|vuelv\w*|dame|elige)\b/.test(t)) return null;
+  return id ? { type: 'set', id } : /\b(otra voz|cambi\w* (de|la|tu) voz)$/.test(t) ? { type: 'set', id: voiceId() === 'janus' ? 'melanie' : 'janus' } : null;
+}
+const vozDe = (id) => (id === 'janus' ? escT('tu voz', 'jouw stem') : escT('la voz de Melanie', 'de stem van Melanie'));
+function vozDicho(v) {
+  if (v.type === 'info') return escT('Ahora hablo con ' + vozDe(voiceId()) + '. Dime «pon mi voz» o «pon la voz de Melanie», o toca Melanie o ' + OWNER + ' junto a «Voz».', 'Ik spreek nu met ' + vozDe(voiceId()) + '. Tik bij «Stem» op Melanie of ' + OWNER + '.');
+  if (v.type === 'sample') return escT('Así suena ' + vozDe(v.id) + '. Si quieres que me quede con ella, dime «pon ' + (v.id === 'janus' ? 'mi voz' : 'la voz de Melanie') + '».', 'Zo klinkt ' + vozDe(v.id) + '.');
+  return escT('Listo, ' + OWNER + '. Desde ahora te hablo con ' + vozDe(v.id) + '.', 'Klaar, ' + OWNER + '. Vanaf nu spreek ik met ' + vozDe(v.id) + '.');
+}
+/** Se oye con la voz pedida. En plena charla se suelta la abierta y se abre otra: cada charla tiene una sola voz. */
+async function vozHaz(v) {
+  const live = ESC.mode === 'hablar' && ESC.engine === 'vivo' && VIVO.it, turn = ESC.turn; VIVO.swap = true;
+  try {
+    if (live) { live.deaf(true); live.leave(); }
+    if (v.type === 'set' && v.id !== voiceId()) SALA_ACTS.voiceSet(v.id);
+    if (live) { ESC.live = vozDicho(v); escState('habla'); }
+    await escSay(vozDicho(v), true, v.id);
+  } finally { VIVO.swap = false; if (live && ESC.turn === turn && ESC.mode === 'hablar') { live.deaf(false); ESC.live = ''; escState('escucha'); void live.wake(); } }
 }
 function abrirPantalla(id) {
   if (!Object.prototype.hasOwnProperty.call(PANTALLAS, id)) throw new Error('No existe esa pantalla.');
@@ -40,22 +69,27 @@ function vivo() {
   if (VIVO.it || !window.JanusLive || !onCore()) return VIVO.it;
   let open = null; // el turno que se está escribiendo
   const push = (m) => { chatsOf(UI.pSel).push(Object.assign({ at: hhmm() }, m)); saveState(); if (escTyping()) escThread(); else refreshSala(); };
+  const res = (text) => { VIVO.result = text; return text; }; // lo hecho en este turno, por si el servicio de voz no llega a contarlo
   VIVO.it = window.JanusLive.create({
     briefing: () => vivoContexto(false),
     tools: {
       janus: async ({ orden }) => {
-        const nav = ordenPantalla(orden); if (nav) { abrirPantalla(nav); return 'Pantalla abierta.'; }
-        const work = JanusGateway.ask({ messages: [{ role: 'user', content: String(orden || '') }], inputMode: 'voice' }), r = await Promise.race([work, new Promise((ok) => setTimeout(ok, 40000))]);
-        if (!r) { void work.then((x) => { if (x.text) push({ who: 'ja', t: x.text, via: x.label }); }); return 'Sigue en marcha. El resultado saldrá escrito en la conversación en cuanto termine.'; }
-        if (r.via !== 'core') return 'No se ha hecho: el sistema de Janus no responde en este momento.';
-        return r.chat ? 'No se ha hecho nada: Janus no tiene una función para eso. Si es una pregunta general, contéstala tú; si era una acción, di con naturalidad que todavía no puedes hacerla.' : r.text;
+        VIVO.acted = true;
+        const nav = ordenPantalla(orden); if (nav) { abrirPantalla(nav); return res('Pantalla abierta.'); }
+        const tarea = ordenTarea(orden); if (tarea) return res(tarea);
+        const voz = ordenVoz(orden); if (voz?.type === 'info') return res(vozDicho(voz)); if (voz) { push({ who: 'ja', t: vozDicho(voz), via: escT('voz', 'stem') }); setTimeout(() => void vozHaz(voz), 0); return 'Hecho: ya suena la voz pedida. No digas nada más.'; }
+        const work = JanusGateway.ask({ messages: [{ role: 'user', content: String(orden || '') }], inputMode: 'voice' }), r = await Promise.race([work, new Promise((ok) => setTimeout(ok, 15000))]);
+        if (!r) { void work.then((x) => { if (x.text && !x.chat) { push({ who: 'ja', t: x.text, via: x.label }); void vivoDice(x.text); } }); return res('Sigue en marcha. Te digo el resultado en cuanto termine.'); }
+        if (r.via !== 'core') return res('No se ha hecho: el sistema de Janus no responde en este momento.');
+        VIVO.chat = !!r.chat; return r.chat ? 'No se ha hecho nada: Janus no tiene una función para eso. Si es una pregunta general, contéstala tú; si era una acción, di con naturalidad que todavía no puedes hacerla.' : res(r.text);
       },
-      abrir_pantalla: ({ pantalla }) => { abrirPantalla(String(pantalla || '')); return 'Pantalla abierta: ' + pantalla; },
+      abrir_pantalla: ({ pantalla }) => { VIVO.acted = true; abrirPantalla(String(pantalla || '')); return 'Pantalla abierta: ' + pantalla; },
     },
     on: {
+      pending: () => !VIVO.acted || VIVO.chat || !!VIVO.result, // una pantalla abierta ya es la respuesta
       state: (s) => { if (ESC.engine !== 'vivo' || !ESC.mode || ESC.state === 'saluda' || ESC.state === s) return; if (s === 'escucha' && ESC.state === 'habla') ESC.live = ''; escState(s); },
       wake: () => { VIVO.last = Date.now(); ESC.done = ''; ESC.live = ''; open = null; },
-      user: (text, final) => { VIVO.last = Date.now(); ESC.live = text; if (ESC.state !== 'escucha' && !final) escState('escucha'); else escPaint(); if (final) { open = null; push({ who: 'me', t: text, v: true }); } },
+      user: (text, final) => { VIVO.last = Date.now(); ESC.live = text; if (ESC.state !== 'escucha' && !final) escState('escucha'); else escPaint(); if (final) { open = null; VIVO.result = ''; VIVO.chat = VIVO.acted = false; push({ who: 'me', t: text, v: true }); } },
       agent: (text, corrected) => {
         VIVO.last = Date.now(); if (!corrected) vivoCara(text); const t = voiceTags(text); if (!t) return; ESC.live = t; escPaint();
         const l = chatsOf(UI.pSel); if (corrected && open && l.includes(open)) { open.t = t; saveState(); refreshSala(); return; }
@@ -65,6 +99,7 @@ function vivo() {
       level: (n) => vivoNivel(n),
       trouble: (code, message) => {
         VIVO.it.note(code);
+        if (code === 'silent') { void vivoRescate(message, push); return; }
         if (code === 'mic_lost') { escStop('audio-capture'); return; }
         if (code === 'mic_silent') { UI.micMsg = escT(...MIC_ERRORS['audio-capture']); refreshSala(); return; }
         if (code === 'unheard') { if (VIVO.auto) return; UI.micMsg = escT('No te he oído. Acércate un poco a la tablet y háblame; sigo escuchando.', 'Ik heb je niet gehoord. Kom iets dichterbij en praat; ik luister nog.'); refreshSala(); return; }
@@ -78,7 +113,33 @@ function vivo() {
   });
   return VIVO.it;
 }
-window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; });
+/** Janus lo dice con su voz sin oírse a sí mismo y vuelve a escuchar. */
+async function vivoDice(text) {
+  const it = VIVO.it, turn = ESC.turn; if (!it || ESC.mode !== 'hablar' || ESC.engine !== 'vivo' || it.talking) return;
+  it.deaf(true); ESC.live = text; escState('habla');
+  try { await escSay(text, true); } catch (_) { /* queda escrito */ } finally { it.deaf(false); if (ESC.turn === turn && ESC.mode === 'hablar') { ESC.live = ''; escState('escucha'); } }
+}
+/** El servicio de voz oyó la frase y no contestó: la responde Janus por su cuenta. Una orden ya hecha no se repite. */
+async function vivoRescate(said, push) {
+  const turn = ESC.turn; if (ESC.mode === 'hablar') escState('piensa');
+  let text = VIVO.result || '';
+  try {
+    if (!text && !VIVO.chat) { const r = await JanusGateway.ask({ messages: [{ role: 'user', content: said }], inputMode: 'voice' }); if (r.via === 'core' && !r.chat) text = r.text; }
+    if (!text) text = voiceTags(await VIVO.it.ask(said, { timeoutMs: 15000 }));
+  } catch (_) { /* se dice abajo */ }
+  text = text || escT('Te he oído, pero ahora mismo no me llega la respuesta. Repítemelo en un momento o escríbemelo.', 'Ik heb je gehoord, maar het antwoord komt nu niet door. Zeg het zo nog eens of typ het.');
+  push({ who: 'ja', t: text, via: 'Janus' }); if (ESC.turn === turn) await vivoDice(text);
+}
+/** Con dos ventanas de Janus abiertas solo escucha una: la última que se usa. La otra lo dice y se para. */
+function vivoUnica() {
+  if (!navigator.locks) return; const mine = VIVO.lock = {};
+  navigator.locks.request('janus-escucha', { steal: true }, () => new Promise(() => { })).catch(() => {
+    if (VIVO.lock !== mine || ESC.mode !== 'hablar' || ESC.engine !== 'vivo') return;
+    VIVO.off = true; escStop(); UI.micMsg = escT('Te estoy escuchando en la otra ventana de Janus. Toca mi cabeza para seguir aquí.', 'Ik luister in het andere venster van Janus. Tik op mijn hoofd om hier verder te gaan.'); refreshSala();
+  });
+}
+// Tocar otra voz en plena charla también la cambia al momento.
+window.addEventListener('janus:voice-profile', () => { VIVO.sr = false; if (!VIVO.swap && ESC.mode === 'hablar' && ESC.engine === 'vivo' && VIVO.it?.leave()) void VIVO.it.wake(); });
 
 async function vivoStart(auto) {
   VIVO.auto = auto; const it = vivo(), turn = ++ESC.turn, mine = () => ESC.turn === turn && ESC.mode === 'hablar';
@@ -99,7 +160,7 @@ async function vivoStart(auto) {
     if (auto) { VIVO.off = true; escState(''); if (why === 'denied') { UI.micMsg = escT(...MIC_ERRORS['not-allowed']); refreshSala(); } return true; }
     return false;
   }
-  it.deaf(false); ESC.live = ''; VIVO.last = Date.now(); escState('escucha'); if (!auto || greeted) void it.wake(); return true; // lo ha pedido o lo acaban de saludar: la charla ya está abierta cuando hable
+  vivoUnica(); it.deaf(false); ESC.live = ''; VIVO.last = Date.now(); escState('escucha'); if (!auto || greeted) void it.wake(); return true; // lo ha pedido o lo acaban de saludar: la charla ya está abierta cuando hable
 }
 /** Al abrir, al volver y al entrar: saluda y se queda escuchando, sin tocar nada. */
 async function vivoAuto() {
@@ -115,8 +176,8 @@ const isPhoneChild = () => /^\/kendra/.test(location.pathname);
 /** Fuera de la app instalada el navegador no deja sonar sin un toque: vale cualquiera. */
 let touchWait = false;
 function vivoToque() {
-  if (touchWait) return; touchWait = true;
-  const tap = (ev) => { if (ev.target.closest?.('[data-act="hablar"],[data-act="despierta"],[data-act="mic"],textarea,input')) return; document.removeEventListener('pointerup', tap); touchWait = false; setTimeout(vivoAuto, 50); };
+  if (touchWait) return; touchWait = true; const aviso = UI.micMsg = escT('Toca la pantalla una vez y empezamos a hablar.', 'Tik één keer op het scherm en we praten.'); refreshSala();
+  const tap = (ev) => { if (ev.target.closest?.('[data-act="hablar"],[data-act="despierta"],[data-act="mic"],textarea,input')) return; document.removeEventListener('pointerup', tap); touchWait = false; if (UI.micMsg === aviso) { UI.micMsg = ''; refreshSala(); } setTimeout(vivoAuto, 50); };
   document.addEventListener('pointerup', tap);
 }
 
@@ -127,7 +188,7 @@ function vivoNivel(n) { nivel = Math.max(n, nivel * .9); if (Date.now() - nivelA
 /* ---- Janus siempre a la vista ---- */
 const vivoBoca = (n) => JanusActivity.head.mouth(Math.min(1, n * 6));
 /** Lo que siente al hablar lo marca él mismo («[happy]», «[sad]»…): la cara lo enseña y la marca no se lee en pantalla. */
-const SIENTE = [[/sad|sorry|sympath|concern|apolog|regret/, 'triste'], [/surpris|shock|amaz|gasp/, 'sorprendido'], [/think|thought|curious|ponder|hmm/, 'pensativo'], [/serious|determin|firm|focus/, 'serio'], [/happy|excit|laugh|cheer|warm|smil|playful|joy|chuckl/, 'contento']];
+const SIENTE = [[/furious|rage|power|explo|shout|yell|scream/, 'explosion'], [/angry|annoy|frustrat|mad\b/, 'enojado'], [/worr|anxious|nervous/, 'preocupado'], [/sad|sorry|sympath|concern|apolog|regret/, 'triste'], [/tired|sigh|sleep|yawn/, 'cansado'], [/surpris|shock|amaz|gasp/, 'sorprendido'], [/curious|intrigu/, 'curioso'], [/think|thought|ponder|hmm/, 'pensativo'], [/proud|confident/, 'orgulloso'], [/serious|determin|firm|focus/, 'serio'], [/wink|mischiev|sarcas|teas/, 'guino'], [/affection|tender|caring|warm|gentle/, 'carino'], [/laugh|excit|chuckl|giggl/, 'alegre'], [/happy|cheer|smil|playful|joy/, 'contento']];
 function vivoCara(text) {
   const tags = String(text || '').match(/\[[^\]\n]{1,30}\]/g) || [], moods = tags.map((tag) => SIENTE.find(([re]) => re.test(tag.toLowerCase()))?.[1]).filter(Boolean);
   moods.slice(0, 4).forEach((mood, i) => setTimeout(() => JanusActivity.head.mood(mood, 3600), i * 3400));

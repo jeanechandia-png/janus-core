@@ -51,7 +51,9 @@ for (const relativePath of uiModules) {
   visit(source);
 }
 const required = ['clima','dia','familia','prioridades','janus','ingresos','alcance','chatbots',
-  'contenido','clientes','datos','trabajo','inicio','ofertas','planes','correo','radar','casos','cuentas','redes','archivos','pagos','offline','companero','oraciones'];
+  'contenido','clientes','datos','trabajo','inicio','ofertas','planes','correo','radar','casos','cuentas','redes','archivos','pagos','offline','oraciones'];
+// Las criaturas viven solo en la app de Kendra: en el dashboard de Jean su ruta no abre nada.
+const DE_KENDRA = ['companero'];
 for (const id of required) {
   if (!routes.has(id)) throw new Error('JANUS: missing original approved view: ' + id);
 }
@@ -101,7 +103,7 @@ if (actions.size < 25 || routes.size < 18) {
               })),
             };
           });
-          if ((!!id && !(label === 'tablet' && id === 'inicio')) !== scan.viewOpen) failures.push(skin + '/' + label + '/' + id + ': route does not open approved view');
+          if ((!!id && id !== 'inicio' && !DE_KENDRA.includes(id)) !== scan.viewOpen) failures.push(skin + '/' + label + '/' + id + ': route does not open approved view');
           for (const control of scan.controls) {
             inspected++;
             if (control.action !== null && !actions.has(control.action)) {

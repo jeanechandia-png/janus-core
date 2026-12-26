@@ -1,7 +1,7 @@
-# Contrato GLB v1.0 — criaturas y robot de Janus
+# Contrato GLB v1.0 — criaturas de Kendra
 
 Este es el contrato técnico que debe cumplir un modelo 3D para entrar en el **hueco** de `janus-creature-slot`
-(un archivo `.glb` por hueco: `lumi`, `bombo`, `musgo`, `nimbo` y `robot`). La fuente de verdad es el objeto
+(un archivo `.glb` por hueco: `lumi`, `bombo`, `musgo`, `nimbo`). La fuente de verdad es el objeto
 `CONTRACT` de `janus-creature-slot.js`; este documento lo describe y debe mantenerse igual que él.
 (Hasta el 2026-11-04 este archivo estaba referenciado por el código y la interfaz pero no existía: error corregido, ver HANDOFF.)
 
@@ -12,11 +12,9 @@ Cómo se valida: al importar, el módulo lee el GLB y emite un informe **ok / av
 
 | id | Qué es | Dónde se ve |
 |---|---|---|
-| `lumi`, `bombo`, `musgo`, `nimbo` | las cuatro criaturas del Compañero | escena 3D del Compañero y, como forma, el robot del chat |
-| `robot` | el robot de Janus (el que está junto al chat) | teléfono (junto al chat) y Sala |
+| `lumi`, `bombo`, `musgo`, `nimbo` | las cuatro criaturas del Compañero | escena 3D del Compañero |
 
-El robot es **el mismo** que se transforma en cabeza, cara o criatura; un GLB en el hueco `robot` sustituye al procedural
-solo en la forma «Robot». Si no hay GLB, todo sigue con el modelo procedural.
+Si no hay GLB, todo sigue con el modelo procedural. Janus no usa este hueco: su única figura es la cabeza dorada.
 
 ## Unidades y orientación
 
@@ -76,14 +74,3 @@ Atributo de vértice **`COLOR_1`, canal R** = flexibilidad (0 anclado, 1 libre).
 - Recolorear o cambiar materiales de un GLB desde el Vestidor (accesorios en sockets: fase 2).
 - Medidas en iPhone/iPad reales (solo se midió por software con SwiftShader).
 - Un GLB de verdad: los dos de `tests/fixtures/` son sintéticos, hechos para probar el contrato; no son criaturas.
-
-## Casting NEXO masculino y femenino (2026-11-04)
-
-El contrato GLB existente también se utiliza para los dos robots aprobados; **no se crea otro importador ni se duplican los visemas**.
-
-- `nexo-masculino`: identidad visual de **Janus** (voz clonada del Founder por adaptador de voz separado).
-- `nexo-femenino`: identidad visual inicial **Melanie**.
-- Cada uno tiene un slot independiente y privado en IndexedDB local. `robot` sigue siendo el robot clásico y no se sustituye.
-- Importar un GLB riggeado válido en cualquiera de estos slots sustituye únicamente la **malla procedural 3D de ese personaje**, manteniendo la misma cámara, controles táctiles, estados de escucha/conversación y expresiones.
-- Los alias de casting pueden cambiar localmente: nunca otorgan autorización ni reconocimiento biométrico.
-- La aprobación de las **imágenes de referencia** no equivale a validar la geometría real del GLB: el activo final debe cotejarse visualmente con ambas referencias aprobadas y comprobarse en iPhone antes de declararlo hiperrealista y productivo.

@@ -38,7 +38,7 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
   const url = new URL('/v1/forecast', base);
   url.searchParams.set('latitude', lat.toFixed(4));
   url.searchParams.set('longitude', lon.toFixed(4));
-  url.searchParams.set('hourly', 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,uv_index,wind_gusts_10m');
+  url.searchParams.set('hourly', 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,wind_speed_10m,uv_index,wind_gusts_10m,weather_code,visibility,is_day');
   url.searchParams.set('wind_speed_unit', 'kmh');
   url.searchParams.set('timezone', options.timeZone);
   url.searchParams.set('forecast_days', String(Math.min(7, Math.max(1, Math.floor(options.days ?? 2)))));
@@ -68,6 +68,9 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
   const wind = series('wind_speed_10m');
   const uv = series('uv_index');
   const gust = series('wind_gusts_10m');
+  const code = series('weather_code');
+  const visibility = series('visibility');
+  const daylight = series('is_day');
   const num = (list: unknown[] | undefined, index: number) => (typeof list?.[index] === 'number' && Number.isFinite(list[index] as number) ? (list[index] as number) : undefined);
 
   const out: ForecastByDay = {};
@@ -82,7 +85,31 @@ export async function fetchHourlyForecast(options: OpenMeteoOptions): Promise<Fo
     const w = num(wind, index); if (w !== undefined) hour.windKmh = w;
     const u = num(uv, index); if (u !== undefined) hour.uv = u;
     const g = num(gust, index); if (g !== undefined) hour.gustKmh = g;
+    const c = num(code, index); if (c !== undefined) hour.code = c;
+    const v = num(visibility, index); if (v !== undefined) hour.visKm = Math.round(v / 100) / 10;
+    const d = num(daylight, index); if (d !== undefined) hour.day = d === 1;
     (out[match[1]!] ??= []).push(hour);
   });
   return out;
+}
+
+export interface FoundPlace { name: string; region: string; country: string; lat: number; lon: number }
+
+/** Busca un lugar por su nombre con el buscador de Open-Meteo, el mismo que usa la portada. */
+export async function findPlace(name: string, options: { language?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<FoundPlace | null> {
+  const wanted = name.replace(/[\u0000-\u001f<>]+/g, ' ').trim().slice(0, 80);
+  if (wanted.length < 2) throw new OpenMeteoError('Ese lugar no es válido', 'bad_input');
+  const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  url.searchParams.set('name', wanted); url.searchParams.set('count', '5'); url.searchParams.set('language', options.language ?? 'es'); url.searchParams.set('format', 'json');
+  let body: unknown;
+  try {
+    const response = await (options.fetchImpl ?? fetch)(url, { signal: AbortSignal.timeout(options.timeoutMs ?? 6_000), headers: { accept: 'application/json' } });
+    if (!response.ok) throw new OpenMeteoError(`El buscador de lugares respondió ${response.status}`, 'http');
+    body = await response.json();
+  } catch (error) {
+    if (error instanceof OpenMeteoError) throw error;
+    throw new OpenMeteoError('No se pudo buscar el lugar', 'network');
+  }
+  const first = ((body as { results?: Array<Record<string, unknown>> } | null)?.results ?? []).find((item) => typeof item.latitude === 'number' && typeof item.longitude === 'number' && typeof item.name === 'string');
+  return first ? { name: String(first.name), region: typeof first.admin1 === 'string' ? first.admin1 : '', country: typeof first.country === 'string' ? first.country : '', lat: first.latitude as number, lon: first.longitude as number } : null;
 }

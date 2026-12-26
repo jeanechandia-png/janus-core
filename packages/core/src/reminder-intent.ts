@@ -14,7 +14,8 @@ export type ReminderIntent =
   | { type: 'list'; range: 'today' | 'tomorrow' | 'week' | 'all' | 'next' }
   /** Un día concreto: «¿qué tengo el jueves?». */
   | { type: 'list'; range: 'day'; date: string }
-  | { type: 'complete'; query: string };
+  /** `remove`: lo quita de la lista sin darlo por hecho. */
+  | { type: 'complete'; query: string; remove?: boolean };
 
 export interface ReminderIntentContext {
   /** Fecha y hora locales de la persona. */
@@ -86,6 +87,26 @@ function listedDay(all: string, today: string): string | null {
   return exact[2] ? validDate(year + 1, month, dayNumber) : validDate(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, dayNumber);
 }
 
+/**
+ * Los días de una pregunta, estén donde estén: «mañana», «el sábado», «este fin de semana», «el 14 de enero», «esta semana».
+ * `rest` es la frase sin esas palabras. Sin día dicho devuelve null.
+ */
+export function spokenDays(command: string, today: string): { from: string; days: number; rest: string } | null {
+  const text = fold(command.normalize('NFC')), week = new Date(`${today}T00:00:00Z`).getUTCDay();
+  const cut = (pattern: RegExp, from: (match: RegExpExecArray) => string | null, days = 1) => {
+    const match = pattern.exec(text), date = match ? from(match) : null;
+    return match && date ? { from: date, days, rest: `${text.slice(0, match.index)} ${text.slice(match.index + match[0].length)}`.replace(/\s+/g, ' ').trim() } : null;
+  };
+  const weekend = cut(/\b(?:(?:para|en|durante)\s+)?(?:el|este|proximo)?\s*(?:proximo\s+)?(?:fin de semana|finde)(?:\s+que viene)?\b/, () => addDays(today, week === 0 ? 0 : 6 - week), week === 0 ? 1 : 2);
+  return weekend
+    ?? cut(/\b(?:(?:para|en|durante)\s+)?(?:esta semana|la semana|toda la semana|los proximos dias|estos dias|los proximos \d dias)\b/, () => today, 7)
+    ?? cut(/\b(?:para\s+|de\s+)?pasado manana\b/, () => addDays(today, 2))
+    ?? cut(new RegExp(`\\b(?:para\\s+|de\\s+)?(?:el|este|proximo)?\\s*(?:proximo\\s+)?(?<!santo )(${WEEKDAYS.join('|')})(?:\\s+que viene)?\\b`), (match) => addDays(today, (WEEKDAYS.indexOf(match[1]!) - week + 7) % 7))
+    ?? cut(new RegExp(`\\b(?:para\\s+|de\\s+)?el\\s+(?:dia\\s+)?(\\d{1,2})(?:\\s+de\\s+(${MONTHS.join('|')}))?\\b`), (match) => listedDay(`el ${match[1]}${match[2] ? ` de ${match[2]}` : ''}`, today))
+    ?? cut(/\b(?:para\s+|de\s+)?(?:manana)(?:\s+por la (?:manana|tarde|noche))?\b(?<!(?:la|esta) manana)/, () => addDays(today, 1))
+    ?? cut(/\b(?:para\s+|de\s+)?(?:hoy|ahora mismo|ahora|esta (?:manana|tarde|noche))\b/, () => today);
+}
+
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function parseReminderIntent(command: string, context: ReminderIntentContext): ReminderIntent | null {
@@ -96,8 +117,20 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   cut.take(/^\s*[¿¡]?\s*(?:(?:oye|hola|ok|vale)[ ,]+)?janus\b[\s,.:]*/);
   const all = fold(cut.rest()).replace(/^[¿¡\s]+/, '');
 
-  const complete = all.match(/^(?:completa|termina|cierra|quita|cancela|marca)\s+(?:como\s+)?(?:hech[oa]\s+)?(?:el\s+|mi\s+)?(?:recordatorio|aviso)\s+(?:de\s+(?:que\s+)?)?(.{2,120}?)(?:\s+como\s+hech[oa])?[.!]*$/);
+  const complete = all.match(/^(?:completa|termina|cierra|marca)\s+(?:como\s+)?(?:hech[oa]\s+)?(?:el\s+|mi\s+)?(?:recordatorio|aviso)\s+(?:de\s+(?:que\s+)?)?(.{2,120}?)(?:\s+como\s+hech[oa])?[.!]*$/);
   if (complete) return { type: 'complete', query: complete[1]!.trim() };
+  const remove = all.match(/^(?:borra|elimina|anula|quita|cancela|para|apaga)(?:me)?\s+(?:el\s+|la\s+|mi\s+|ese\s+|esa\s+)?(?:(recordatorio|aviso|cita)\s+(?:de\s+(?:que\s+)?|del\s+|con\s+)?(.{2,120}?)|(alarma|temporizador)(?:\s+de\s+(?:las?\s+)?.{1,40}?)?)[.!]*$/);
+  if (remove) return { type: 'complete', query: (remove[2] ?? remove[3])!.trim(), remove: true };
+
+  // «Pon un temporizador de 5 minutos»: un aviso a la hora exacta en que termina.
+  const timer = all.match(new RegExp(`^(?:pon|inicia|activa|programa|crea|haz)(?:me|nos)?\\s+(?:un\\s+|el\\s+)?(?:temporizador|timer|cuenta atras)\\s+(?:de|en|a|para|con)\\s+(?:(media)\\s+hora|(${NUMBER})\\s*(segundos?|minutos?|horas?)(?:\\s+y\\s+(media))?)(?:\\s+(?:para|de)\\s+(.{2,120}?))?[.!]*$`));
+  if (timer) {
+    const count = timer[1] ? 30 : amount(timer[2]!), unit = timer[1] ? 'm' : timer[3]![0]!;
+    const minutes = unit === 'h' ? count * 60 + (timer[4] ? 30 : 0) : unit === 's' ? Math.max(1, Math.round(count / 60)) : count;
+    if (!(minutes >= 1) || minutes > 1440) return { type: 'incomplete', reason: 'when' };
+    const end = Number(context.time.slice(0, 2)) * 60 + Number(context.time.slice(3, 5)) + minutes, what = timer[5] ? `: ${input.replace(/[.!]+$/, '').slice(-timer[5].length)}` : '';
+    return { type: 'create', text: `Temporizador${what}`, date: addDays(context.today, Math.floor(end / 1440)), time: `${pad(Math.floor((end % 1440) / 60))}:${pad(end % 60)}`, audience: 'self', assumedTime: false };
+  }
 
   // Consultar. El correo conserva su ruta de siempre; el calendario externo también, mientras no esté conectado.
   if (!(context.calendar ? /\b(?:correos?|gmail|drive)\b/ : /\b(?:calendario|calendar|correos?|gmail|drive)\b/).test(all)) {
@@ -119,6 +152,7 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
   const strong = cut.take(/^\s*[¿¡]?\s*(?:(?:por favor|puedes|quiero que|necesito que)[ ,]+)?(?:me\s+|nos\s+)?(?:recuerda|recuerde|recuerdes|recordar)(me|nos|le|les)?\b/);
   const weak = strong ? null
     : cut.take(/^\s*(?:pon|crea|haz|programa|anade|agrega|apunta|anota)(me|nos|le)?\s+(?:un\s+|una\s+|el\s+)?(?:nuevo\s+|nueva\s+)?(?:recordatorio|aviso|alarma)\b/)
+      ?? cut.take(/^\s*(?:apunta|anota|anade|agrega)(me|nos|le)?\s+(?:como|en|a)\s+(?:mis\s+)?tareas?\s*[:,]?/) // con hora, una tarea es un aviso
       ?? cut.take(/^\s*(?:avisa|agenda|apunta|anota|programa)(me|nos|le)?\b/);
   if (!strong && !weak) return null;
   // «Recuérdame qué dijimos», «recuérdame cuál es…» son preguntas, no avisos.
@@ -172,7 +206,8 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
       }
       period = clock[4] ?? (clock[5]?.startsWith('p') ? 'tarde' : clock[5] ? 'manana' : undefined);
       if (!period) period = cut.take(/\b(?:por|de|en)\s+la\s+(manana|tarde|noche)\b/)?.[1] ?? cut.take(/\besta\s+(tarde|noche)\b/)?.[1];
-      if ((period === 'tarde' || period === 'noche') && hour < 12) hour += 12;
+      if (period === 'noche' && hour >= 1 && hour <= 4) { /* «la una de la noche» ya es la madrugada */ }
+      else if ((period === 'tarde' || period === 'noche') && hour < 12) hour += 12;
       else if (period === 'manana' && hour === 12) hour = 0;
       // «a las 5» sin más se entiende por la tarde (y se dice); «05:00» es literal.
       else if (!period && hour >= 1 && hour <= 6 && !clock[1]!.startsWith('0')) { hour += 12; assumedTime = true; }
@@ -234,6 +269,14 @@ export function parseReminderIntent(command: string, context: ReminderIntentCont
     text = text.replace(/^(?:que|de que|de|para|y|a)\s+(?=\S)/iu, '').replace(/\s+(?:que|de|para|y|a|el|la|los|las)$/iu, '').replace(/^[\s,.:;–-]+|[\s,.:;–-]+$/g, '');
   }
   text = text.replace(/\s+([,.;:])/g, '$1');
+  // Una alarma no necesita motivo. Sin decir mañana ni tarde, vale la próxima vez que el reloj marque esa hora.
+  const alarm = Boolean(weak && /\balarma\b/.test(weak[0]));
+  if (alarm && (!text || /^(?:que|de|para|por favor)$/iu.test(text))) text = 'Alarma';
+  if (alarm && time && !relative && !repeat && /\ba\s+las?\s+(?:[1-9]|1[0-2]|[a-z]+)\b(?!\s*(?:de|por)\s+la|\s*[ap]\.?m)/.test(all)) {
+    // Con el día dicho («mañana a las 6») es la hora de la mañana, que es para lo que se pone una alarma.
+    const at = (Number(time.slice(0, 2)) % 12) * 60 + Number(time.slice(3, 5)), next = date && date !== context.today ? at : [at, at + 720, at + 1440].find((minute) => minute > nowMinutes)!;
+    if (!date || date === context.today) date = addDays(context.today, Math.floor(next / 1440)); time = `${pad(Math.floor((next % 1440) / 60))}:${pad(next % 60)}`; assumedTime = true; explicitDay = true;
+  }
   if (!text || /^(?:que|de|para|por favor)$/iu.test(text)) return { type: 'incomplete', reason: 'what' };
   if (!date && !time && !repeat) return { type: 'incomplete', reason: 'when' };
 

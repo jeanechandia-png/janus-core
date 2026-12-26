@@ -755,7 +755,7 @@ function openParent() {
     body.replaceChildren(host);
     mountKidParentPanel(host, { mode: 'pin', onClose: close, request: (method, path, payload) => api(method, path, payload, { 'x-janus-parent-unlock': unlockToken }) });
     // Importación offline de originales verificados, solo después de validar PIN.
-    host.append(createApprovedAssetControls({ family: 'kendra' }));
+    host.append(createApprovedAssetControls());
   });
   body.append(form);
   document.body.append(sheet);

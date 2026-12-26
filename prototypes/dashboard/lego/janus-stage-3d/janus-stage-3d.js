@@ -409,7 +409,7 @@ const JanusStage3D = (() => {
 
   /* ---------- el escenario ---------- */
   const inst = {};
-  let raf = 0, last = performance.now(), webgl = null;
+  let raf = 0, nap = 0, last = performance.now(), webgl = null;
   const supported = () => { if (webgl === null) { try { const c = document.createElement('canvas'); webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { webgl = false; } } return webgl; };
 
   function create(host, opts) {
@@ -691,10 +691,12 @@ const JanusStage3D = (() => {
     return api;
   }
 
+  /** Sin ningún escenario a la vista el bucle duerme (mira dos veces por segundo): así la portada queda libre. */
+  function again(seen) { clearTimeout(nap); raf = 0; if (seen) raf = requestAnimationFrame(frame); else nap = setTimeout(() => { raf = requestAnimationFrame(frame); }, 500); }
   function frame(now) {
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    Object.keys(inst).forEach((k) => { const s = inst[k]; if (s._visible()) s._frame(dt, now / 1000); });
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; let seen = false;
+    Object.keys(inst).forEach((k) => { const s = inst[k]; if (s._visible()) { seen = true; s._frame(dt, now / 1000); } });
+    again(seen);
   }
   function hydrate(root) {
     (root || document).querySelectorAll('[data-stage3d]').forEach((host) => {
@@ -702,7 +704,7 @@ const JanusStage3D = (() => {
       if (!s) { try { s = inst[id] = create(null, { label: host.getAttribute('aria-label') || undefined }); } catch (e) { host.classList.add('j3d-off'); return; } }
       s.mount(host);
     });
-    if (!raf) raf = requestAnimationFrame(frame);
+    if (!raf) again(true);
   }
   return { supported, create, hydrate, get: (id) => inst[id] || null, _inst: inst, TINTS, PLACE_COL, SPOTS };
 })();

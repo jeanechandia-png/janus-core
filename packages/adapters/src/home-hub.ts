@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import type { TuyaClient, TuyaControls } from './tuya-client.js';
+import type { CameraView, HomeCloud, TuyaControls } from './tuya-client.js';
 import { SamsungTv } from './samsung-tv.js';
 import type { Thing, ThingAction, TvKey } from '../../modules/home-scenes/src/command.js';
 
@@ -24,7 +24,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export class HomeHub {
   private cache: { at: number; states: Record<string, HomeThingState> } | undefined;
   private tvToken: string;
-  constructor(private readonly options: { path: string; tuya?: TuyaClient; tvToken?: string; onTvToken?: (token: string) => void; settleMs?: number; tv?: (thing: HomeThing) => Pick<SamsungTv, 'run' | 'status'> }) { this.tvToken = options.tvToken ?? ''; }
+  constructor(private readonly options: { path: string; tuya?: HomeCloud; tvToken?: string; onTvToken?: (token: string) => void; settleMs?: number; tv?: (thing: HomeThing) => Pick<SamsungTv, 'run' | 'status'> }) { this.tvToken = options.tvToken ?? ''; }
 
   things(): HomeThing[] { return readHomeThings(this.options.path).filter((thing) => thing.adapter === 'samsung-tv' ? Boolean(thing.host) : Boolean(this.options.tuya)); }
   private tvOf(thing: HomeThing) {
@@ -32,34 +32,31 @@ export class HomeHub {
   }
 
   async states(fresh = false): Promise<Record<string, HomeThingState>> {
-    if (!fresh && this.cache && Date.now() - this.cache.at < 5000) return this.cache.states;
-    const states: Record<string, HomeThingState> = {}, things = this.things(), cloud = things.filter((thing) => thing.adapter !== 'samsung-tv');
-    const batches = Array.from({ length: Math.ceil(cloud.length / 20) }, (_, i) => cloud.slice(i * 20, i * 20 + 20));
+    if (!fresh && this.cache && Date.now() - this.cache.at < (this.options.tuya?.restMs ?? 5000)) return this.cache.states;
+    const states = await this.look(this.things());
+    this.cache = { at: Date.now(), states };
+    return states;
+  }
+  private async look(things: readonly HomeThing[]): Promise<Record<string, HomeThingState>> {
+    const states: Record<string, HomeThingState> = {}, cloud = things.filter((thing) => thing.adapter !== 'samsung-tv');
     await Promise.all([
-      ...batches.map(async (batch) => {
-        const ids = batch.map((thing) => thing.id).join(',');
-        const [info, values] = await Promise.all([
-          this.options.tuya!.request<{ list?: Array<{ id: string; online: boolean }> }>('GET', `/v1.0/iot-03/devices?device_ids=${ids}`),
-          this.options.tuya!.request<Array<{ id: string; status?: Array<{ code: string; value: unknown }> }>>('GET', `/v1.0/iot-03/devices/status?device_ids=${ids}`),
-        ]);
-        for (const item of info.list ?? []) {
-          const thing = batch.find((entry) => entry.id === item.id); if (!thing) continue;
-          const status = values.find((entry) => entry.id === item.id)?.status;
-          const read = (code?: string) => code ? status?.find((entry) => entry.code === code)?.value : undefined;
-          const c = thing.controls ?? {}, on = read(c.switch?.code), temp = read(c.temp?.code), current = read(c.current?.code), bright = read(c.bright?.code);
-          states[thing.id] = { online: item.online === true, ...(typeof on === 'boolean' ? { on } : {}), ...(typeof temp === 'number' ? { temp: scaled(temp, c.temp?.scale) } : {}),
+      ...(cloud.length ? [this.options.tuya!.read(cloud.map((thing) => thing.id)).then((readings) => {
+        for (const thing of cloud) {
+          const real = readings[thing.id]; if (!real) continue;
+          const read = (code?: string) => code ? real.values[code] : undefined, c = thing.controls ?? {};
+          const on = read(c.switch?.code), temp = read(c.temp?.code), current = read(c.current?.code), bright = read(c.bright?.code);
+          states[thing.id] = { online: real.online, ...(typeof on === 'boolean' ? { on } : {}), ...(typeof temp === 'number' ? { temp: scaled(temp, c.temp?.scale) } : {}),
             ...(typeof current === 'number' ? { current: scaled(current, c.current?.scale) } : {}), ...(typeof bright === 'number' ? { brightness: Math.round(100 * bright / (c.bright?.max ?? 1000)) } : {}) };
         }
-      }),
+      })] : []),
       ...things.filter((thing) => thing.adapter === 'samsung-tv').map(async (thing) => { const state = await this.tvOf(thing).status(); states[thing.id] = { online: state.reachable, on: state.on }; }),
     ]);
-    this.cache = { at: Date.now(), states };
     return states;
   }
 
   /** Envía cada orden una sola vez y después lee el estado real: «hecho» solo si el aparato lo confirma. */
   async execute(actions: readonly ThingAction[]): Promise<HomeResult[]> {
-    const things = this.things(), before = actions.some((action) => action.cmd === 'stepTemp') ? await this.states(true) : {};
+    const things = this.things(), stepped = actions.filter((action) => action.cmd === 'stepTemp').map((action) => action.deviceId), before = stepped.length ? await this.look(things.filter((thing) => stepped.includes(thing.id))) : {};
     const goals = new Map<string, HomeThingState>();
     const results = await Promise.all(actions.map(async (action): Promise<HomeResult> => {
       const thing = things.find((item) => item.id === action.deviceId), base = { deviceId: action.deviceId, name: thing?.name ?? action.deviceId };
@@ -84,14 +81,14 @@ export class HomeHub {
           if (c.switch) commands.push({ code: c.switch.code, value: true });
           commands.push({ code: c.temp.code, value: raw }); goals.set(thing.id, { online: true, temp: raw / factor });
         }
-        await this.options.tuya!.request('POST', `/v1.0/iot-03/devices/${encodeURIComponent(thing.id)}/commands`, { commands });
+        await this.options.tuya!.send(thing.id, commands);
         return { ...base, ok: true, verified: false };
       } catch (error) { goals.delete(action.deviceId); return { ...base, ok: false, verified: false, error: error instanceof Error ? error.message : 'falló' }; }
     }));
     this.cache = undefined;
     if (goals.size) {
       await wait(this.options.settleMs ?? 1200);
-      const after = await this.states(true).catch(() => ({} as Record<string, HomeThingState>));
+      const after = await this.look(things.filter((thing) => goals.has(thing.id))).catch(() => ({} as Record<string, HomeThingState>));
       for (const result of results) {
         const goal = goals.get(result.deviceId), real = after[result.deviceId];
         if (result.ok && goal && real?.online) result.verified = goal.on !== undefined ? real.on === goal.on : real.temp === goal.temp;
@@ -106,12 +103,12 @@ export class HomeHub {
     this.cache = undefined;
     return this.tvOf(thing).run(key, times);
   }
-  /** Enlace temporal de vídeo en directo; lo emite Tuya y caduca solo. No se guarda ni se registra. */
-  async camera(deviceId: string): Promise<string> {
+  /** Lo que la cámara enseña ahora: vídeo en directo o una foto, según lo que permita el acceso a Tuya. No se guarda ni se registra. */
+  async camera(deviceId: string): Promise<CameraView> {
     const thing = this.things().find((item) => item.id === deviceId && item.kind === 'camera'); if (!thing) throw new Error('Esa cámara no está conectada.');
-    const result = await this.options.tuya!.request<{ url?: string }>('POST', `/v1.0/devices/${encodeURIComponent(thing.id)}/stream/actions/allocate`, { type: 'hls' });
-    if (!result?.url || !/^https:\/\//.test(result.url)) throw new Error('La cámara no entregó imagen.');
-    return result.url;
+    const view = await this.options.tuya!.camera(thing.id);
+    if (!/^https:\/\//.test(view.url)) throw new Error('La cámara no entregó imagen.');
+    return view;
   }
 }
 

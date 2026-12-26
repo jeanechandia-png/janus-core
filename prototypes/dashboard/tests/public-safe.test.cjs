@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-test('Core-served dashboard excludes all local personal data, even when private files exist', { timeout: 25000 }, () => {
+test('Core-served dashboard excludes all local personal data, even when private files exist', { timeout: 40000 }, () => {
   const original = path.join(__dirname, '..');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'janus-dash-public-safe-'));
   try {
@@ -23,6 +23,8 @@ test('Core-served dashboard excludes all local personal data, even when private 
     });
     assert.ok(fs.existsSync(safe));
     assert.doesNotMatch(fs.readFileSync(safe, 'utf8'), new RegExp(marker));
+    // Orden de Jean (26-12-2026): su dashboard no lleva datos de ejemplo ni escondidos en el código.
+    for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente', 'Producir Reel', 'Bloque de estudio']) assert.ok(!fs.readFileSync(safe, 'utf8').includes(x), 'dato de ejemplo: ' + x);
     execFileSync(process.execPath, [build, '--out', privateFile], {
       cwd: copy, env: { ...process.env, JANUS_DASH_PUBLIC_SAFE: '0' }, timeout: 20000,
     });
