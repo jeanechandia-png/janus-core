@@ -16,8 +16,6 @@ Estado: **CÓDIGO EN REVISIÓN**, misma PR #83 y repositorio oficial `jeanechand
 | `bombo` | Ajolote rosado |
 | `musgo` | Piedrita cubierta de musgo y flores |
 | `nimbo` | Nubecita con auriculares |
-| `nexo-masculino` | Robot masculino Janus |
-| `nexo-femenino` | Robot femenino Melanie |
 
 La identidad y el casting proceden del catálogo y `packages/modules/companion`; no se reinterpretan desde el orden de una fotografía. No se altera `robot` (personaje clásico/histórico).
 

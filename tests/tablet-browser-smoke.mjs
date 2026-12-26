@@ -53,12 +53,6 @@ async function start() {
   throw new Error('Runtime timeout');
 }
 
-/** El aspecto 3D se elige en ☰; tocar a Janus en la portada es para hablar con él. */
-async function openNexo(page) {
-  const menu = page.locator('.jh-shell .janus-access-menu');
-  if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
-  await menu.getByRole('button', { name: /JANUS 02 NEXO/ }).click();
-}
 async function verifyTeamCta(page, skin) {
   const panel = page.locator('.jh-shell .janus-team-panel');
   await panel.waitFor({ state: 'visible' });
@@ -255,16 +249,11 @@ try {
   await page.reload();
   await page.locator('[data-layout="approved-option-2"]').waitFor();
   ok('Founder ofrece oír solo una respuesta de Core bajo petición, sin llamar al proveedor en la prueba');
-  stage = 'Founder NEXO identity and voice';
-  await openNexo(page);
-  const nexoDialog = page.locator('dialog.janus-3d-dialog').last();
-  await nexoDialog.getByRole('button', {name:'Melanie NEXO',exact:true}).click();
+  stage = 'una sola figura de Janus';
+  assert.equal(await page.locator('.janus-access-menu button', { hasText: /NEXO|3D/ }).count(), 0);
+  assert.equal(await page.evaluate(() => [window.Janus3D, window.JanusNexo3D, window.JanusStage3D, window.JanusCreatures3D, window.Companion].filter(Boolean).length), 0);
   assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie');
-  await nexoDialog.getByRole('button', {name:'Janus NEXO',exact:true}).click();
-  assert.equal(await page.evaluate(() => window.JanusAssistantVoice.selected()), 'melanie', 'cambiar de robot no cambia la voz oficial');
-  await page.keyboard.press('Escape');
-  await nexoDialog.waitFor({state:'detached'});
-  ok('cambiar de NEXO conserva la voz oficial de Melanie');
+  ok('la dashboard del Founder no lleva otros robots ni criaturas, y habla Melanie');
   stage = 'authenticated home data';
   const summary=await page.evaluate(async()=>{
     const allowed=await fetch('/api/founder/home-summary',{cache:'no-store',headers:{authorization:'Bearer '+sessionStorage.getItem('janus.founder.session')}});

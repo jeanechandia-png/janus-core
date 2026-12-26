@@ -3,12 +3,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { join, resolve, sep } from 'node:path';
 
 /**
- * JANUS character-library: biblioteca central de modelos 3D de los seis personajes.
+ * JANUS character-library: biblioteca central de modelos 3D de las cuatro criaturas de Kendra.
  * Sin red. El anfitrión decide la carpeta privada, la autenticación y las rutas HTTP.
  * La aprobación visual es SIEMPRE del Founder; una subida nueva nunca nace aprobada.
  */
 const KID_CHARACTER_SLOTS = ['lumi', 'bombo', 'musgo', 'nimbo'] as const;
-export const CHARACTER_SLOTS = [...KID_CHARACTER_SLOTS, 'nexo-masculino', 'nexo-femenino'] as const;
+export const CHARACTER_SLOTS = KID_CHARACTER_SLOTS;
 export type CharacterSlot = typeof CHARACTER_SLOTS[number];
 export const CHARACTER_ORIGINS = ['hyper3d-rodin', 'janus-trellis2-local', 'manual-local'] as const;
 export type CharacterOrigin = typeof CHARACTER_ORIGINS[number];
@@ -204,7 +204,7 @@ export class CharacterLibrary {
     });
   }
 
-  /** Para superficies de menores: solo criaturas aprobadas, nunca los NEXO del Founder. */
+  /** Para superficies de menores: solo criaturas aprobadas. */
   kidOverview(): KidCharacter[] {
     const out: KidCharacter[] = [];
     for (const slot of KID_CHARACTER_SLOTS) {

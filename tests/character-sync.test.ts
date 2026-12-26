@@ -48,13 +48,13 @@ const model = (tag: string) => new TextEncoder().encode('GLB-de-prueba-' + tag +
 
 test('Founder: recibe la versión activa pendiente y la marca como pendiente de revisión', async () => {
   const bytes = model('janus'); const sha = hex(bytes);
-  const env = setup({ files: new Map([[sha, bytes]]), founderList: [{ slot: 'nexo-masculino', active: { slot: 'nexo-masculino', sha256: sha, tier: 'partial', review: 'pending_visual_review' } }] });
+  const env = setup({ files: new Map([[sha, bytes]]), founderList: [{ slot: 'nimbo', active: { slot: 'nimbo', sha256: sha, tier: 'partial', review: 'pending_visual_review' } }] });
   const { configureCharacterSync, syncCharacters, characterMeta } = await loadModule();
   configureCharacterSync({ audience: 'founder', headers: () => ({ authorization: 'Bearer f' }) });
   const result = await syncCharacters();
   assert.equal(result.loaded, 1);
-  assert.deepEqual(env.loaded.get('nexo-masculino')?.name, 'nexo-masculino-' + sha.slice(0, 8) + '.glb');
-  assert.equal(characterMeta('nexo-masculino').review, 'pending_visual_review');
+  assert.deepEqual(env.loaded.get('nimbo')?.name, 'nimbo-' + sha.slice(0, 8) + '.glb');
+  assert.equal(characterMeta('nimbo').review, 'pending_visual_review');
   assert.ok(env.events.includes('janus:characters-changed'));
   // Segunda pasada: misma huella → no vuelve a descargar.
   const before = env.calls.length;
@@ -113,7 +113,7 @@ test('sin sesión no se hace ninguna petición', async () => {
 test('cableado PWA: Founder y Kendra sincronizan; el aviso solo se quita con modelo aprobado; el cache se renueva', () => {
   assert.match(source('apps/pwa/app.js'), /configureCharacterSync\(\{ audience: 'founder', headers: authHeaders \}\)/);
   assert.match(source('apps/pwa/app.js'), /createCharacterLibraryPanel\(\{ openStage: openApprovedStageDialog \}\)/);
-  assert.match(source('apps/pwa/dashboard-access.js'), /configureCharacterSync\(\{ audience: 'founder'/);
+  assert.doesNotMatch(source('apps/pwa/dashboard-access.js'), /character-sync|nexo|criatura/i, 'el dashboard de Jean no lleva criaturas ni otros robots');
   assert.match(source('apps/pwa/kendra.js'), /configureCharacterSync\(\{ audience: 'kid'/);
   const presence = source('apps/pwa/approved-presence.js');
   assert.doesNotMatch(presence, /fetch\(/, 'la red vive solo en character-sync.js');
@@ -121,7 +121,7 @@ test('cableado PWA: Founder y Kendra sincronizan; el aviso solo se quita con mod
   assert.match(presence, /3D · revisión visual pendiente/);
   const sw = source('apps/pwa/sw.js');
   assert.match(sw, /'\/character-sync\.js'/);
-  assert.match(sw, /janus-shell-v64/);
+  assert.match(sw, /janus-shell-v65/);
   assert.doesNotMatch(source('apps/pwa/character-sync.js'), /innerHTML|eval\(|new Function/);
 });
 
@@ -151,7 +151,6 @@ test('un modelo fijo o sin huella aprobada no se presenta como personaje operati
   assert.match(results[0], /requiredClips\.every/);
   assert.doesNotMatch(source('apps/pwa/kendra.js'), /setApprovedCharacterSpeaking\(id, text\)/);
   assert.match(source('apps/pwa/kendra.js'), /requiredClips: \['idle', 'saluda', 'camina', 'habla'\]/);
-  assert.match(source('apps/pwa/dashboard-access.js'), /hasApprovedCharacterMotion\(id, FOUNDER_NEXO_MOTION\)/);
 });
 
 test('marcha del personaje: desplaza el modelo, pausa al hablar, reanuda y termina sin saltar', async () => {

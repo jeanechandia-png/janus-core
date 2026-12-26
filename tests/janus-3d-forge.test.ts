@@ -77,7 +77,7 @@ test('3D Forge accepts a real GLB 2.0 container for PREVIEW, never final art app
 });
 
 test('3D Forge is independently reusable across exactly the six approved slots', () => {
-  assert.deepEqual(FORGE_SLOTS, ['lumi', 'bombo', 'musgo', 'nimbo', 'nexo-masculino', 'nexo-femenino']);
+  assert.deepEqual(FORGE_SLOTS, ['lumi', 'bombo', 'musgo', 'nimbo']);
   const bytes = glb(baseDoc());
   for (const slot of FORGE_SLOTS) {
     const receipt = makeForgeReceipt(bytes, { slot, origin: 'manual-local',

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 const required = Object.freeze({
   nimbo: 'JANUS_QA_NIMBO_GLB', musgo: 'JANUS_QA_MUSGO_GLB',
-  'nexo-masculino': 'JANUS_QA_NEXO_M_GLB', 'nexo-femenino': 'JANUS_QA_NEXO_F_GLB',
 });
 
 function rigProbe() {
@@ -101,31 +100,6 @@ export async function verifyApprovedGlbs({ page, kid, origin, env = process.env 
   });
   await page.bringToFront();
   await page.goto(origin + '/dashboard/a');
-  for (const [index, [id, voice]] of [['nexo-masculino','melanie'], ['nexo-femenino','melanie']].entries()) {
-    const menu = page.locator('.jh-shell .janus-access-menu');
-    if (!await menu.evaluate(el => el.open)) await menu.locator('summary').click();
-    await menu.getByRole('button', { name: /JANUS 02 NEXO/ }).click();
-    const dialog = page.locator('dialog.janus-3d-dialog').last();
-    await dialog.locator('[data-nexo="' + id + '"]').click();
-    await isReady(page, 'dialog.janus-3d-dialog', id);
-    await canvas(page, 'dialog.janus-3d-dialog', id).click();
-    await yesPose(page, id, 'saluda');
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({state:'detached'});
-    await isReady(page, '[data-founder-robot]', id);
-    // El Core local responde sin configuración externa.
-    await page.locator('.jh-chat textarea[data-f="msg"]').fill('Hola Janus, ¿qué puedes hacer?');
-    await page.locator('.jh-chat [data-act="send"]').click();
-    const read = page.locator('[data-act="readLastResponse"]');
-    await read.waitFor({state:'visible',timeout:20000});
-    assert.equal(voiceCalls.length, index, 'no se solicita voz de pago automáticamente');
-    await read.click();
-    await mouth(page,id);
-    assert.equal(voiceCalls.at(-1), voice);
-    await page.waitForFunction(() => window.JanusAssistantVoice.playingCharacter() === null);
-    console.log('OK · ' + id + ': textura, saludo, voz PCM de prueba y gesto de boca en Founder');
-  }
-
   await kid.bringToFront();
   kid.setDefaultTimeout(18000);
   for (const id of ['nimbo','musgo']) {
@@ -140,7 +114,6 @@ export async function verifyApprovedGlbs({ page, kid, origin, env = process.env 
     assert.equal(result.status, 200, JSON.stringify(result));
     await kid.reload();
     await isReady(kid, '.kid-creature', id);
-    assert.equal(await kid.locator('[data-character^="nexo-"]').count(), 0);
     await kid.getByRole('button',{name:/^Saludar a /}).click();
     await yesPose(kid,id,'saluda');
     await kid.getByRole('button',{name:'Pídele que camine',exact:true}).click();

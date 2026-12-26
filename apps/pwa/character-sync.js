@@ -7,11 +7,10 @@
  * Todo se instala con el hueco 3D existente (JanusCreatureSlot) y queda en el dispositivo para usarse sin conexión.
  * Este módulo no genera personajes ni sustituye imágenes: solo descarga, verifica la huella SHA-256 y carga.
  */
-const SLOT_IDS = Object.freeze(['lumi', 'bombo', 'musgo', 'nimbo', 'nexo-masculino', 'nexo-femenino']);
-const KID_IDS = Object.freeze(SLOT_IDS.slice(0, 4));
+const SLOT_IDS = Object.freeze(['lumi', 'bombo', 'musgo', 'nimbo']);
+const KID_IDS = SLOT_IDS;
 const SLOT_LABELS = Object.freeze({
   lumi: 'Lumi', bombo: 'Bombo', musgo: 'Musgo', nimbo: 'Nimbo',
-  'nexo-masculino': 'Nexo · Janus', 'nexo-femenino': 'Nexo · Melanie',
 });
 const STORE_PREFIX = 'janus.characters.synced.v1.';
 const MAX_GLB_BYTES = 15 * 1024 * 1024;
