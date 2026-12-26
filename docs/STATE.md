@@ -27,7 +27,7 @@
 - `build.cjs`: esa página y la que sirve JANUS Core ya no llevan los datos de ejemplo ni escondidos; solo la vista previa de desarrollo los conserva. Pruebas: `public-safe.test.cjs`, `e2e-en-claude.cjs`.
 - Teléfono: la misma portada que la tablet, con las dos voces a la vista.
 - `lego/janus-activity` 1.0.0 (`tools/cabeza3d`): 81 fotogramas del giro y fuego en vivo. Retirados `janus-nexo-3d`, `janus-3d` y la vista previa del PR #81. `build.cjs --kendra` monta las criaturas en archivo aparte; hoy ninguna pantalla enlaza ese juego.
-- Casa: una sola clave de tuya.ai; conversación seguida (`home-scenes/src/talk.ts`). Recordatorios: temporizadores, alarmas y quitar. Clima: preguntas por día y lugar. Portada quieta: de 60 a 4 redibujos por segundo.
+- Casa: una sola clave de tuya.ai; conversación seguida (`home-scenes/src/talk.ts`). Recordatorios: temporizadores, alarmas y quitar. Clima: preguntas por día y lugar. Portada quieta: 2 % del procesador; con la CPU frenada seis veces, 8 % y 14 % con cámara y gestos (medido el 26-12-2026 en Chromium; en la tablet real, sin medir).
 **(b) Intacto y verificado:** núcleo, tipos, maquetación, desplazamiento, sin red, redes y pagos, piel A/B y cabeza en cinco tamaños. Las pantallas servidas por el Core dicen lo mismo con y sin los ejemplos.
 **No comprobado:** iPhone y Samsung reales; clave de tuya.ai con aparatos de verdad; Open-Meteo (bloqueado en el entorno de trabajo).
 **(c) Siguiente:** encargos y órdenes programadas por voz, herramientas propias para el agente en directo, y la matriz completa de instrucciones.
