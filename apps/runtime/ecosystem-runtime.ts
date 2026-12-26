@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { parseRoutineLink } from '../../packages/modules/claude-delegation/src/index.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +15,7 @@ import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gatewa
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads' | 'mail';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads' | 'mail' | 'claude';
 /** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
 export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
@@ -65,6 +66,8 @@ const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string
   { id: 'meta', name: 'Facebook e Instagram', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Explorador de la API Graph → elige tu app → añade los permisos pages_show_list, pages_read_engagement, pages_manage_posts, instagram_basic e instagram_content_publish → genera la clave y marca tus páginas → abre el depurador y toca «Extend Access Token» → copia esa.' },
   { id: 'threads', name: 'Threads', gives: 'Ver seguidores y publicaciones, y publicar cuando tú confirmes.', where: 'https://developers.facebook.com/tools/explorer/', steps: 'Necesitas una app de Meta con el caso de uso de Threads y tu cuenta aceptada como probadora. En el Explorador de la API Graph elige «threads.com», marca threads_basic, threads_manage_insights y threads_content_publish, y genera la clave. La clave secreta de Threads está en los ajustes de esa app.',
     fields: [{ name: 'key', label: 'Clave generada', secret: true }, { name: 'account', label: 'Clave secreta de Threads de tu app', secret: true }] },
+  { id: 'claude', name: 'Claude Code', gives: 'Encargarle trabajo de código hablando: «dile a Claude que…». Usa tu plan de Claude y siempre te pide el visto bueno.', where: 'https://claude.ai/code/routines', steps: 'En claude.ai/code/routines crea una rutina llamada «Janus» con el repositorio janus-core → en «Trigger» añade «API» y guarda → ábrela para editarla, copia la dirección y pulsa «Generate token». Claude enseña la clave una sola vez.',
+    fields: [{ name: 'account', label: 'Dirección (termina en /fire)' }, { name: 'key', label: 'Clave generada', secret: true }] },
   { id: 'home', name: 'Casa', gives: 'Luces, calefacción, ventilador y cámaras de Smart Connect.', where: 'https://tuya.ai/', steps: 'En tuya.ai entra con «Get started» y la misma cuenta de la app donde están tus aparatos (Smart Life o Tuya Smart); luego «More» → «API key management», crea la clave y pégala aquí. Es gratuita y empieza por «sk-».',
     fields: [{ name: 'key', label: 'Clave de Tuya', secret: true }, { name: 'account', label: 'Access ID (solo si usas un proyecto de Tuya)', optional: true }] },
   { id: 'tv', name: 'Tele Samsung', gives: 'La tele, su barra de sonido y la entrada de la PlayStation.', steps: 'Enciende la tele y ten su mando a mano: preguntará si permites el acceso. Elige «Permitir».', action: 'Buscar la tele',
@@ -108,7 +111,7 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
+    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'claude' ? this.options.configured('claude-routine') : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -191,6 +194,12 @@ export class EcosystemRuntime {
     if (id === 'mail') {
       if (!this.options.connectMail) throw new Error('El correo no está disponible en este dispositivo.');
       return { message: await this.options.connectMail(text('account'), key, text('host')), restart: false };
+    }
+    if (id === 'claude') {
+      const link = parseRoutineLink(text('account'), key);
+      if (!link) throw new Error('Revisa los dos datos: la dirección empieza por https://api.anthropic.com/v1/claude_code/routines/ y termina en /fire, y la clave va entera.');
+      await this.options.storeToken('claude-routine', JSON.stringify(link));
+      return { message: 'Claude Code guardado. Comprobarlo abriría una sesión, así que se comprueba con tu primer encargo: «dile a Claude que…».', restart: false };
     }
     if (!/^[\x21-\x7e]{16,600}$/.test(key)) throw new Error('La clave pegada no tiene el formato correcto.');
     const probe = async (url: string, headers: Record<string, string>) => { try { return await this.fetchImpl(url, { headers, redirect: 'error', signal: AbortSignal.timeout(20_000) }); } catch { throw new Error('No hubo respuesta por Internet. Inténtalo de nuevo.'); } };

@@ -1,0 +1,19 @@
+{
+  "id": "claude-delegation",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Encargar trabajo de código a Claude hablando: «dile a Claude que mejore la portada de APG».",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "one POST per approved errand",
+  "network": "api.anthropic.com (only when the host calls fireErrand)",
+  "secrets": ["The routine token. The host stores it; the module never logs or returns it."],
+  "dataClassification": "the words of the errand, sent to Anthropic only after the owner's approval",
+  "invariants": [
+    "Imports nothing. The host provides fetch, the stored link and the approval.",
+    "An errand is sent once: no automatic retries, because a retry would start a second session.",
+    "Only https://api.anthropic.com/v1/claude_code/routines/<id>/fire is accepted as address."
+  ],
+  "api": "parseErrand · parseRoutineLink · fireErrand",
+  "reuseNotes": "Otro cliente: pasar su propia rutina de Claude Code y su circuito de aprobación."
+}

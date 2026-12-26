@@ -55,6 +55,8 @@ import { SocialRuntime } from './social-runtime.js';
 import { PaymentsRuntime, isCalendarPaymentReminder } from './payments-runtime.js';
 import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
+import { ErrandsRuntime } from './errands-runtime.js';
+import { parseErrand } from '../../packages/modules/claude-delegation/src/index.js';
 import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
 import { PlansRuntime } from './plans-runtime.js';
 import { searchPlans } from '../../packages/adapters/src/plan-search-adapter.js';
@@ -3333,6 +3335,19 @@ const ecosystem = new EcosystemRuntime({
   requestApproval: (input) => approvalQueue.request(input).outcome,
 });
 
+// Encargos de código a Claude: con el visto bueno del dueño en pantalla, una sola vez y con su enlace para seguirlos.
+const errands = new ErrandsRuntime({ ...privateSetting('claude-errands'), link: async () => (await credentialBroker.accessToken('claude-routine')) ?? null });
+function errandSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined, named: boolean): JanusStep[] | null {
+  const intent = parseErrand(command, named); if (!intent) return null;
+  return [{ id: 'errand', label: 'Encargo a Claude', run: async ({ emit, checkpoint }) => {
+    await checkpoint();
+    const say = async (text: string) => { await emit('artifact.updated', text, { preview: text }); };
+    if (!principal) return say('Para encargar trabajo necesito que te identifiques primero en este dispositivo.');
+    if (principal.role !== 'founder_director' || runLearners.has(runId)) return say('Los encargos solo los hago cuando me lo pide su dueño.');
+    await say(await errands.answer(intent, say, (label) => approvalQueue.request({ runId, actionId: `claude.errand:${runId}`, label, tool: 'claude', operation: 'claude.errand', risk: 'high', reversible: false, target: 'claude.ai' }).outcome));
+  } }];
+}
+
 /** Órdenes sobre los productos. Solo la sesión del Founder: una voz reconocida como de otra persona no toca sus webs. */
 function ecosystemSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
   const order = parseEcosystemOrder(command, ecosystem.products, { isKnowledgeChange: isKnowledgeChangeRequest });
@@ -4140,6 +4155,7 @@ function startRun(
           ?? (deterministicPlan(said, { timeZone }) ? null : fileSteps(said, runId, who, files)) : null)
           ?? updateSteps(said, runId, who)
           ?? selfSteps(said, runId, who)
+          ?? errandSteps(said, runId, who, true)
           ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
@@ -4148,6 +4164,7 @@ function startRun(
           ?? reminderSteps(said, runId, who)
           ?? homeSteps(said, runId, who)
           ?? ecosystemSteps(said, runId, who)
+          ?? errandSteps(said, runId, who, false)
           ?? fileSteps(said, runId, who, [])
           ?? (await fileFollowUpSteps(said, runId, who))
           ?? (await prepareSteps(planningText, runId)) ?? demoSteps(planningText);

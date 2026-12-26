@@ -71,6 +71,11 @@ test('Founder: conecta, cambia un texto con su aprobación y lo deshace; sin ses
     assert.match((await say(early, token)).last!, /Programado: «Dime el tiempo», todos los días a las 08:00\./);
     { const sql = new DatabaseSync(database, { readOnly: true }); try { const rows = sql.prepare("SELECT * FROM books_settings WHERE key = 'scheduled-orders'").all(); assert.equal(rows.length, 1); assert.ok(!JSON.stringify(rows).includes('tiempo')); } finally { sql.close(); } }
     assert.match((await say('¿qué tienes programado?', token)).last!, /Dime el tiempo/); assert.match((await say('quita la orden programada del tiempo', token)).last!, /Quitada/);
+    // Un encargo a Claude: sin identificarse o sin conectar no sale nada; la clave se guarda cifrada y mal copiada se rechaza.
+    assert.match((await say('dile a Claude que mejore la portada')).last!, /identifiques/); assert.match((await say('dile a Claude que mejore la portada', token)).last!, /Conexiones → Claude Code/);
+    assert.match((await say('desarrolla el tema de la clonación de voz', token)).last!, /Conexiones → Claude Code/); assert.match((await say('¿qué le he encargado a Claude?', token)).last!, /Todavía no/);
+    const claudeKey = 'clave_de_rutina_' + 'k'.repeat(24); assert.match((await call('/api/ecosystem/connections', token, { id: 'claude', account: 'https://claude.ai/code/routines', key: claudeKey })).body.error, /termina en \/fire/);
+    assert.match((await call('/api/ecosystem/connections', token, { id: 'claude', account: 'https://api.anthropic.com/v1/claude_code/routines/trig_prueba01/fire', key: claudeKey })).body.message, /Claude Code guardado/);
     assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', host: '8.8.8.8' })).body.error, /red de casa/); assert.match((await call('/api/ecosystem/connections', token, { id: 'tv', input: '9' })).body.error, /del 1 al 4/);
     assert.equal((await call('/api/ecosystem/connections', '', { id: 'tv' })).status, 401);
 
