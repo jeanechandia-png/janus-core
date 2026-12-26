@@ -56,3 +56,23 @@ La voz clonada de Jean en ElevenLabs sirve **hoy** como voz de Janus (solo Janus
 Melanie es la voz predeterminada de JANUS y la voz del Founder la alternativa masculina; ambas se usan en respuestas, resúmenes y recordatorios. Las voces de Kendra y del Ángel Guardián siguen siendo locales.
 
 Lo más sencillo: ☰ → «Conexiones» → «Voces», y pegar la clave; JANUS encuentra las dos voces. Alternativa en Termux, desde la carpeta de JANUS: `node scripts/tablet/connect-voice.mjs` (con `--melanie ID --jean ID` para elegirlas a mano). El programa pide la clave de ElevenLabs sin mostrarla, prueba cada voz y guarda todo en archivos privados del aparato. Ni la clave ni los identificadores se publican. Sin clave, JANUS habla con la voz del dispositivo.
+
+## Opciones para relevar a ElevenLabs (26-dic-2026)
+
+Pregunta del Founder: «necesitamos poder relevar a ElevenLabs». Cálculo para el tope actual de JANUS, 3.000 caracteres al día (90.000 al mes). Cambio usado: 1 € = 1,07 $ (Banca d'Italia, 18-dic-2026).
+
+| Opción | Clona su voz | Coste al mes | Qué falta | Precio |
+|---|---|---|---|---|
+| Qwen3-TTS en un ordenador propio | Sí, con 3 s de muestra. Licencia Apache-2.0, español incluido | 0 € de licencia, más luz | Un ordenador con tarjeta gráfica de 6 a 8 GB, siempre encendido. El adaptador ya existe | Licencia vista en su ficha; memoria según guías de terceros |
+| Qwen3-TTS en gráfica alquilada (RunPod) | Sí | ≈ 0,54 € por hora de uso, unos 1–2 € al mes | Montar el servicio; la primera frase tras un rato parado tarda más | Estimado: sus páginas dan cifras distintas |
+| Mistral Voxtral TTS (Francia) | Sí, por su API; admite español y neerlandés | ≈ 1,35 € | Cuenta y clave, y escribir el adaptador | 16 $ por millón de caracteres según buscadores; **sin verificar en su web** |
+| Cartesia | Sí, desde el plan Pro | ≈ 4–5 € | Cuenta, clave y adaptador; calidad en español sin comprobar | Fuentes de terceros que no coinciden |
+
+**Comprobado en el SDK oficial de Mistral (`@mistralai/mistralai` 4.3.0, Apache-2.0):** `POST /v1/audio/voices` crea una voz con una muestra, `POST /v1/audio/speech` la usa, y hay servidor europeo.
+
+**Recomendación:** Mistral como relevo inmediato, porque no exige máquina propia y está en Europa; Qwen3-TTS como independencia total el día que haya ordenador. Antes de decidir, comparar las dos con la misma frase.
+
+**Límites que no hay que olvidar**
+- Solo se puede mudar la voz de Jean, con sus grabaciones originales. La de Melanie depende de los derechos de la voz elegida en ElevenLabs: **sin comprobar**.
+- «Hablar con Janus» usa ElevenLabs también para escuchar y conversar. Cambiar la voz no basta: hacen falta además oído y modelo. El Core ya tiene el camino completo (`JANUS_STT_BASE_URL` + modelo + voz).
+
