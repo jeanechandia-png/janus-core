@@ -1,3 +1,17 @@
+## 27-dic-2026 · Voces propias: crearlas, clonarlas y hablar sin ElevenLabs
+
+**Orden Founder (27-dic):** «poder generar nuestras propias voces, poder clonar voces y eliminar totalmente o casi totalmente nuestra dependencia a 11 Labs»; módulo tipo Lego dentro de JANUS. Decisión, medidas y licencias: [ADR-014](ADR-014-voces-propias.md).
+**(a) Qué se cambió**
+- Pieza nueva `packages/modules/voice-forge`: crear una voz describiéndola, ajustarla de oído, clonar la de una persona adulta que lo autoriza, ponerla en uso y borrarla. Motor Pocket TTS en el propio aparato, sin tarjeta gráfica ni Internet. Español y neerlandés.
+- ☰ → «Voces propias» (`apps/pwa/founder-voces.js`) y hablando: «crea una voz de mujer cálida que se llame Aurora», «usa la voz Aurora», «vuelve a la voz de siempre», «borra la voz Aurora» (pide visto bueno).
+- Una voz propia ocupa el puesto de Jean o el de Melanie. Nada cambia hasta que el Founder elige. Si falla, se dice; nunca se pasa a ElevenLabs a escondidas.
+- Con una voz propia en uso se conversa frase a frase: escucha el navegador y contesta esa voz.
+- `npm run voice:own:provision` (`scripts/tablet/own-voice-provision.ts`): descarga comprobada por huella; no dice «listo» hasta que habla y mide el aparato. `JANUS_OWN_VOICE_ENGINE_DIR` cambia la carpeta.
+- Ideas aprovechadas de ramas no fusionadas: permiso y espera de menores (PR #50) y puertas de independencia (PR #64).
+**(b) Verificado:** 1.153 pruebas unitarias; servidor; todas las pantallas A/B; `voces-propias-browser.mjs` en teléfono, tablet y ordenador. Con el motor real y sin Internet, JANUS creó una voz en 2,9 s, empezó a hablar en 0,12–0,23 s y siguió con ella tras reiniciar. Intactos: voces de Melanie y Jean, dashboard de Kendra, WhatsApp.
+**No comprobado:** la tablet real (velocidad y Linux mínimo), y clonar con el motor real, que necesita la llave gratuita del Founder. `work-runtime-smoke.mjs` ya fallaba en `main` antes de este cambio (línea 158) y no se ha tocado.
+**(c) Siguiente:** en la tablet, preparar el motor, escuchar y elegir una voz. Para retirar ElevenLabs del todo faltan oído y modelo propios en la charla libre.
+
 ## 26-dic-2026 · Órdenes con hora y cambio de voz hablando
 
 **Orden Founder (26-dic):** «necesito poder delegar instrucciones a Janus, necesito que Janus controle la domótica de mi casa»; y, hablándole a Janus, «quiero escuchar mi voz», «¿cómo cambio de voz?».

@@ -30,7 +30,8 @@ De las primeras 51 órdenes, 26 acababan en «Eso no te lo puedo hacer ahora mis
 | Delegar trabajo de código a Claude | Simulado; pide visto bueno | Conectar la rutina de Claude Code | Founder |
 | Cambiar textos de sus webs | Comprobado con servicios simulados: aprobar, publicar, deshacer | Claves de GitHub y Hostinger | Founder |
 | Publicar en redes | Deja el borrador | Permiso de Meta | Founder |
-| Trabajar sin Internet | Comprobado: agenda, cuentas, tareas, casa por red local | Voz propia sin ElevenLabs | Desarrollo |
+| Trabajar sin Internet | Comprobado: agenda, cuentas, tareas, casa por red local y voz propia | Preparar el motor de voz en la tablet, una vez | Founder |
+| Crear voces propias y clonar la suya | Comprobado con el motor real: crear, usar y hablar sin Internet. Clonar, con motor simulado | Elegir una voz; para clonar, llave gratuita y su grabación original | Founder |
 | Llamar por teléfono, WhatsApp | No existe | Proveedor y coste | Decisión del Founder |
 | Música en la tablet | No existe | Elegir servicio | Decisión del Founder |
 | Salud y sensores | No existe | Requisitos y consentimiento | Pendiente |

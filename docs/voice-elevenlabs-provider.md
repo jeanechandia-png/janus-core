@@ -9,7 +9,7 @@ La voz clonada de Jean en ElevenLabs sirve **hoy** como voz de Janus (solo Janus
 | Hecho | Fuente |
 |---|---|
 | El clon alojado **no se puede descargar ni exportar** como archivo; solo se usa por API con tu clave | Centro de ayuda de ElevenLabs, «Can I export my voice clones?» (consultado 2026-11-04) |
-| Los términos prohíben usar la **salida** de ElevenLabs como datos para entrenar modelos que compitan con ellos | Resumen de terceros (terms.law, términos «de marzo de 2026»). **POR CONFIRMAR** con el texto oficial; hasta entonces se aplica la prohibición por prudencia |
+| Los términos prohíben usar la **salida** de ElevenLabs como datos para entrenar modelos que compitan con ellos | [Política de uso prohibido](https://elevenlabs.io/use-policy) oficial, vista a través del buscador el 27-12-2026: tampoco permite crear con ella productos que compitan |
 | Streaming TTS: `POST /v1/text-to-speech/{voice_id}/stream?output_format=pcm_24000`, cabecera `xi-api-key` | Documentación oficial de la API de ElevenLabs (consultada en la sesión del 2026-11-04) |
 | `enable_logging` está activo por defecto; desactivarlo exige un plan con retención cero (Enterprise) | Documentación oficial (misma consulta) |
 | Existe `GET /v1/voices/{voice_id}/samples/{sample_id}/audio`; la documentación no aclara si devuelve la muestra original subida | Documentación oficial. **POR CONFIRMAR** antes de apoyarse en ello |
@@ -63,6 +63,7 @@ Pregunta del Founder: «necesitamos poder relevar a ElevenLabs». Cálculo para 
 
 | Opción | Clona su voz | Coste al mes | Qué falta | Precio |
 |---|---|---|---|---|
+| **Voces propias en la tablet** (hecho el 27-dic-2026, [ADR-014](ADR-014-voces-propias.md)) | Sí, con llave gratuita. Crear voces nuevas, sin cuenta | 0 € | Preparar el motor una vez (237 MB) y elegir voz. Velocidad en la tablet, sin medir | Verificado: programa MIT, modelo CC BY 4.0 |
 | Qwen3-TTS en un ordenador propio | Sí, con 3 s de muestra. Licencia Apache-2.0, español incluido | 0 € de licencia, más luz | Un ordenador con tarjeta gráfica de 6 a 8 GB, siempre encendido. El adaptador ya existe | Licencia vista en su ficha; memoria según guías de terceros |
 | Qwen3-TTS en gráfica alquilada (RunPod) | Sí | ≈ 0,54 € por hora de uso, unos 1–2 € al mes | Montar el servicio; la primera frase tras un rato parado tarda más | Estimado: sus páginas dan cifras distintas |
 | Mistral Voxtral TTS (Francia) | Sí, por su API; admite español y neerlandés | ≈ 1,35 € | Cuenta y clave, y escribir el adaptador | 16 $ por millón de caracteres según buscadores; **sin verificar en su web** |
@@ -70,9 +71,9 @@ Pregunta del Founder: «necesitamos poder relevar a ElevenLabs». Cálculo para 
 
 **Comprobado en el SDK oficial de Mistral (`@mistralai/mistralai` 4.3.0, Apache-2.0):** `POST /v1/audio/voices` crea una voz con una muestra, `POST /v1/audio/speech` la usa, y hay servidor europeo.
 
-**Recomendación:** Mistral como relevo inmediato, porque no exige máquina propia y está en Europa; Qwen3-TTS como independencia total el día que haya ordenador. Antes de decidir, comparar las dos con la misma frase.
+**Recomendación (27-dic-2026):** las voces propias de JANUS, que no cuestan ni dependen de nadie. Si en la tablet fueran lentas, Mistral como relevo inmediato, porque no exige máquina propia y está en Europa, o Qwen3-TTS el día que haya ordenador.
 
 **Límites que no hay que olvidar**
 - Solo se puede mudar la voz de Jean, con sus grabaciones originales. La de Melanie depende de los derechos de la voz elegida en ElevenLabs: **sin comprobar**.
-- «Hablar con Janus» usa ElevenLabs también para escuchar y conversar. Cambiar la voz no basta: hacen falta además oído y modelo. El Core ya tiene el camino completo (`JANUS_STT_BASE_URL` + modelo + voz).
+- «Hablar con Janus» usa ElevenLabs también para escuchar y conversar. Con una voz propia en uso escucha el navegador y JANUS contesta frase a frase; la charla libre sigue pidiendo el texto al modelo de ese agente. Para prescindir de él hacen falta además oído y modelo propios. El Core ya tiene el camino completo (`JANUS_STT_BASE_URL` + modelo + voz).
 

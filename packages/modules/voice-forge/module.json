@@ -19,6 +19,6 @@
     "Every engine file is pinned by SHA-256; nothing without its fingerprint is installed.",
     "Synthetic voices never identify or authorise anybody."
   ],
-  "api": "VoiceForge · parseVoiceForge · PocketVoiceEngine · engineFiles · engineConfig · describeVoice · shapeSound · readWav · writeWav · checkSample · speakable · readingScript",
-  "reuseNotes": "Otro cliente: pasar su almacenamiento cifrado (`VoiceStorage`), los nombres de los menores de su casa y, si quiere otro motor, cualquier `VoiceEngine` que hable a partir de una muestra."
+  "api": "VoiceForge · parseVoiceForge · PocketVoiceEngine · engineFiles · engineConfig · describeVoice · shapeSound · LiveShaper · readWav · writeWav · checkSample · speakable · readingScript",
+  "reuseNotes": "Otro cliente: pasar su almacenamiento cifrado (`VoiceStorage`), los nombres de los menores de su casa, cómo suenan sus nombres propios y, si quiere otro motor, cualquier `VoiceEngine` que hable a partir de una muestra."
 }

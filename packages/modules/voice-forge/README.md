@@ -5,9 +5,9 @@
 | Pieza | Qué hace |
 |---|---|
 | `forge.ts` | El taller: crear, clonar, ajustar, escuchar, poner en uso y borrar. |
-| `shape.ts` | Diseño: cambia tono, tamaño de garganta, ritmo, melodía y color de una voz base libre. Sin modelo y sin red. |
+| `shape.ts` | Diseño: cambia tono, tamaño de garganta, ritmo, melodía y color de una voz base libre. Sin modelo y sin red, y según llega el sonido. |
 | `consent.ts` | El permiso: solo personas adultas, solo grabaciones originales. |
-| `text.ts` | Lo que se lee: horas, precios, fechas y teléfonos dichos como los diría una persona, en español y neerlandés. |
+| `text.ts` | Lo que se lee: horas, precios, fechas, teléfonos, siglas y marcas dichos como los diría una persona, en español y neerlandés. |
 | `wav.ts` | Audio: leer, medir la grabación y prepararla. |
 | `engine-pocket.ts` | El motor: qué archivos exactos se aceptan (por huella) y cómo se le habla. |
 | `intent.ts` | Las órdenes habladas. |
@@ -19,4 +19,6 @@
 
 **Motor.** Pocket TTS, de Kyutai: programa MIT, pesos CC BY 4.0. Habla sin tarjeta gráfica y, una vez instalado, sin Internet. Cambiarlo es escribir otro `VoiceEngine`; las voces guardadas siguen sirviendo porque se conserva la grabación, no el formato del motor.
 
-**Lo que pone el anfitrión.** Cifrado, archivos, proceso del motor, pantallas y visto bueno. En JANUS: `apps/runtime/voice-forge-runtime.ts`, `packages/adapters/src/own-voice-engine.ts` y `scripts/tablet/own-voice-provision.ts`.
+**Lo que pone el anfitrión.** Cifrado, archivos, proceso del motor, pantallas, visto bueno y cómo suenan sus nombres propios (`names`). En JANUS: `apps/runtime/voice-forge-runtime.ts`, `packages/adapters/src/own-voice-engine.ts` y `scripts/tablet/own-voice-provision.ts`.
+
+**Antes de usarlo en productos para clientes.** La norma europea de IA (art. 50.2) pide marcar el audio sintético de forma legible por máquina. El módulo avisa en pantalla y en los archivos de las voces creadas, pero no marca el sonido en directo: hay que añadirlo. Medidas, licencias y decisiones: `docs/ADR-014-voces-propias.md`.

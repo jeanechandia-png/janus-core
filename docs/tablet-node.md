@@ -129,6 +129,19 @@ Antes de instalar, descargar la configuración privada `assistant-voices.local.j
 
 La clave de ElevenLabs se conecta en la configuración privada del mismo Janus (servicio `elevenlabs` del CredentialBroker). En Controles, entrar como Founder, elegir Janus/Melanie y usar «Probar voz». La salida hablada no necesita STT. El micrófono conversacional completo sigue dependiendo de su reconocimiento configurado. El límite de ambas voces es conjunto y sobrevive a reinicios.
 
+## Voces propias (27 diciembre)
+
+☰ → «Voces propias» → «Preparar el motor». Son 237 MB y se descargan una sola vez, comprobados por huella, en `~/janus-data/voice-engine`. La primera vez se instala también un Linux mínimo (28 MB): el motor corre encerrado en él y solo ve su carpeta. No se da por listo hasta que habla, y mide cuánto tarda en esta tablet. Alternativa manual, en Termux:
+
+```sh
+cd "$HOME/janus-core"
+npm run voice:own:provision                          # español
+npm run voice:own:provision -- --languages es,nl     # y neerlandés
+npm run voice:own:provision -- --check               # comprueba las huellas y habla
+```
+
+Para **clonar** hace falta aceptar una vez las condiciones de [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) con una cuenta gratuita y pegar su llave en la misma pantalla. La llave se usa para esa descarga y se olvida. Las voces se guardan cifradas en `~/janus-data/own-voices`. Decisión, medidas y límites: [ADR-014](ADR-014-voces-propias.md).
+
 ## Gestos con la mano en la tablet (14 diciembre)
 
 Mismo motor LEGO `vision-gesture` que el escritorio, ahora con host de navegador. La primera vez se preparan solos (unos 17 MB) al tocar ☰ → «Gestos con la mano» con la sesión iniciada. Alternativa manual, en Termux:
