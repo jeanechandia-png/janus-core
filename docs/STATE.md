@@ -10,6 +10,8 @@
 **«Más» (orden del 27-dic, con foto):** en tablet, computador y teléfono tumbado, el símbolo va AL LADO del texto, nunca encima, y hay aire entre botones. «Kendra» y «Controles» llevan ya su símbolo. Prueba: `tests/tableta.cjs`, función `mas`. El teléfono de pie no se tocó.
 **CI:** las pruebas de la página usan una ciudad de muestra; nunca deben depender de `local/names.json`, que GitHub no tiene. La revisión va en tres trabajos paralelos (`dashboard`, `cabeza`, `pantallas`): en fila superaba los 30 minutos y GitHub la cortaba.
 
+**28-12-2026 · Siempre el diseño aprobado (foto del iPhone tumbado):** la distribución «sin conversación» NO está aprobada y se retiró: al abrir, la conversación la inicia Janus con la agenda y los correos reales, y la portada es siempre `docs/aprobados/tableta-{oscuro,claro}.webp`. **Hablar y Sala** desaparecían al vaciarse el almacén de la página (reproducido borrándolo): ahora lo guardado vive también en memoria. **Clima:** ocupa su sitio desde el principio, dice «leyendo…» y corta a los 90 s. Prueba fija: `SOLO=reciente node tests/tableta.cjs`. Comprobado también en WebKitGTK; en el iPhone real, por confirmar.
+
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 
 **Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.
