@@ -247,8 +247,9 @@ export function openFounderVoices() {
         ['edit', 'info'].includes(here) && removeButton(voice)),
       here ? panel.node : null);
   }
+  /** La voz más nueva va la primera: lo recién creado o clonado queda a la vista, nunca detrás de «Más». */
   function paint() {
-    const t = tr(), focus = dialog.contains(document.activeElement) ? document.activeElement : null, key = focus?.dataset?.k, engine = data?.engine, able = engine?.ready && !engine.preparing && !data.locked, voices = data?.voices ?? []; if (panel?.id && !voices.some((voice) => voice.id === panel.id)) panel = null; if (from >= voices.length) from = seen.length = 0; const later = seen.length > 0;
+    const t = tr(), focus = dialog.contains(document.activeElement) ? document.activeElement : null, key = focus?.dataset?.k, engine = data?.engine, able = engine?.ready && !engine.preparing && !data.locked, voices = [...(data?.voices ?? [])].reverse(); if (panel?.id && !voices.some((voice) => voice.id === panel.id)) panel = null; if (from >= voices.length) from = seen.length = 0; const later = seen.length > 0;
     dialog.classList.toggle('b', Boolean(document.querySelector('.stage.b'))); dialog.setAttribute('aria-label', t.title); body.className = `jv-body ${panel ? 'uno' : later ? 'mas' : able ? 'todo' : 'motor'}`;
     exit.textContent = t.back; more.textContent = t.more; title.textContent = panel ? [panel.id ? voices.find((voice) => voice.id === panel.id)?.name : t[panel.kind], panel.node.dataset.step].filter(Boolean).join(' · ') : t.title;
     paintEngine(); top.replaceChildren(...(panel && !panel.id ? [el('section', { className: 'jv-card' }, pic('mic'), panel.node, el('div', { className: 'jv-di', 'data-hueco': place('new', panel.usual) }, noteNode('new')))] : able && !panel && !later ? [button(t.create, () => show('create', '', createForm, t.making), { className: 'go' }), button(t.clone, () => show('clone', '', cloneForm, data.engine.cloning ? t.tick : '')), noteNode('new')] : [noteNode('new')]), data && noteNode('all') || '');
