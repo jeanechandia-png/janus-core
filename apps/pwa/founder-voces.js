@@ -37,7 +37,7 @@ function el(tag, props = {}, ...children) {
   for (const [key, value] of Object.entries(props)) { if (key.startsWith('on')) node.addEventListener(key.slice(2), value); else if (key in node) node[key] = value; else node.setAttribute(key, value); }
   node.append(...children.filter((child) => child !== null && child !== undefined && child !== false)); return node;
 }
-const icon = (name) => el('img', { className: 'jtp-icon', src: `/icons-3d/${name}.webp`, alt: '', decoding: 'async' });
+const icon = (name) => el('img', { className: 'jtp-icon', src: `/icons-3d/${name}.webp`, alt: '', decoding: 'sync' });
 
 /** WAV de 16 bits y un canal. Pura. */
 export function wavOf(samples, rate) {
@@ -112,9 +112,9 @@ export function openFounderVoices() {
     try {
       await player.ensureContext();
       const response = await send('/api/voice/own/listen', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, ...(shape ? { shape } : {}) }), signal: mine.controller.signal });
-      await playPcmStream(player, response, { expected: 9, signal: mine.controller.signal, onStart: () => note(id, '') });
+      await playPcmStream(player, response, { expected: 9, signal: mine.controller.signal, onStart: () => { if (notes.get(id) === first) note(id, ''); } });
       while (player.pending() && playing === mine) await new Promise((next) => setTimeout(next, 120));
-      if (!shape && playing === mine) { playing = null; await load(); }
+      if (!shape && playing === mine) { playing = null; notes.delete(id); await load(); }
     } catch (error) { if (playing === mine) note(id, error?.name === 'AbortError' ? '' : error.message || tr().fail); }
     if (playing === mine) { playing = null; if (!shape) paint(); }
   }
@@ -139,7 +139,7 @@ export function openFounderVoices() {
       input.set = () => { input.value = readAxis(shape, axis, limits); }; input.set(); return el('div', { className: 'janus-voz-axis' }, el('span', { textContent: left }), input, el('span', { textContent: right }));
     }), again = () => inputs.forEach((row) => row.children[1].set());
     return el('div', { className: 'janus-eco-form' }, ...inputs, el('div', { className: 'janus-eco-act' },
-      button(t.save, async () => { try { silence(); await act('adjust', { id, shape }); paint(); void hear(id); } catch (error) { note(id, error.message); } }, { className: 'go' }),
+      button(t.save, async () => { try { silence(); data.voices.find((item) => item.id === id).heard = false; await act('adjust', { id, shape }); paint(); void hear(id); } catch (error) { note(id, error.message); } }, { className: 'go' }),
       button(t.another, async () => { try { await act('another', { id }); shape = { ...data.voices.find((item) => item.id === id).shape }; again(); paint(); void hear(id, shape); } catch (error) { note(id, error.message); } }), removeButton(voice)), voice.credit && el('small', { textContent: t.born(voice.credit) }));
   }
   const detailsForm = (voice) => el('div', { className: 'janus-eco-form' }, el('p', { textContent: tr().given(voice.person, day(voice.grantedAt)) }), el('div', { className: 'janus-eco-act' }, removeButton(voice)));
@@ -192,7 +192,7 @@ export function openFounderVoices() {
   /* ── Pintar ── */
   function paintEngine() {
     const t = tr(), engine = data?.engine; strip.hidden = !engine; if (!engine) return; const step = engine.preparing;
-    const text = step ? step.text : engine.error || (engine.ready ? [t.ready, engine.languages.map((id) => t.tongues[id]).join(', '), engine.speed && t.first(engine.speed.first.toLocaleString(currentLanguage('founder') === 'nl' ? 'nl-NL' : 'es-ES', { maximumFractionDigits: 1 }))].filter(Boolean).join(' · ') : engine.possible ? t.need(engine.size.design) : t.no);
+    const text = step ? step.text : engine.error || (engine.ready ? [t.ready, engine.languages.map((id) => t.tongues[id]).join(', '), engine.speed && t.first(Math.max(0.1, engine.speed.first).toLocaleString(currentLanguage('founder') === 'nl' ? 'nl-NL' : 'es-ES', { maximumFractionDigits: 1 }))].filter(Boolean).join(' · ') : engine.possible ? t.need(engine.size.design) : t.no);
     strip.replaceChildren(icon('speaker'), el('p', { role: 'status' }, el('strong', { textContent: t.engine }), el('span', { className: engine.ready && !engine.error && !step ? 'ok' : '', textContent: text })),
       ...(step ? [el('progress', step.percent === null ? { max: 100 } : { max: 100, value: step.percent })] : !engine.ready && engine.possible ? [button(engine.error ? t.retry : t.prepare, async () => { try { await act('prepare', { languages: ['es'] }); paint(); watch(); } catch (error) { note('new', error.message); } }, { className: 'go' })] : []));
   }

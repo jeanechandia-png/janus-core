@@ -193,7 +193,7 @@ const status = document.createElement('span');
 status.setAttribute('role', 'status');
 status.className = 'janus-access-status';
 accessList.append(status);
-mountAssistantVoiceControls(accessList, { ownVoices: true });
+mountAssistantVoiceControls(accessList, { ownVoices: () => { menu.open = false; void openOwnVoices(); } });
 menu.append(accessList);
 controls.append(menu);
 

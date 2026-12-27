@@ -30,9 +30,9 @@ export const voiceVolume = {
 };
 globalThis.JanusVolume = voiceVolume;
 
-/** Cuánto sonido conviene tener antes de empezar para no cortarse a mitad: si el aparato genera más despacio de lo que se oye, espera lo justo. */
-export function leadSeconds(heard, spent, expected) {
-  const rate = spent > 0 ? heard / spent : Infinity;
+/** Cuánto sonido conviene tener antes de empezar para no cortarse a mitad: si el aparato genera más despacio de lo que se oye, espera lo justo. `made` segundos de sonido llegados en `spent` segundos, sin contar el primer trozo. */
+export function leadSeconds(made, spent, expected) {
+  const rate = spent > 0 ? made / spent : Infinity;
   return rate >= 1.1 ? 0.25 : Math.max(0.25, Math.min(expected, 60) * (1 - rate / 1.1));
 }
 /**
@@ -42,7 +42,7 @@ export function leadSeconds(heard, spent, expected) {
 export async function playPcmStream(player, response, { expected = 0, signal, onStart = () => {}, now = () => performance.now() } = {}) {
   const mime = response.headers.get('content-type'), format = parsePcmMimeType(mime); if (!format) throw new Error('Formato de voz no compatible.');
   const frame = format.channels * 2, second = format.sampleRate * frame, reader = response.body.getReader();
-  let parts = [], waiting = 0, total = 0, from = 0, playing = false;
+  let parts = [], waiting = 0, total = 0, first = 0, from = 0, playing = false;
   const push = async () => {
     const all = new Uint8Array(waiting); let at = 0; for (const part of parts) { all.set(part, at); at += part.length; }
     const whole = waiting - (waiting % frame); parts = waiting > whole ? [all.slice(whole)] : []; waiting -= whole;
@@ -50,9 +50,9 @@ export async function playPcmStream(player, response, { expected = 0, signal, on
   };
   for (;;) {
     const { done, value } = await reader.read(); if (signal?.aborted) { void reader.cancel().catch(() => {}); return false; }
-    if (value?.length) { from ||= now(); parts.push(value); waiting += value.length; total += value.length; }
+    if (value?.length) { if (!first) { first = value.length; from = now(); } parts.push(value); waiting += value.length; total += value.length; }
     if (done) { if (waiting >= frame) await push(); return playing; }
-    if (playing ? waiting >= second / 10 : total / second >= leadSeconds(total / second, (now() - from) / 1000, expected)) await push();
+    if (playing ? waiting >= second / 10 : total / second >= leadSeconds((total - first) / second, (now() - from) / 1000, expected)) await push();
   }
 }
 

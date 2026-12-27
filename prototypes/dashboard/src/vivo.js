@@ -165,10 +165,10 @@ async function vivoStart(auto) {
 }
 /** Al abrir, al volver y al entrar: saluda y se queda escuchando, sin tocar nada. */
 async function vivoAuto() {
-  if (!onCore() || !greetAuto() || !window.JanusLive || ESC.mode || VIVO.off || VIVO.sr || VIVO.starting || document.hidden || isPhoneChild()) return;
+  if (!onCore() || !greetAuto() || !window.JanusLive || ESC.mode || VIVO.off || VIVO.held || VIVO.sr || VIVO.starting || document.hidden || isPhoneChild()) return;
   VIVO.starting = true;
   try {
-    if (!await Promise.resolve(window.JanusEntry?.ready?.()).catch(() => false) || ESC.mode || document.hidden) return;
+    if (!await Promise.resolve(window.JanusEntry?.ready?.()).catch(() => false) || ESC.mode || VIVO.held || document.hidden) return;
     if (!navigator.userActivation?.hasBeenActive && !matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches) { vivoToque(); return; }
     await vivoStart(true);
   } finally { VIVO.starting = false; }
@@ -223,10 +223,10 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { if (ESC.mode) escStop(); });
 ['janus:founder-session-changed', 'janus:live-ready', 'janus:voice-ready'].forEach((n) => document.addEventListener(n, () => { void vivoAuto(); }));
 setTimeout(() => { void vivoAuto(); }, 400);
-/** Otra pieza de Janus necesita el micrófono y el altavoz (grabar o probar una voz): deja de escuchar y devuelve cómo seguir donde estaba. */
+/** Otra pieza de Janus necesita el micrófono y el altavoz (grabar o probar una voz): deja de escuchar, no vuelve a empezar por su cuenta y devuelve cómo seguir donde estaba. */
 window.JanusListening = { pause() {
-  const was = ESC.mode === 'hablar'; VIVO.back = false; if (ESC.mode) escStop();
-  return () => { if (was && !ESC.mode && !VIVO.off && !document.hidden) void (VIVO.sr ? escStart('hablar') : vivoStart(true)); };
+  const was = ESC.mode === 'hablar'; VIVO.held = true; VIVO.back = false; if (ESC.mode) escStop();
+  return () => { VIVO.held = false; if (ESC.mode || VIVO.off || document.hidden) return; void (!was ? vivoAuto() : VIVO.sr ? escStart('hablar') : vivoStart(true)); };
 } };
 /** La página no se recarga sola en medio de una conversación. */
 window.JanusTalking = () => !!ESC.mode && (ESC.mode === 'dictar' || ESC.engine !== 'vivo' || ESC.state !== 'escucha' || !!VIVO.it?.talking || Date.now() - VIVO.last < 120000);

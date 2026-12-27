@@ -84,7 +84,7 @@ export async function speakOfficial(text, { keep = false, only } = {}) {
 export async function openOwnVoices() { const { openFounderVoices } = await import('./founder-voces.js'); return openFounderVoices(); }
 
 // Mismo control en Controles y en el menú del dashboard. Ninguna generación al montar/cambiar perfil.
-export function mountAssistantVoiceControls(host, { ownVoices = false } = {}) {
+export function mountAssistantVoiceControls(host, { ownVoices = null } = {}) {
   const box = document.createElement('div'); box.className = 'approvals-actions janus-voice-pick';
   const title = document.createElement('span'); title.className = 'janus-voice-title'; title.textContent = 'Voz de Janus';
   const select = document.createElement('select'); select.setAttribute('aria-label', 'Voz de Janus');
@@ -104,7 +104,7 @@ export function mountAssistantVoiceControls(host, { ownVoices = false } = {}) {
   });
   const stop = document.createElement('button'); stop.type = 'button'; stop.className = 'secondary'; stop.textContent = 'Detener voz';
   const forge = document.createElement('button'); forge.type = 'button'; forge.className = 'secondary janus-voice-own'; forge.textContent = 'Voces propias'; forge.setAttribute('aria-haspopup', 'dialog');
-  forge.addEventListener('click', () => { void openOwnVoices(); });
+  if (ownVoices) forge.addEventListener('click', ownVoices);
   const status = document.createElement('span'); status.setAttribute('role', 'status');
   const refresh = () => { select.value = selectedAssistantVoice(); box.hidden = !sessionToken(); };
   select.addEventListener('change', () => selectAssistantVoice(select.value));
