@@ -14,7 +14,8 @@ const mide = (p, sel) => p.evaluate((s) => {
 }, sel);
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  await Promise.all(PANTALLAS.filter((x) => !process.env.SOLO || x[0] === process.env.SOLO).map(async ([nom, w, h, touch]) => {
+  // De dos en dos: sin tarjeta gráfica, cinco cabezas 3D a la vez dejan sin turno a los clics (CI, 27-12-2026).
+  const cola = PANTALLAS.filter((x) => !process.env.SOLO || x[0] === process.env.SOLO), pantalla = async ([nom, w, h, touch]) => {
     const skin = (process.env.PIEL || (nom.includes('-') ? 'b' : 'a')) === 'b' ? 'B-Platino' : 'A-Obsidiana', F = 'file://' + path.join(__dirname, '../dist/Janus-' + skin + '-interactivo.html'), t = (m) => '[' + nom + ' · ' + skin[0] + '] ' + m;
     const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 }); await ctx.route(/^https?:/, (r) => r.abort());
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
@@ -47,6 +48,7 @@ const mide = (p, sel) => p.evaluate((s) => {
     await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await p.locator('.av-win').count() === 0, t('se cierra'));
     await p.evaluate(() => { location.hash = '#companero'; }); await p.waitForTimeout(700); ok(await p.evaluate(() => !document.querySelector('#view .vb-companero') && (document.querySelector('#view:not([hidden]) .vb') || document.querySelector('.jh-shell')) !== null), t('un enlace antiguo a las criaturas no deja la pantalla vacía'));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t('sin desplazamiento lateral')); ok(!errs.length, t('sin errores ' + errs.join(' | '))); await ctx.close();
-  }));
+  };
+  await Promise.all([0, 1].map(async () => { for (let x; (x = cola.shift());) await pantalla(x); }));
   await br.close(); console.log(bad ? '\nFALLAN ' + bad : '\nCABEZA DE JANUS: TODO OK'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
