@@ -428,8 +428,6 @@
 .jh-shell .jh-wx.jh-wx .wx-air{display:grid;gap:2px;justify-content:end;text-align:end;border:0;padding:0;margin:0}
 .jh-shell .jh-wx.jh-wx .wx-next{flex:1 1 200px;display:flex;justify-content:space-around;gap:8px}.jh-shell .jh-wx.jh-wx .wx-next>span{display:grid;justify-items:center;gap:1px}.jh-shell .jh-wx.jh-wx .wx-next img{width:30px;height:30px}.jh-shell .jh-wx.jh-wx .wx-next b{font-size:16px}.jh-shell .jh-wx.jh-wx .wx-next small{text-transform:none}
 .jh-shell .jh-wx.jh-wx :is(.jh-wind,.jh-note){flex:0 1 auto;margin:0;font-size:14px;white-space:nowrap}
-.jh-city{display:flex;align-items:center;gap:10px;width:100%}.jh-city input{flex:1;min-width:0;min-height:46px;box-sizing:border-box;padding:4px 16px;border:2px solid #d8ab4f;border-radius:14px;background:#0b0a0e;color:#fffaf0;font:600 17px/1.2 Inter,system-ui,sans-serif;box-shadow:inset 0 3px 7px #000}.jh-city input::placeholder{color:#d9cdb6}.stage.b .jh-city input{background:#fff;color:#0b1833;border-color:#1d3a70;box-shadow:inset 0 3px 7px #0a1c4040}.stage.b .jh-city input::placeholder{color:#43557a}
-.jh-shell .jh-city .b3d:not(.off){flex:none;min-height:46px;padding-inline:20px;font-size:16px}
 /* Tarjetas flotantes: canto grueso, borde de metal, luz arriba y sombra debajo. */
 .jh-shell.jh-shell :is(.jh-hero,.jh-card){--k:8px;box-shadow:inset 0 0 0 1px var(--mt-in),inset 0 3px 3px var(--mt-lit),inset 0 -10px 18px #00000038,0 0 0 1.5px var(--mt-out),0 var(--k) 0 -1px var(--canto),0 calc(var(--k) + 1.5px) 0 -.5px var(--mt-out),0 22px 28px -6px var(--mt-drop),0 0 34px -4px var(--halo)}
 .stage{--canto:#7a5617;--canto2:#3b2707;--halo:#e8b95a55}.stage.b{--canto:#24437c;--canto2:#0c2450;--halo:#ffffffb0}
@@ -460,7 +458,7 @@
 @media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){
   .jh-shell .jh-wx.jh-wx.jh-wx{gap:6px 12px}.jh-shell .jh-wx.jh-wx .wx-now{flex:1 1 0;min-width:0}.jh-shell .jh-wx.jh-wx .wx-now p{min-width:0}.jh-shell .jh-wx.jh-wx .wx-now p small{overflow:hidden;text-overflow:ellipsis}
   .jh-shell .jh-wx.jh-wx .wx-next{order:4;flex:1 0 100%;justify-content:space-between;border-top:1px solid color-mix(in srgb,var(--jh-line) 60%,transparent);padding-top:5px}.jh-shell .jh-wx.jh-wx .wx-next>span{display:flex;align-items:center;gap:4px}.jh-shell .jh-wx.jh-wx .wx-next img{width:26px;height:26px}
-  .jh-shell .jh-wx.jh-wx :is(.jh-wind,.jh-note){order:5}.jh-shell .jh-wx.jh-wx .jh-wind{flex:none;order:2;font-size:13px;padding:4px 8px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-air{display:none}
+  .jh-shell .jh-wx.jh-wx :is(.jh-wind,.jh-note){order:5}.jh-shell .jh-wx.jh-wx .jh-wind{flex:none;order:2;font-size:13px;padding:4px 8px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-air{order:3;margin-inline-start:auto}
   .jh-shell .jh-robot{width:calc(13*var(--u))}.jh-shell .jh-hero{padding-block:8px 4px}.jh-shell .jh-chat{margin-top:4px}
   .jh-shell.jh-shell .jh-nav.jh-nav{gap:16px 10px}
 }
@@ -498,7 +496,6 @@
   .jh-shell .jh-card[data-home-card="clima"]{position:relative}.jh-shell .jh-wx.jh-wx .jh-wind{position:absolute;inset:6px 48px auto auto;z-index:2;padding:2px 8px;font-size:13px}
   .jh-shell .jh-wx.jh-wx .wx-now p b{flex:none}
   .jh-shell .jh-wx.jh-wx .wx-next{padding-top:3px}.jh-shell .jh-wx.jh-wx .wx-next img{width:20px;height:20px}.jh-shell .jh-wx.jh-wx .wx-next b{font-size:14px}
-  .jh-shell .jh-city input,.jh-shell .jh-city .b3d:not(.off){min-height:40px}.jh-shell .jh-city{padding:4px 0 6px}
 }
 @media (max-width:47.5em) and (max-aspect-ratio:1/1),(max-aspect-ratio:1/1){
   .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{grid-template-columns:repeat(4,minmax(0,1fr));width:100%;gap:10px}

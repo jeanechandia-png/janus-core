@@ -28,8 +28,7 @@ const ecBodies = {
     const w = EC.wx.data, S = EC.wx, wind = ecWind(), hole = w && [w.gust, ...w.days.map((d) => d.gust)].some((n) => n == null);
     return (w ? panel('rp-wide', '☀', esc(w.place), ecRead(S), ecTiles([['🌡', ecT('Ahora', 'Nu'), ecDeg(w.temp)], ['☀', ecT('Hoy', 'Vandaag'), ecDeg(w.min) + ' / ' + ecDeg(w.max)], ['💨', ecT('Viento', 'Wind'), ecKmh(w.wind)], ['⚡', ecT('Rachas', 'Windstoten'), ecKmh(w.gust)], ['💧', ecT('Lluvia', 'Regen'), w.rain == null ? '—' : w.rain + '%'], ['⛺', ecT('Carpa', 'Tent'), wind ? '⚠ ' + wind.gust : hole ? '?' : '✔']]) +
       w.days.map((d) => ecLine('🗓', ecCap(ecDayName(d.date)), ecDeg(d.min) + ' / ' + ecDeg(d.max), 'clima/' + d.date)).join('') + '<div class="rdb">' + rpLink(w.src.url, ecT('Fuente', 'Bron'), w.src.name) + ecBtn('ecWx', '↻ ' + ecT('Actualizar', 'Vernieuwen')) + '</div>' + (hole ? '<div class="note mono">' + ecT('La fuente no da las rachas de todos los días: no puedo asegurarte que no haya viento fuerte.', 'De bron geeft niet voor elke dag windstoten: ik kan harde wind niet uitsluiten.') + '</div>' : ''))
-      : ecPlace() ? panel('', '☀', ft('Clima'), '', S.err ? ecFail(S) + '<div class="rdb">' + ecBtn('ecWx', '↻ ' + ecT('Reintentar', 'Opnieuw'), 'go2') + '</div>' : '<div class="rdt">' + ecT('Leyendo…', 'Lezen…') + '</div>') : '') +
-      panel('', '📍', ecT('Tu ciudad', 'Jouw stad'), esc(ecPlace()), '<div class="cuf">' + rpInput('ec', 'place', ecT('Ciudad', 'Stad'), EC_FORM.place, 'type="text" maxlength="60"') + '<span class="btn go2"' + act('ecPlace') + '>' + ecT('Guardar', 'Bewaren') + '</span></div>');
+      : ecPlace() ? panel('', '☀', ft('Clima'), '', S.err ? ecFail(S) + '<div class="rdb">' + ecBtn('ecWx', '↻ ' + ecT('Reintentar', 'Opnieuw'), 'go2') + '</div>' : '<div class="rdt">' + ecT('Leyendo…', 'Lezen…') + '</div>') : '');
   },
 };
 /* Tercer nivel: todo lo que se sabe de esa cita, ese proyecto o ese día. */

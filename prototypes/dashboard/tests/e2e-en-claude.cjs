@@ -38,7 +38,7 @@ for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente'
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] }), shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
   const abre = async (w, h, modo, city) => {
     const p = await br.newPage({ viewport: { width: w, height: h }, hasTouch: w < 1400, isMobile: w < 900, deviceScaleFactor: shots ? 2 : 1 }); p.setDefaultTimeout(10000); p.errs = []; p.fuera = [];
-    p.on('pageerror', (e) => p.errs.push(String(e).slice(0, 200))); await p.addInitScript(falso, modo); if (city) await p.addInitScript((c) => { if (!localStorage.getItem('janus.ec.place')) localStorage.setItem('janus.ec.place', JSON.stringify(c)); }, city);
+    p.on('pageerror', (e) => p.errs.push(String(e).slice(0, 200))); await p.addInitScript(falso, modo); if (city) await p.addInitScript((c) => { if (!localStorage.getItem('janus.ec.lugar')) localStorage.setItem('janus.ec.lugar', JSON.stringify(c)); }, city);
     await p.route('**/*', (r) => { const u = r.request().url(); if (u === 'https://pagina.example/') return r.fulfill({ contentType: 'text/html', body: HTML }); if (!/^(data|blob):|^https:\/\/pagina\.example\/health$/.test(u)) p.fuera.push(u); return /^(data|blob):/.test(u) ? r.continue() : r.abort(); });
     await p.goto('https://pagina.example/'); return p;
   };
@@ -88,8 +88,8 @@ for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente'
     ok(!p.fuera.length, 'la página no llama a ningún otro sitio', p.fuera.slice(0, 3).join()); ok(!p.errs.length, 'sin errores', p.errs.join(' | ')); await p.close();
   }
   if (!process.env.SOLO || process.env.SOLO === 'telefono') {
-    console.log('\n[sin permiso y sin ciudad]'); const p = await abre(390, 760, 'sin-permiso', ''); await p.waitForSelector('.jh-city input'); await p.waitForFunction(() => /Sin leer/.test(document.querySelector('.jh-state').textContent));
-    ok(await p.locator('.jh-city input').isVisible(), 'pregunta la ciudad en vez de suponerla'); ok(/Sin leer/.test(await p.evaluate(() => document.querySelector('.jh-state').textContent)), 'dice qué no ha podido leer');
+    console.log('\n[sin permiso]'); const p = await abre(390, 760, 'sin-permiso', ''); await p.waitForFunction(() => /Sin leer/.test(document.querySelector('.jh-state').textContent));
+    ok(!(await p.locator('.jh-cards input, .jh-cards select').count()), 'el clima no pide ni deja elegir ciudad'); ok(/Sin leer/.test(await p.evaluate(() => document.querySelector('.jh-state').textContent)), 'dice qué no ha podido leer');
     await p.evaluate(() => { location.hash = '#trabajo'; }); await p.waitForTimeout(300); await p.locator('[data-f="msg"]:visible').first().fill('hola'); await p.locator('[data-act="send"]:visible').first().click(); await p.waitForFunction(() => /Falta tu permiso para usar Claude/.test(document.querySelector('#thr').textContent)); ok(true, 'el chat explica qué permiso falta'); ok(!p.errs.length, 'sin errores', p.errs.join(' | ')); await p.close();
   }
   await br.close(); console.log(bad ? '\n' + bad + ' fallo(s)' : '\nTODO OK'); process.exit(bad ? 1 : 0);

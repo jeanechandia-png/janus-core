@@ -2,9 +2,7 @@
 /* ===== Janus dentro de claude.ai · lo que se ve =====
  * Va justo antes de src/app.js, solo con `node build.cjs --claude`. No dibuja otro producto: rellena la misma portada y las mismas
  * pestañas con los datos de src/en-claude.js. Lo que solo funciona en la tablet lo dice; nunca enseña un ejemplo. */
-wxLocate = function () { }; // aquí la ciudad se escribe una vez: la página no pide la ubicación
-const EC_FORM = { place: ecPlace() };
-RP_FORMS.ec = () => EC_FORM;
+wxLocate = function () { }; // claude.ai no deja leer la ubicación del teléfono: el lugar va fijo en el montaje (local/names.json)
 const ecTasks = () => ST.newFollow.filter((f) => !(ST.follow[f.id] || {}).done);
 const ecToday = () => (EC.cal.data || []).filter((e) => e.day === ecDay());
 const ecOpenMail = () => (EC.mail.data ? ecMailView().priority.filter((m) => m.state !== 'done') : []);

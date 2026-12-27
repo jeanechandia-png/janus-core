@@ -1,7 +1,7 @@
 'use strict';
 /* ---- Portada: el chat, la franja del clima y ocho botones. Lo demás está en su pestaña o en «Más» (Jean, 27-12-2026) ---- */
 wxHome = function () {
-  const w = EC.wx.data, S = EC.wx; if (!ecPlace()) return '<div class="jh-city" data-act="ecCity"><input data-rf="ec.place" value="' + esc(EC_FORM.place) + '" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" placeholder="' + ecT('Escribe tu ciudad', 'Typ je stad') + '" aria-label="' + ecT('Tu ciudad', 'Jouw stad') + '"><button type="button" class="b3d jh-cta" data-act="ecPlace">' + ecT('Ver', 'Toon') + '</button></div>';
+  const w = EC.wx.data, S = EC.wx; if (!ecPlace()) return '<p class="jh-empty">' + ecT('Sin ubicación', 'Geen locatie') + '</p>';
   if (!w) return S.err ? ecNone(S) : '<p class="jh-empty">…</p>';
   const wind = ecWind();
   const days = w.days.slice(0, 3).map((d) => '<span><small>' + esc(new Date(d.date + 'T12:00:00Z').toLocaleDateString(ecT('es-ES', 'nl-NL'), { weekday: 'short', timeZone: 'UTC' })) + '</small><img src="' + ecSky(d.sky) + '" alt=""><b>' + ecDeg(d.max) + '</b></span>').join('');

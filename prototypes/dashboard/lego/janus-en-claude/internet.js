@@ -9,7 +9,9 @@ async function ecWeb(prompt) {
 }
 function ecJson(text) { const a = text.search(/[[{]/), z = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']')); return JSON.parse(text.slice(a, z + 1)); }
 const ecNum = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : null);
-const ecPlace = () => ecKeep.get('place', '__CLIMA_LUGAR_CLAUDE__'.startsWith('__') ? '' : '__CLIMA_LUGAR_CLAUDE__');
+// Su sitio, sin preguntar ni elegir ciudad (Jean, 27-12-2026). Solo cambia si él le dice a Janus que está en otro lugar.
+const ecPlace = () => ecKeep.get('lugar', '__CLIMA_LUGAR_CLAUDE__'.startsWith('__') ? '' : '__CLIMA_LUGAR_CLAUDE__');
+if (EC.wx.data && EC.wx.data.place !== ecPlace()) EC.wx = { data: null };
 const ecWeather = (force) => ecLoad('wx', 90, async () => {
   const place = ecPlace(); if (!place) return null;
   const r = await ecWeb('Busca en Internet el tiempo actual y el pronóstico para ' + place + ' (Países Bajos) hoy, ' + ecDay() + ', y los tres días siguientes. Usa servicios meteorológicos (KNMI, Buienradar, Weeronline, Weerplaza…). Viento y rachas en km/h. Si un dato no aparece en las fuentes, pon null: no lo calcules ni lo inventes.\nDevuelve solo JSON: {"temp":n|null,"sensacion":n|null,"estado":"soleado|parcial|nublado|lluvia|tormenta|nieve|niebla"|null,"viento":n|null,"rachas":n|null,"lluvia":n|null,"min":n|null,"max":n|null,"dias":[{"fecha":"AAAA-MM-DD","min":n|null,"max":n|null,"lluvia":n|null,"rachas":n|null,"estado":"…"|null}],"fuente":{"nombre":"…","url":"https://…"}}');
