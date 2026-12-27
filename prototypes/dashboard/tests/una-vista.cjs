@@ -20,7 +20,7 @@ const mira = () => {
 (async () => {
   const br = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), cola = TAM.flatMap(([w, h]) => [[w, h]]);
   const uno = async ([w, h]) => {
-    const p = await br.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }), id = w + '×' + h + ' '; p.setDefaultTimeout(15000); p.on('pageerror', (e) => ok(false, id + 'error: ' + e.message)); await p.addInitScript('(' + falso + ")('bien')"); await p.addInitScript(lleno);
+    const p = await br.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }), id = w + '×' + h + ' '; p.setDefaultTimeout(15000); p.on('pageerror', (e) => ok(false, id + 'error: ' + e.message)); await p.addInitScript(() => { try { localStorage.getItem('janus.ec.lugar') || localStorage.setItem('janus.ec.lugar', '"Ciudad de muestra"'); } catch (e) { } }); await p.addInitScript('(' + falso + ")('bien')"); await p.addInitScript(lleno);
     await p.route('**/*', (r) => { const u = r.request().url(); return u === 'https://pagina.example/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : /^(data|blob):/.test(u) ? r.continue() : r.abort(); }); await p.goto('https://pagina.example/'); await p.waitForTimeout(1500); if (h % 40 === 0) await p.evaluate(() => document.querySelector('[data-act="skin"][data-arg="b"]').click());
     ok(await p.evaluate(() => document.querySelector('.stage').scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth), id + 'la portada cabe en una vista');
     const recorre = async (r) => {
