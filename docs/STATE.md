@@ -12,6 +12,7 @@
 **No comprobado:** Samsung y iPhone reales.
 **Incidencias y diseños rechazados:** en la biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md`. Leerlo antes de diseñar; añadir ahí cada rechazo nuevo.
 **Letra de cada aparato:** el ajuste de letra se comparaba con el ancho de «Inter», que iPhone y Samsung no traen, y alteraba toda la letra. Ahora se mide con la letra del propio aparato. Pasar siempre las pruebas también sin «Inter» instalada (la CI no la tiene).
+**Cabeza libre sin parones (`lego/janus-activity` 1.1.1):** se prepara por partes y en segundo plano; antes el primer giro congelaba la pantalla más de un segundo. En un aparato lento las vueltas de lado usan fotogramas; con el dedo gira en cualquier sentido igual.
 **Unión con las voces propias (27-dic):** integrado `main` con ese módulo; caché v72.
 **(c) Siguiente:** unir a `main` con el visto bueno del Founder.
 

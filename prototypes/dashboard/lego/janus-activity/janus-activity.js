@@ -74,8 +74,8 @@
   const ARRIBA = [0, Math.sin(INC), Math.cos(INC)], DERECHA = [1, 0, 0];
   /** Los sentidos de sus volteretas: cada saludo o alegría estrena uno. */
   const SENTIDOS = [[0, 0, 1], [1, 0, 0], [.7, 0, 1], [0, 0, -1], [-1, 0, 0], [0, 1, 0], [-.7, 0, 1], [.6, -.6, .8]];
-  const voltea = (n) => { H.eje = viva() ? SENTIDOS[H.sale++ % SENTIDOS.length] : SENTIDOS[0]; H.turn = 360 * (n || 1); };
-  const viva = () => !!(root.JanusCabeza && root.JanusCabeza.dibuja(matriz([1, 0, 0, 0]), 64));
+  const voltea = (n) => { H.eje = viva() && !root.JanusCabeza.lenta() ? SENTIDOS[H.sale++ % SENTIDOS.length] : SENTIDOS[0]; H.turn = 360 * (n || 1); };
+  const viva = () => !!(root.JanusCabeza && root.JanusCabeza.lista());
   /** Punto (x, z) del cristal → píxel de una imagen de lado S con la cabeza orientada por M; v dice si mira hacia nosotros. */
   function proyecta(x, z, M, S) {
     const q = Math.max(0, 1 - Math.pow(Math.abs(x / (VID * A)), P) - Math.pow(Math.abs(z / (VID * C)), P)), y = -VID * B * Math.pow(q, 1 / P), h = z - MIRA;
@@ -183,7 +183,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   const vuelta = (a) => ((a + 180) % 360 + 360) % 360 - 180;
   function pinta(el, st, f, yaw, Q) {
     const cv = el.firstElementChild, css = el.clientWidth; if (!cv || !css) return;
-    const S = Math.min(512, Math.max(64, Math.round(css * Math.min(3, root.devicePixelRatio || 1)))), libre = abierto(Q) > .4, M = libre ? matriz(por(Q, gira([0, 0, 1], yaw))) : null, a = vuelta(libre && !viva() ? rumbo(M) : yaw), g = grado(a), vivo = libre && root.JanusCabeza ? root.JanusCabeza.dibuja(M, S) : null, im = vivo || foto(g) || base; if (!im) return;
+    const S = Math.min(512, Math.max(64, Math.round(css * Math.min(3, root.devicePixelRatio || 1)))), libre = abierto(Q) > .4, M = libre ? matriz(por(Q, gira([0, 0, 1], yaw))) : null, ya = libre && viva() && !(Math.abs(Q[1]) + Math.abs(Q[2]) < 1e-6 && root.JanusCabeza.lenta()), a = vuelta(libre && !ya ? rumbo(M) : yaw), g = grado(a), vivo = ya ? root.JanusCabeza.dibuja(M, S) : null, /* de lado hay fotogramas: un aparato lento los usa */ im = vivo || foto(g) || base; if (!im) return;
     if (!vivo && foto(g)) { base = im; baseG = g; } // mientras carga el ángulo exacto se enseña el último, con su gesto
     const firma = [S, ...(vivo ? M : [g * Math.sign(a || 1)]), f.glow, f.furia, f.furia > .02 ? Math.sin(now() / 40) : 0, ...Object.values(f.l), ...Object.values(f.r), ...Object.values(f.m)].map((v) => Math.round(v * 400)).join(); if (st.firma === firma && (vivo || st.im === im)) return;
     st.firma = firma; st.im = im; if (cv.width !== S) cv.width = cv.height = S; const c = cv.getContext('2d');
@@ -239,7 +239,7 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
     el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin); el.addEventListener('dragstart', (ev) => ev.preventDefault());
   }
   function headHtml(cls) {
-    if (root.document && !H.timer) H.timer = root.setInterval(paintHeads, 40);
+    if (root.document && !H.timer) { H.timer = root.setInterval(paintHeads, 40); if (!H.pide) H.pide = root.setTimeout(viva, 1800); } // se prepara para girar en cualquier sentido sin que se note
     return '<span class="jh3 ' + (cls || '') + '" aria-hidden="true"><canvas width="8" height="8"></canvas></span>';
   }
   const head = {

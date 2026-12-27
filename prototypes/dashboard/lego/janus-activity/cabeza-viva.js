@@ -1,7 +1,7 @@
 /* ===== Pieza LEGO: janus-activity / cabeza viva =====
  * La misma cabeza dorada aprobada, con las medidas y la luz de tools/cabeza3d/cabeza.py, dibujada al momento por la tarjeta gráfica:
  * así se ve desde cualquier ángulo (arriba, abajo, en diagonal, boca abajo) y no solo de derecha a izquierda.
- *   JanusCabeza.dibuja(M, S) -> lienzo de S×S con la cabeza orientada por la matriz M (3×3 por filas), o null si no hay tarjeta gráfica.
+ *   JanusCabeza.dibuja(M, S) -> lienzo de S×S con la cabeza orientada por la matriz M (3×3 por filas), o null si aún se prepara o no hay tarjeta gráfica.
  * Ejes: x derecha, y hacia el fondo, z arriba. Gira alrededor del centro de la imagen: nunca se sale del marco.
  */
 (function (root) {
@@ -83,20 +83,29 @@ vec3 mira(vec3 p,vec3 v,vec3 n,float k){ /* p, v, n en la cabeza; la sala, quiet
 void main(){vec3 v=ojo*M,n=normalize(vn);if(dot(n,v)<0.)n=normalize(n-v*dot(n,v)*1.02);
  vec3 c=mira(vp,v,n,floor(vk+.5));c=clamp(c,0.,1.);gl_FragColor=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.);}`;
 
-  let G = null, corta = null; const INC = 12 * Math.PI / 180;
-  function prepara() {
-    const cv = root.document.createElement('canvas'), g = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true }); if (!g) return false;
-    const pr = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) { JanusCabeza.fallo = g.getShaderInfoLog(o); return false; } g.attachShader(pr, o); }
-    g.linkProgram(pr); if (!g.getProgramParameter(pr, g.LINK_STATUS)) return false; g.useProgram(pr);
-    const m = malla(), mete = (nom, dat, n) => { g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, dat, g.STATIC_DRAW); const at = g.getAttribLocation(pr, nom); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, n, g.FLOAT, false, 0, 0); };
+  /* ---- Preparación: por partes y en segundo plano, para que la pantalla no se detenga nunca (27-12-2026: hacerlo de golpe en el primer giro la congelaba más de un segundo) ---- */
+  let G = null, coste = 0; const INC = 12 * Math.PI / 180, UNO = [1, 0, 0, 0, 1, 0, 0, 0, 1], luego = (f, ms) => root.setTimeout(() => { const h = () => { try { f(); } catch (e) { G = false; JanusCabeza.fallo = String(e); } }; root.requestIdleCallback ? root.requestIdleCallback(h, { timeout: 1500 }) : h(); }, ms);
+  function empieza() {
+    G = { lista: false }; const cv = root.document.createElement('canvas'), g = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true }); if (!g) { G = false; return; }
+    cv.addEventListener('webglcontextlost', () => { G = null; }); const pr = g.createProgram(), par = g.getExtension('KHR_parallel_shader_compile'); let n = 0;
+    for (const [t, x] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, FRAG]]) { const o = g.createShader(t); g.shaderSource(o, x); g.compileShader(o); g.attachShader(pr, o); } g.linkProgram(pr);
+    const espera = () => { if (par && !g.getProgramParameter(pr, par.COMPLETION_STATUS_KHR) && n++ < 200) return luego(espera, 100); if (!g.getProgramParameter(pr, g.LINK_STATUS)) { JanusCabeza.fallo = g.getProgramInfoLog(pr) || 'sin programa'; G = false; return; } luego(() => { const m = malla(); luego(() => monta(cv, g, pr, m), 40); }, 60); };
+    luego(espera, par ? 100 : 700);
+  }
+  function monta(cv, g, pr, m) {
+    g.useProgram(pr); const mete = (nom, dat, n) => { g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, dat, g.STATIC_DRAW); const at = g.getAttribLocation(pr, nom); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, n, g.FLOAT, false, 0, 0); };
     mete('p', m.V, 3); mete('n', m.N, 3); mete('k', m.K, 1); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, m.I, g.STATIC_DRAW); g.enable(g.DEPTH_TEST); g.clearColor(0, 0, 0, 0);
     g.uniform3f(g.getUniformLocation(pr, 'ojo'), 0, -Math.cos(INC), Math.sin(INC)); g.uniform2f(g.getUniformLocation(pr, 'inc'), Math.sin(INC), Math.cos(INC));
-    cv.addEventListener('webglcontextlost', () => { G = null; }); return { cv, g, n: m.I.length, M: g.getUniformLocation(pr, 'M') };
+    const x = { cv, g, n: m.I.length, M: g.getUniformLocation(pr, 'M'), lista: false }, px = new Uint8Array(4), lee = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); G = x;
+    pon(x, UNO, 32); g.flush(); // primer dibujo, el más lento: lo hace la tarjeta gráfica mientras la pantalla sigue
+    luego(() => { lee(); pon(x, UNO, 240); g.flush(); luego(() => { lee(); const t = root.performance.now(); pon(x, UNO, 240); lee(); coste = root.performance.now() - t; x.lista = true; }, 300); }, 900);
   }
-  function dibuja(M, S) {
-    if (G === false) return null; if (!G) { try { G = prepara(); } catch (e) { G = false; } if (!G) return null; }
-    const { cv, g } = G, K = Math.min(1024, Math.round(S * 1.5)); if (cv.width !== K) cv.width = cv.height = K; g.viewport(0, 0, K, K); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
-    g.uniformMatrix3fv(G.M, false, new Float32Array([M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]])); g.drawElements(g.TRIANGLES, G.n, g.UNSIGNED_SHORT, 0); return cv;
+  function pon(x, M, S) {
+    const { cv, g } = x, K = Math.min(1024, Math.round(S * 1.5)); if (cv.width !== K) cv.width = cv.height = K; g.viewport(0, 0, K, K); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    g.uniformMatrix3fv(x.M, false, new Float32Array([M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]])); g.drawElements(g.TRIANGLES, x.n, g.UNSIGNED_SHORT, 0); return cv;
   }
-  const JanusCabeza = root.JanusCabeza = { dibuja, CENTRO };
+  /** ¿Se puede dibujar ya? La primera vez que se pregunta, empieza a prepararse. */
+  const lista = () => { if (G === null) empieza(); return !!(G && G.lista); };
+  const dibuja = (M, S) => (lista() ? pon(G, M, S) : null);
+  const JanusCabeza = root.JanusCabeza = { dibuja, lista, CENTRO, /** Una tarjeta gráfica que no llega a unas 25 imágenes por segundo. */ lenta: () => coste > 40, coste: () => coste };
 })(typeof window !== 'undefined' ? window : globalThis);

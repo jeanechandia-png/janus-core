@@ -1,7 +1,7 @@
 {
   "piece": "janus-activity",
   "name": "Señal de actividad de Janus (medallón del logo + cabeza dorada 3D que siente y gira en cualquier sentido)",
-  "moduleVersion": "1.1.0",
+  "moduleVersion": "1.1.1",
   "dependencies": [],
   "api": "JanusActivity.mount(el, { kind: 'head' | 'medallion', medalSrc }) -> { set(state), get(), destroy() } · JanusActivity.head.mood(nombre, ms) · mouth(0-1) · spin(vueltas, eje) · pose()",
   "states": ["listo", "escuchando", "pensando", "hablando", "saludando", "ejecutando", "aprobacion"],
