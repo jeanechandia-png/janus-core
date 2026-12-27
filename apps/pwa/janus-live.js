@@ -84,7 +84,7 @@ export function openTalk({ url, init, tools, on, WebSocketImpl = WebSocket }) {
   return { send, close: () => { dead = true; try { socket.close(1000); } catch { /* ya cerrado */ } }, get ready() { return ready; } };
 }
 
-export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...args), WebSocketImpl, win = globalThis, tools = {}, profile = () => 'melanie', language = () => 'es', briefing = () => '', renew = async () => {}, on = {} }) {
+export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...args), WebSocketImpl, win = globalThis, tools = {}, profile = () => 'melanie', own = () => false, language = () => 'es', briefing = () => '', renew = async () => {}, on = {} }) {
   let blockedUntil = 0, blockedCode = '';
   async function api(body) {
     const post = () => fetchImpl('/api/voice/live', { method: 'POST', cache: 'no-store', headers: { ...headers(), 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -94,6 +94,10 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     if (['no_key', 'no_permission', 'no_agent', 'daily_limit'].includes(data.code)) { blockedCode = data.code; if (!body.text) blockedUntil = Date.now() + 5 * 60_000; }
     throw fault(data.code || 'refused', data.error);
   }
+
+  /** Con una voz propia no hay charla del proveedor: se avisa ya, antes de que hable, para no perder su primera frase. */
+  function ownTurn() { if (running && !talk && !opening && own()) void begin(true); }
+  win.addEventListener?.('janus:voice-profile', () => { if (blockedCode === 'no_agent') { blockedUntil = 0; blockedCode = ''; } if (!deaf) ownTurn(); });
 
   let noted = '';
   /** Deja en el registro de ESTE aparato por qué no se pudo conversar. Solo el motivo, nunca lo que se dice. */
@@ -228,7 +232,7 @@ export function createJanusLive({ headers, fetchImpl = (...args) => fetch(...arg
     /** Suelta la charla abierta sin apagar el micrófono: la voz se decide al abrirla, así que cambiarla exige abrir otra. */
     leave() { if (!talk && !opening) return false; heardUser = true; player?.interrupt(); rest(''); return true; },
     /** Janus habla por otro altavoz (saludo, lectura): no debe oírse a sí mismo. */
-    deaf(value) { deaf = Boolean(value); frames.length = 0; gate.clear(); },
+    deaf(value) { deaf = Boolean(value); frames.length = 0; gate.clear(); if (!deaf) ownTurn(); },
     tell(text) { if (talk && text) talk.send({ type: 'contextual_update', text }); },
     note,
     hush() { player?.interrupt(); },

@@ -30,6 +30,32 @@ export const voiceVolume = {
 };
 globalThis.JanusVolume = voiceVolume;
 
+/** Cuánto sonido conviene tener antes de empezar para no cortarse a mitad: si el aparato genera más despacio de lo que se oye, espera lo justo. `made` segundos de sonido llegados en `spent` segundos, sin contar el primer trozo. */
+export function leadSeconds(made, spent, expected) {
+  const rate = spent > 0 ? made / spent : Infinity;
+  return rate >= 1.1 ? 0.25 : Math.max(0.25, Math.min(expected, 60) * (1 - rate / 1.1));
+}
+/**
+ * Hace sonar una respuesta PCM según se genera. Con el primer trozo aún no se sabe a qué ritmo llegan: empieza, como pronto, con el segundo. Avisa con `onStart` en cuanto empieza a oírse y termina cuando ha llegado todo.
+ * `expected`: segundos que se esperan de sonido (de 12 a 14 caracteres por segundo: mejor de más que de menos). `now` solo cambia en las pruebas.
+ */
+export async function playPcmStream(player, response, { expected = 0, signal, onStart = () => {}, now = () => performance.now() } = {}) {
+  const mime = response.headers.get('content-type'), format = parsePcmMimeType(mime); if (!format) throw new Error('Formato de voz no compatible.');
+  const frame = format.channels * 2, second = format.sampleRate * frame, reader = response.body.getReader();
+  let parts = [], waiting = 0, total = 0, first = 0, from = 0, playing = false;
+  const push = async () => {
+    const all = new Uint8Array(waiting); let at = 0; for (const part of parts) { all.set(part, at); at += part.length; }
+    const whole = waiting - (waiting % frame); parts = waiting > whole ? [all.slice(whole)] : []; waiting -= whole;
+    if (whole) { await player.enqueue(all.slice(0, whole).buffer, mime); if (!playing) { playing = true; onStart(); } }
+  };
+  for (;;) {
+    const { done, value } = await reader.read(); if (signal?.aborted) { void reader.cancel().catch(() => {}); return false; }
+    if (value?.length) { if (!first) { first = value.length; from = now(); } parts.push(value); waiting += value.length; total += value.length; }
+    if (done) { if (waiting >= frame) await push(); return playing; }
+    if (playing ? waiting >= second / 10 : total > first && total / second >= leadSeconds((total - first) / second, (now() - from) / 1000, expected)) await push();
+  }
+}
+
 export class PcmTtsPlayer {
   constructor(options = {}) {
     this.audioContextFactory = options.audioContextFactory ?? (() => {
@@ -107,8 +133,8 @@ export class PcmTtsPlayer {
     return 0;
   }
 
-  /** Queda sonido por oír, también el que aún no ha empezado. */
-  pending() { return this.sources.size > 0; }
+  /** Queda sonido por oír, también el que aún no ha empezado. En pausa no suena nada: no hace esperar a nadie. */
+  pending() { return this.context?.state === 'running' && this.sources.size > 0; }
 
   interrupt() {
     this.generation += 1;

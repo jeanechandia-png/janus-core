@@ -1,15 +1,17 @@
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 
 **Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.
-**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.2.0)
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.2.1)
 - `paginas.js`: cada pestaña se reparte en pantallas completas, midiendo de verdad. Ninguna fila ni cuadro se parte. «Más» avanza; «← Atrás», el de la pantalla o el del aparato, vuelve. Vale para teléfono, teléfono tumbado, tablet y computador. Solo la conversación con Janus se mueve por dentro.
 - Teléfono tumbado: la portada cabe entera.
+- Tablet y computador: al pulsar «Hablar» o «Dictar» ningún botón cambia de sitio (antes bajaban 35 px bajo el dedo); un solo «Parar»; «Mi equipo», igual a sus vecinos.
 - Chat: párrafos juntos, letra contenida, hora al lado del globo y globos de cristal con brillo, canto y sombra, en oscuro y claro.
 - Defectos encontrados y corregidos en la revisión: pantallas a medio llenar; correo abierto sin asunto; resultado de un botón en otra pantalla sin verse; portada sin internet sin decir de cuándo es la lectura; una tarjeta invisible al entrar (animación parada); «Añadir productos por foto» ilegible en la Opción B.
 - **Plantilla de asistente personalizado:** `lego/janus-asistente`. `node build.cjs --asistente cliente.json` crea el asistente de un cliente con las piezas de Janus y sin nada del titular. Ejemplo: `ejemplo.json`; prueba: `tests/asistente.cjs`.
 **(b) Verificado:** `una-vista` en nueve tamaños (con 22 correos y un correo de 40 párrafos), `tableta`, `una-pestana`, `letra-grande`, `contraste`, `skin`, `e2e-en-claude`, `redes-pagos` (seis tamaños), `sin-red`, `clicks`, `asistente`, `e2e-avatar`, tipos y 1124 pruebas del núcleo. La app de Kendra, igual que antes.
 **No comprobado:** Samsung y iPhone reales.
 **Incidencias y diseños rechazados:** en la biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md`. Leerlo antes de diseñar; añadir ahí cada rechazo nuevo.
+**Unión con las voces propias (27-dic):** integrado `main` con ese módulo; caché v72.
 **(c) Siguiente:** unir a `main` con el visto bueno del Founder.
 
 ## 27-dic-2026 · Portada de la tablet APROBADA, en oscuro y en claro
@@ -45,6 +47,21 @@
 **(b) Verificado:** recorrido completo de la página de claude.ai en teléfono (48) y tablet (39). Falta repetir con este diseño: teléfono tumbado, computador, humo de tablet, voz en vivo y la batería del dashboard. No unir a `main` hasta entonces.
 **No comprobado:** iPhone y Samsung reales, teclado de iOS y traducción con un modelo real en la tablet.
 **(c) Siguiente:** terminar lo que falta, pasar las pruebas en teléfono, tablet y computador, y publicar con el visto bueno del Founder.
+## 27-dic-2026 · Voces propias: crearlas, clonarlas y hablar sin ElevenLabs
+
+**Orden Founder (27-dic):** «poder generar nuestras propias voces, poder clonar voces y eliminar totalmente o casi totalmente nuestra dependencia a 11 Labs»; módulo tipo Lego dentro de JANUS. Decisión, medidas y licencias: [ADR-014](ADR-014-voces-propias.md).
+**(a) Qué se cambió**
+- Pieza nueva `packages/modules/voice-forge`: crear una voz describiéndola, ajustarla de oído, clonar la de una persona adulta que lo autoriza, ponerla en uso y borrarla. Motor Pocket TTS en el propio aparato, sin tarjeta gráfica ni Internet. Español y neerlandés.
+- ☰ → «Voces propias» (`apps/pwa/founder-voces.js`), a pantalla completa: cada tema una sola vista, sin desplazamiento, en oscuro y claro; «Más» y «← Atrás» para moverse. Y hablando: «crea una voz de mujer cálida que se llame Aurora», «usa la voz Aurora», «vuelve a la voz de siempre», «borra la voz Aurora» (pide visto bueno).
+- Una voz propia ocupa el puesto de Jean o el de Melanie. Nada cambia hasta que el Founder elige. Si falla, se dice; nunca se pasa a ElevenLabs a escondidas.
+- Con una voz propia en uso se conversa frase a frase: escucha el navegador y contesta esa voz.
+- Revisión de seguridad independiente antes de integrar: una voz borrada mientras se aprende no vuelve; ninguna grabación queda en claro tras un cierre de golpe; de una voz propia no se guardan frases; el nombre de una menor tampoco vale en la ficha; el puerto lo elige el motor.
+- Revisión de exactitud independiente, también corregida: cifras difíciles, idioma de las frases cortas, órdenes que eran de otros aparatos, cortes en aparatos lentos, micrófono abierto al salir de la pantalla, borrar una voz mientras habla otra y voces que ya no se abren al cambiar la clave.
+- `npm run voice:own:provision` (`scripts/tablet/own-voice-provision.ts`): descarga comprobada por huella; no dice «listo» hasta que habla y mide el aparato. `JANUS_OWN_VOICE_ENGINE_DIR` cambia la carpeta.
+- Ideas aprovechadas de ramas no fusionadas: permiso y espera de menores (PR #50) y puertas de independencia (PR #64).
+**(b) Verificado:** 1.159 pruebas unitarias; servidor; sin voz propia, JANUS contesta igual que antes en 34 de 34 comprobaciones; todas las pantallas A/B; `voces-propias-browser.mjs` en teléfono, tablet y ordenador. Con el motor real y sin Internet, JANUS creó una voz en 2,9 s, empezó a hablar en 0,12–0,23 s y siguió con ella tras reiniciar. Intactos: voces de Melanie y Jean, dashboard de Kendra, WhatsApp.
+**No comprobado:** la tablet real (velocidad y Linux mínimo), y clonar con el motor real, que necesita la llave gratuita del Founder. `work-runtime-smoke.mjs` ya fallaba en `main` antes de este cambio (línea 158) y no se ha tocado.
+**(c) Siguiente:** en la tablet, preparar el motor, escuchar y elegir una voz. Para retirar ElevenLabs del todo faltan oído y modelo propios en la charla libre. La rama de rediseño `claude/telefono-menos-es-mas-20261227` se integra aparte: al hacerlo, subir la caché a v72 y conservar las dos entradas de este archivo.
 
 ## 26-dic-2026 · Órdenes con hora y cambio de voz hablando
 

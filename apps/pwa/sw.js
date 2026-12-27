@@ -1,4 +1,4 @@
-const CACHE = 'janus-shell-v70';
+const CACHE = 'janus-shell-v72';
 const SHELL = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   '/founder-agenda.js',
   '/founder-casa.js',
   '/founder-ecosystem.js',
+  '/founder-voces.js',
   '/pwa-update.js',
   '/team-panel.js',
   '/icons-3d.js',

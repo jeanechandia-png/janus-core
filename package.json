@@ -34,7 +34,8 @@
     "tablet:browser": "node tests/tablet-browser-smoke.mjs",
     "forge:compact": "node scripts/janus-3d-compact.mjs",
     "vision:start": "node scripts/janus-vision.mjs",
-    "vision:tablet:provision": "node --import tsx scripts/tablet/provision-vision.ts"
+    "vision:tablet:provision": "node --import tsx scripts/tablet/provision-vision.ts",
+    "voice:own:provision": "node --import tsx scripts/tablet/own-voice-provision.ts"
   },
   "dependencies": {
     "ical.js": "^2.2.1",
