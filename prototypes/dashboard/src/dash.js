@@ -196,7 +196,7 @@ function renderApprovedTabletHome(M, X) {
   const nav = [HOME_KEYS[0], ...navUso(HOME_KEYS.slice(1)).slice(0,6)];
   const more = '<details class="jh-more"' + (UI.mas ? ' open' : '') + '><summary class="b3d jh-cta">' + icon('⚙') + '<span>' + tr('Más') + '</span></summary><div class="jh-more-list">' + PANT.cabecera(tr) +
     TABS.filter(t => !['inicio','trabajo'].includes(t[0]) && t[3] !== 'anexo').map(t => link(t[0],t[2],t[1])).join('') +
-    '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
+    '<a class="b3d jh-cta" href="/kendra">' + icon('👧') + '<span>Kendra</span></a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + icon('🎚') + '<span>' + tr("Controles") + '</span></a>' +
     PANT.pieles(isB, nl, tr) + '</div></details>';
   // En el teléfono se conversa a pantalla completa (src/chat.js): aquí, lo último que dijo Janus y la barra del chat, siempre a la vista.
   const phone = isPhone() && !tumbado(), last = phone && msgs.filter((m) => m.who === 'ja').at(-1);

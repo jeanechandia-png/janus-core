@@ -6,6 +6,9 @@
 - `lego/janus-pantalla` 1.2.3 y `lego/janus-en-claude` 1.1.1: el teléfono tumbado usa la portada y la Sala aprobadas de la tablet, a escala. Se retiró la composición propia que el titular no había aprobado.
 **(b) Verificado:** `janus-app`, `e2e-en-claude` (cuatro tamaños y la app instalable), `tableta`, `una-vista`, `skin`, tipos y 1161 pruebas del núcleo. Kendra, igual que antes.
 **No comprobado:** iPhone, Samsung y computador reales.
+**Repaso de todas las órdenes (27-dic):** hecho una a una contra el programa; estado en `prototypes/dashboard/INSTRUCCIONES.md`. Corregido lo que faltaba (`lego/janus-pantalla` 1.2.4): en el teléfono tumbado cada fila de botones ajusta su propia letra.
+**«Más» (orden del 27-dic, con foto):** en tablet, computador y teléfono tumbado, el símbolo va AL LADO del texto, nunca encima, y hay aire entre botones. «Kendra» y «Controles» llevan ya su símbolo. Prueba: `tests/tableta.cjs`, función `mas`. El teléfono de pie no se tocó.
+**CI:** las pruebas de la página usan una ciudad de muestra; nunca deben depender de `local/names.json`, que GitHub no tiene.
 
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 

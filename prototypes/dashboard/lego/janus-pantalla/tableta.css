@@ -152,8 +152,9 @@
   .jh-shell.jh-shell.jh-shell.jh-shell{height:100dvh;min-height:0;box-sizing:border-box;gap:11px 12px;padding:6px max(9px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom)*.5 + 7px) max(9px,env(safe-area-inset-left))}
   .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{min-width:0;min-height:0;margin:0;padding:3px 9px 6px;gap:9px;flex-wrap:nowrap}
   .jh-shell .jh-header .jh-logo.jh-logo{width:38px;height:38px;inline-size:38px;block-size:38px}.jh-shell .jh-brand.jh-brand{flex:none;gap:6px}.jh-shell .jh-brand .jh-wordmark{width:70px}.jh-shell .jh-brand time{font-size:13px}
-  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .jh-shell.jh-shell.jh-shell :is(.jh-header>.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-nav>.jh-more>summary).jh-cta:not(.off){min-width:0;width:100%;height:var(--bh);min-height:0;padding:1px 1px 3px;border-radius:12px;font-size:calc(var(--bf)*var(--fit-b,1))}
+  .jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.jh-cta:not(.off){font-size:calc(var(--bf)*var(--fit-a,1));letter-spacing:-.035em}
   .jh-shell .jh-badge.jh-badge{top:-5px;min-width:19px;height:19px;font-size:11px;padding:0 4px}
   .jh-shell .janus-language-switch.janus-language-switch{gap:7px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{position:relative;inline-size:29px;block-size:29px;min-inline-size:0;min-block-size:0;width:29px;height:29px;padding:2px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button::after{content:"";position:absolute;inset:-7px -3px;border:0;background:none;box-shadow:none;border-radius:0}
   .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 9px}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx{gap:0 8px}
@@ -162,7 +163,7 @@
   .jh-shell .jh-wx.jh-wx.jh-wx :is(.wx-air,.wx-air b,.wx-air i){font-size:12px;line-height:1.15}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx .jh-note{font-size:11.5px}
   .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero{min-width:0;min-height:0;padding:5px 12px 6px}
   .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){grid-template-columns:minmax(0,1fr) min(54%,430px);grid-template-rows:minmax(max-content,1fr) auto auto;gap:7px 12px;padding-inline-end:22px}.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)) .jh-who.jh-who{align-self:center}
-  .jh-shell .jh-hero.jh-hero .jh-who.jh-who{gap:4px}.jh-shell.jh-shell .jh-who [data-founder-welcome]{font-size:16px;line-height:1.2}.jh-shell.jh-shell .jh-hero .jh-vozs.jh-vozs .jh-voz.jh-voz{box-sizing:border-box;height:26px!important;min-height:0!important;min-block-size:0;padding:0 12px;font-size:12.5px;line-height:1}.jh-shell .jh-vozs.jh-vozs{gap:6px}
+  .jh-shell .jh-hero.jh-hero .jh-who.jh-who{gap:4px}.jh-shell.jh-shell .jh-who [data-founder-welcome]{font-size:16px;line-height:1.2}.jh-shell.jh-shell .jh-hero .jh-vozs.jh-vozs .jh-voz.jh-voz{box-sizing:border-box;height:26px!important;min-height:0!important;min-block-size:0;padding:0 12px;font-size:12.5px;line-height:1}.jh-shell .jh-vozs .jh-voz.jh-voz{position:relative;overflow:visible}.jh-shell .jh-vozs .jh-voz.jh-voz::before{content:"";position:absolute;inset:-8px -2px;border:0;background:none;box-shadow:none;border-radius:0}.jh-shell .jh-vozs.jh-vozs{gap:6px}
   .jh-shell.jh-shell .jh-hero .jh-go.jh-go{gap:8px;padding:0 0 5px}.jh-shell.jh-shell .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){flex:1 1 0;min-width:0;min-height:36px;height:36px;padding:0 6px 2px;border-radius:12px;font-size:14px}.jh-shell .jh-go .jh-cta :is(img,.jh-symbol,.jh-icon){width:20px!important;height:22px!important;inline-size:20px!important;block-size:22px!important}
   .jh-shell.jh-shell .jh-chat.jh-chat{gap:7px;margin:0}
   .jh-shell.jh-shell .jh-hero .jh-quick.jh-quick{gap:7px;padding:0 0 5px}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{flex-direction:row;min-height:32px;height:32px;padding:0 3px 2px;gap:3px;border-radius:12px;font-size:calc(12.5px*var(--fit-q,1))}.jh-shell.jh-shell .jh-quick.jh-quick button :is(.jh-symbol,.jh-icon){width:19px!important;height:19px!important;inline-size:19px!important;block-size:19px!important}
@@ -178,7 +179,7 @@
 /* Teléfono estrecho tumbado: lo mismo, con la cabecera y el clima más recogidos. */
 @media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
   .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{gap:6px;padding-inline:6px}.jh-shell .jh-header .jh-logo.jh-logo{width:28px;height:28px;inline-size:28px;block-size:28px}.jh-shell .jh-brand .jh-wordmark{width:58px}.jh-shell .jh-brand time{font-size:11px}
-  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{gap:5px}.jh-shell .janus-language-switch.janus-language-switch{gap:4px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{inline-size:25px;block-size:25px;width:25px;height:25px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{gap:5px}.jh-shell .jh-header>.janus-language-switch.janus-language-switch{display:flex;flex-direction:column;gap:3px;width:auto}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button::after{inset:-1px -9px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{inline-size:25px;block-size:25px;width:25px;height:25px}
   .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 6px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:5px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:13px;height:13px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:10.5px}
   .jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{font-size:calc(11.5px*var(--fit-q,1));letter-spacing:-.02em;gap:2px;padding-inline:2px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:10.8px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-voz.jh-voz.jh-voz{padding-inline:9px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){font-size:11.5px}.jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){padding-inline-end:10px;grid-template-columns:minmax(0,1fr) 56%}
 }
@@ -186,4 +187,23 @@
 @media (min-width:1600px) and (min-height:850px){
   .jh-shell :is(.jh-quick,.jh-composer,.jh-card[data-home-card="clima"] .jh-card-body,.jh-vozs){zoom:1.35}
   #view .vb.vb:not(.vb-trabajo)>*,#view .chx-c,#view .chx .thr>*{zoom:1.3}#view .vh.vh{zoom:1.2}
+}
+/* «Más» en tablet, computador y teléfono tumbado: símbolo AL LADO del texto y aire de verdad entre botones (Jean, 27-12-2026). */
+@media (min-width:37.5em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{gap:clamp(18px,2.8dvh,30px) clamp(20px,2.4vw,40px);padding-inline:clamp(20px,2.4vw,40px)}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off){flex-direction:row;justify-content:center;align-items:center;gap:10px;height:100%;min-height:48px;max-height:clamp(54px,7.6dvh,78px);padding:2px 8px 4px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off):not(.pt-piel){font-size:calc(clamp(17px,2.4dvh,24px)*var(--fit-m,1))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .jh-cta :is(.jh-symbol,.jh-icon){flex:none;width:clamp(32px,4.6dvh,46px)!important;height:clamp(32px,4.6dvh,46px)!important;inline-size:clamp(32px,4.6dvh,46px)!important;block-size:clamp(32px,4.6dvh,46px)!important}
+}
+@media (min-width:37.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(36px,1fr);gap:12px 14px;padding:6px max(14px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom)*.5 + 10px) max(14px,env(safe-area-inset-left))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off){min-height:36px;max-height:44px;gap:5px;padding:0 4px 2px;border-radius:12px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off):not(.pt-piel){font-size:calc(14px*var(--fit-m,1))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .pt-piel.b3d.jh-cta:not(.off){grid-column:span 3;font-size:calc(14px*var(--fit-p,1));line-height:1.05}.jh-shell.jh-shell .jh-more-list.jh-more-list .pt-piel.pt-piel>i{display:block;width:22px;height:22px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .jh-cta :is(.jh-symbol,.jh-icon){width:24px!important;height:24px!important;inline-size:24px!important;block-size:24px!important}
+  .jh-shell.jh-shell .jh-more-list>.pt-mas.pt-mas{min-height:46px;padding-block:3px}
+}
+@media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .pt-piel.b3d.jh-cta:not(.off){grid-column:span 5}
 }

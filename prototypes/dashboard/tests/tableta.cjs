@@ -6,7 +6,7 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const caja = (p, q) => p.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
 async function abre(b, s, w, h, sinDatos) {
   const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); p.on('pageerror', (e) => { throw e; });
-  await p.addInitScript('(' + (sinDatos ? falso.replace('rachas: 44, lluvia: 60, min: 4, max: 9', 'rachas: 23, lluvia: 60, min: null, max: null') : falso) + ")('bien')");
+  await p.addInitScript(() => { try { localStorage.getItem('janus.ec.lugar') || localStorage.setItem('janus.ec.lugar', '"Ciudad de muestra"'); } catch (e) { } }); await p.addInitScript('(' + (sinDatos ? falso.replace('rachas: 44, lluvia: 60, min: 4, max: 9', 'rachas: 23, lluvia: 60, min: null, max: null') : falso) + ")('bien')");
   await p.route('**/*', (r) => { const u = r.request().url(); return u === 'https://pagina.example/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : /^(data|blob):/.test(u) ? r.continue() : r.abort(); });
   await p.goto('https://pagina.example/'); await p.waitForTimeout(1800);
   if (s === 'b') { await p.evaluate(() => document.querySelector('[data-act="skin"][data-arg="b"]').click()); await p.waitForTimeout(400); }
@@ -92,9 +92,23 @@ async function quietos(b, w, h) {
   }
   await c.close();
 }
+// «Más»: símbolo AL LADO del texto, aire entre botones, letra entera y todo a la vista (Jean, 27-12-2026). En su página y en el programa de la tablet.
+async function mas(b, html, s, w, h) {
+  const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 900 }), id = 'Más ' + s + ' ' + w + '×' + h + ': '; await p.addInitScript(() => { try { localStorage.getItem('janus.ec.lugar') || localStorage.setItem('janus.ec.lugar', '"Ciudad de muestra"'); } catch (e) { } }); await p.addInitScript('(' + falso + ")('bien')");
+  await p.route('**/*', (r) => { const u = r.request().url(); return u === 'https://pagina.example/' ? r.fulfill({ contentType: 'text/html', body: html }) : /^(data|blob):/.test(u) ? r.continue() : r.abort(); });
+  await p.goto('https://pagina.example/'); await p.waitForSelector('.jh-more'); await p.waitForTimeout(700);
+  if (s === 'b') { await p.evaluate(() => document.querySelector('[data-act="skin"][data-arg="b"]').click()); await p.waitForTimeout(500); }
+  await p.evaluate(() => { document.querySelector('.jh-more').open = true; }); await p.waitForTimeout(400);
+  const g = await p.evaluate(() => { const L = document.querySelector('.jh-more-list'), B = [...L.querySelectorAll(':scope>.jh-cta')].filter((e) => e.offsetParent).map((e) => { const c = [...e.children].filter((x) => !x.matches('em')), i = c[0].getBoundingClientRect(), x = c.at(-1), k = document.createRange(); k.selectNodeContents(x); const t = k.getBoundingClientRect(), r = e.getBoundingClientRect(); return { n: x.innerText, l: r.left, t: r.top, r: r.right, b: r.bottom, lado: t.left >= i.right - 1 && Math.abs(t.top + t.bottom - i.top - i.bottom) < 14, cabe: t.right <= r.right - 3 && i.left >= r.left + 2, px: parseFloat(getComputedStyle(x).fontSize) }; });
+    let x = 1e9, y = 1e9; for (const a of B) for (const c of B) { if (a === c) continue; if (Math.abs(a.t - c.t) < 8 && c.l > a.l) x = Math.min(x, c.l - a.r); if (c.t >= a.b - 4 && Math.min(a.r, c.r) - Math.max(a.l, c.l) > 5) y = Math.min(y, c.t - a.b); }
+    return { n: B.length, mal: B.filter((q) => !q.lado || !q.cabe).map((q) => q.n), px: Math.min(...B.map((q) => q.px)), x, y, sobra: L.scrollHeight - L.clientHeight, fin: Math.max(...B.map((q) => q.b)) }; });
+  const bajo = h < 500; ok(g.n > 20 && !g.mal.length, id + 'símbolo al lado y texto entero ' + g.mal); ok(g.x >= (bajo ? 12 : 18) && g.y >= (bajo ? 9 : 20), id + 'aire entre botones ' + Math.round(g.x) + '/' + Math.round(g.y)); ok(g.px >= (bajo ? 11 : 15), id + 'letra ' + g.px); ok(g.sobra <= 1 && g.fin <= h, id + 'todo a la vista'); await p.close();
+}
 (async () => {
   const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  if (process.env.SOLO === 'mas') { const t = fs.readFileSync(path.join(D, 'dist/Janus-A-Obsidiana-interactivo.html'), 'utf8'); for (const y of [['a', 1280, 800], ['b', 1138, 640], ['b', 844, 390], ['a', 667, 375], ['a', 800, 1280], ['b', 1920, 1080]]) for (const x of [HTML, t]) await mas(b, x, ...y).catch((e) => console.log(x === t ? 'tablet' : 'página', e.message.split('\n')[0])); await b.close(); return console.log('más', n); }
   const echado = [['a', 811, 353], ['b', 811, 353], ['a', 844, 390], ['b', 932, 430], ['a', 740, 360], ['b', 667, 375], ['a', 811, 353, true]]; for (let i = 0; i < echado.length; i += 2) await Promise.all(echado.slice(i, i + 2).map((x) => tumbado(b, ...x)));
+  const tab = fs.readFileSync(path.join(D, 'dist/Janus-A-Obsidiana-interactivo.html'), 'utf8'), pares = [HTML, tab].flatMap((x) => [['a', 1280, 800], ['b', 1138, 640], ['b', 844, 390], ['a', 667, 375], ['a', 800, 1280], ['b', 1920, 1080]].map((y) => [x, ...y])); for (let i = 0; i < pares.length; i += 3) await Promise.all(pares.slice(i, i + 3).map((x) => mas(b, ...x)));
   await Promise.all([quietos(b, 1280, 740), quietos(b, 800, 1180), quietos(b, 1138, 640)]);
   await Promise.all([portada(b, 'a', 1280, 740), portada(b, 'b', 1280, 740)]); await Promise.all([portada(b, 'a', 1138, 640), portada(b, 'b', 1340, 800)]);
   await Promise.all([teclado(b, 'portada'), teclado(b, 'sala')]); for (const m of ['quieto', 'mueve', 'repinta']) await toque(b, m);
