@@ -120,10 +120,10 @@ const navUso = (list) => { const n = (t) => USO_ORDEN[t[0].split('/')[0]] || 0; 
 
 /* 24-nov · Opción 2 aprobada: misma portada A/B, conversación arriba, el clima y los botones debajo.
  * El servidor sigue sirviendo las mismas rutas. Datos de muestra no se elevan a datos reales. */
-const HOME_ASK = [['🗓', 'Hoy', '¿Qué tengo hoy?'], ['✉', 'Prioridad', '¿Qué correos son importantes?'], ['✅', 'Por aprobar', '¿Qué espera mi visto bueno?']];
-/** Botones de la portada, por orden: se ven siete y «Más»; el resto está dentro de «Más». Ninguno repite los atajos del chat. */
-const HOME_KEYS = [['trabajo/janus','Proyectos','📁'],['clientes','Clientes','🤝'],['casa','Casa','🏠'],['familia','Familia','🌟'],['ofertas','Ofertas','🏷'],['ingresos','Ingresos','💶'],['chatbots','Chatbots','🤖'],['archivos','Archivos','📄'],['planes','Planes','🤸'],['contenido','Contenido','🎬']];
-const HOME_ASK_NL = { '¿Qué tengo hoy?': 'Wat heb ik vandaag?', '¿Qué correos son importantes?': 'Welke e-mails zijn belangrijk?', '¿Qué espera mi visto bueno?': 'Wat wacht op mijn goedkeuring?', 'Resume el estado del proyecto': 'Vat de status van het project samen', 'Prepara el siguiente paso': 'Bereid de volgende stap voor', 'Investiga con fuentes: ¿cómo verificas una respuesta?': 'Onderzoek met bronnen: hoe controleer je een antwoord?' };
+const HOME_ASK = [['🗓', 'Hoy', '¿Qué tengo hoy?'], ['🧾', 'Facturas', '¿Qué tengo que pagar?'], ['✉', 'Prioridad', '¿Qué correos son importantes?'], ['✅', 'Por aprobar', '¿Qué espera mi visto bueno?']];
+/** Botones azules de la portada: «Prioridad» fijo (lleva dentro las facturas), los seis que más se abren y «Más», con toda la lista. */
+const HOME_KEYS = [['prioridades','Prioridad','🎯'],['clientes','Clientes','🤝'],['trabajo/janus','Proyectos','📁'],['chatbots','Chatbots','🤖'],['casa','Casa','🏠'],['familia','Familia','🌟'],['archivos','Archivos','📄'],['planes','Planes','🤸'],['ofertas','Ofertas','🏷'],['contenido','Contenido','🎬']];
+const HOME_ASK_NL = { '¿Qué tengo hoy?': 'Wat heb ik vandaag?', '¿Qué tengo que pagar?': 'Wat moet ik betalen?', '¿Qué correos son importantes?': 'Welke e-mails zijn belangrijk?', '¿Qué espera mi visto bueno?': 'Wat wacht op mijn goedkeuring?', 'Resume el estado del proyecto': 'Vat de status van het project samen', 'Prepara el siguiente paso': 'Bereid de volgende stap voor', 'Investiga con fuentes: ¿cómo verificas una respuesta?': 'Onderzoek met bronnen: hoe controleer je een antwoord?' };
 const homeAsk = (q) => (ft('Hoy') === 'Vandaag' && HOME_ASK_NL[q]) || q;
 function renderApprovedTabletHome(M, X) {
   const isB = skinNow() === 'b';
@@ -183,8 +183,8 @@ function renderApprovedTabletHome(M, X) {
   const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-founder-robot data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div>' +
     '<div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob','Por aprobar','✅','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
   // La Sala va arriba, junto a Janus. Abajo, lo de la empresa y lo personal que Jean más abre; el resto, en «Más».
-  const nav = navUso(HOME_KEYS).slice(0,7);
-  const more = '<details class="jh-more"><summary class="b3d jh-cta">' + icon('⚙') + tr('Más') + '</summary><div class="jh-more-list">' +
+  const nav = [HOME_KEYS[0], ...navUso(HOME_KEYS.slice(1)).slice(0,6)];
+  const more = '<details class="jh-more"><summary class="b3d jh-cta">' + icon('⚙') + '<span>' + tr('Más') + '</span></summary><div class="jh-more-list">' +
     TABS.filter(t => !['inicio','trabajo'].includes(t[0]) && t[3] !== 'anexo').map(t => link(t[0],t[2],t[1])).join('') +
     '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
     '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';

@@ -81,7 +81,7 @@ async function contrast(page, size) {
     check('A: opción 2 y selector en Más', await page.evaluate(() => !!document.querySelector('[data-layout="approved-option-2"] .jh-more [data-act=skin][data-arg=b]')));
     await page.click('.jh-more summary'); await page.click('.jh-more [data-act=skin][data-arg=b]'); await page.waitForTimeout(400);
     check('pulsar B cambia a .stage.b y título «Platino»', await page.evaluate(() => !!document.querySelector('.stage.b') && /Platino/.test(document.title)));
-    check('B: opción 2, cuatro tarjetas y selector', await page.evaluate(() => !!document.querySelector('.stage.b .jh-more [data-act=skin][data-arg=a]') && document.querySelectorAll('.jh-cards > .jh-card').length === 4));
+    check('B: opción 2, una franja (clima), ocho botones y selector', await page.evaluate(() => !!document.querySelector('.stage.b .jh-more [data-act=skin][data-arg=a]') && document.querySelectorAll('.jh-cards > .jh-card').length === 1 && document.querySelectorAll('.jh-nav > *').length === 8));
     await page.reload(); await page.waitForTimeout(600);
     check('la piel B persiste tras recargar', await page.evaluate(() => !!document.querySelector('.stage.b')));
     await page.click('.jh-more summary'); await page.click('.jh-more [data-act=skin][data-arg=a]'); await page.waitForTimeout(400);

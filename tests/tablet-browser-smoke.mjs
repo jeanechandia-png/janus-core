@@ -265,9 +265,11 @@ try {
   assert.equal(summary.body.ok,true);
   assert.equal(summary.body.revenue.minor,null,'no fabricated revenue in empty SQLite');
   assert.equal(summary.body.agenda.source,'janus-work-agenda');
-  await page.locator('[data-home-card="dia"] .jh-card-body').getByText('Sin citas pendientes en JANUS',{exact:true}).waitFor();
-  await page.locator('[data-home-card="ingresos"] .jh-card-body').getByText('Sin datos verificados',{exact:true}).waitFor();
-  await page.locator('[data-home-card="dia"] .jh-detail').click();
+  await page.evaluate(() => { location.hash = '#ingresos'; });
+  await page.locator('[data-founder-live="ingresos"]').getByText('Sin datos verificados',{exact:true}).waitFor();
+  await page.evaluate(() => { location.hash = '#prioridades'; });
+  await page.locator('#view .vb-prioridades .cd').filter({ hasText: 'Facturas' }).last().waitFor();
+  await page.evaluate(() => { location.hash = '#dia'; });
   await page.locator('[data-founder-live="dia"]').getByText('Sin citas pendientes en JANUS',{exact:true}).waitFor();
   await page.locator('.vh [data-go=""]').click();
   await page.locator('[data-layout="approved-option-2"]').waitFor();

@@ -12,11 +12,11 @@ await t('slider lluvia 80', ()=>p.$eval('input[data-set=rainBad]',e=>{e.value=80
 L.push('  sugerencia tras umbral 80: '+await p.$eval('.sug',e=>e.textContent));
 await t('volver', ()=>p.click('.back'));
 L.push('  clima en portada: '+await p.$eval('.jh-card[data-go=clima]',e=>e.textContent));
-await t('prioridades', ()=>p.click('.jh-card .jh-detail[data-go=prioridades]'));
+await t('prioridades', ()=>p.click('.jh-nav > [data-go=prioridades]'));
 await t('atendido', ()=>p.click('[data-act=mail] >> nth=0'));
 await t('Esc', ()=>p.keyboard.press('Escape'));
 L.push('  navegación principal: '+await p.locator('.jh-nav > *').count());
-await t('clientes desde portada', ()=>p.click('.jh-nav [data-go=clientes]'));
+await t('clientes desde portada', ()=>p.click('.jh-nav > [data-go=clientes]'));
 // La pestaña que no cabe entera vive en «Más»: se llega igual, como la persona.
 const tab=async(r)=>{const v=p.locator('.vh .tabs .tb2[data-go='+r+']:not(.tb-off)');if(await v.count())await v.click();else{await p.click('.tb-more');await p.click('.tabs-all .tb2[data-go='+r+']');}};
 await t('tab janus', ()=>tab('janus'));

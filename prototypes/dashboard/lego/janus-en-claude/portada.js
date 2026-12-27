@@ -1,6 +1,5 @@
 'use strict';
 /* ---- Portada: el chat, la franja del clima y ocho botones. Lo demás está en su pestaña o en «Más» (Jean, 27-12-2026) ---- */
-HOME_KEYS.unshift(['resumen', 'Resumen', '📌']);
 wxHome = function () {
   const w = EC.wx.data, S = EC.wx; if (!ecPlace()) return '<div class="jh-city" data-act="ecCity"><input data-rf="ec.place" value="' + esc(EC_FORM.place) + '" type="text" maxlength="60" autocomplete="address-level2" enterkeyhint="done" placeholder="' + ecT('Escribe tu ciudad', 'Typ je stad') + '" aria-label="' + ecT('Tu ciudad', 'Jouw stad') + '"><button type="button" class="b3d jh-cta" data-act="ecPlace">' + ecT('Ver', 'Toon') + '</button></div>';
   if (!w) return S.err ? ecNone(S) : '<p class="jh-empty">…</p>';

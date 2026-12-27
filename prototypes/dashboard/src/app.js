@@ -180,6 +180,8 @@ function trigger(el) {
   if (el.hasAttribute('data-go')) return go(el.getAttribute('data-go'));
   return false;
 }
+// «Más» se cierra tocando fuera de la lista: en el teléfono la lista tapa su propio botón.
+document.addEventListener('click', (ev) => { document.querySelectorAll('.jh-more[open]').forEach((d) => { if (!d.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); d.open = false; } }); }, true);
 $root.addEventListener('click', (ev) => {
   if (ev.target.closest('input,select,textarea,a[href]') && !(AMP.key !== null && !ev.target.closest('.amp-open'))) return;
   if (ampClick(ev)) return;

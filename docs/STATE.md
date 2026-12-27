@@ -8,9 +8,9 @@
 - Correo: `apps/runtime/mail-translate.ts` y `POST /api/mail/translate` (solo Founder); el botón va arriba del correo abierto y alterna con «Ver original». Necesita «Conversación libre» en ☰ → Conexiones.
 - Página de claude.ai (`lego/janus-en-claude` 1.1.0): medallones NL/ES (`idiomas.js`), pestañas en filas cortas y detalle completo al tocar. `src/notas.js` recoge las notas largas en un icono.
 **No volver a hacer:** convertir las tarjetas en cuadros, agrandar los atajos o reducir el chat a una línea. El Founder lo rechazó.
-- **En curso, sin terminar (orden posterior del Founder, 27-dic):** en la portada solo queda la franja del clima; las demás pasan a botones azules en 3D marcado, pocos, y el resto dentro de «Más» (`HOME_KEYS` en `src/dash.js`). Tarjetas y mensajes del chat, flotantes. Sin botón azul «Facturas»: es un anexo de «Prioridad» (`facturasAnexo` en `src/pagos.js`).
-- **Falta:** devolver el atajo «Facturas» de dentro del chat (se quitó por error; el Founder solo pidió quitar el botón azul), reducir la franja del clima en el teléfono, revisar por qué «Hablar» no salía en la barra de abajo en su iPhone y adaptar las pruebas a esta portada.
-**(b) Verificado:** nada de la portada en curso ha pasado todavía la batería completa. No unir a `main` hasta entonces.
+- **Portada (órdenes posteriores del Founder, 27-dic):** una sola franja, la del clima, con menos alto y el aviso de viento en su barra. Ocho botones azules: «Prioridad» ocupa el lugar de «Facturas» y lleva dentro sus facturas (`facturasAnexo` en `src/pagos.js`); el resto, en «Más», que se cierra tocando fuera. El atajo negro «Facturas» del chat se queda.
+- **Botones:** arriba y abajo, idénticos (`--bw`, `--bh`, `--bi`, `--bf` en `src/portada.css`), con marco de metal, esmalte y canto. «Parar» es azul: el rojo se guarda para avisos. Barra del chat del teléfono, fina (40 px).
+**(b) Verificado:** recorrido completo de la página de claude.ai en teléfono (48) y tablet (39). Falta repetir con este diseño: teléfono tumbado, computador, humo de tablet, voz en vivo y la batería del dashboard. No unir a `main` hasta entonces.
 **No comprobado:** iPhone y Samsung reales, teclado de iOS y traducción con un modelo real en la tablet.
 **(c) Siguiente:** terminar lo que falta, pasar las pruebas en teléfono, tablet y computador, y publicar con el visto bueno del Founder.
 
