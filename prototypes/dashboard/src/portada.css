@@ -449,7 +449,9 @@
 #app .thr .msg.ja .bub{border:1.5px solid #d8ab4f;background:linear-gradient(180deg,#3b3842,#232128 60%,#1a191e);color:#fffaf0}
 #app .thr .msg.me .bub{margin-inline-start:auto;border:1.5px solid #8fdcff;background:linear-gradient(180deg,#1f8df5,#0b5fd8 55%,#0a45b0);color:#fff}
 .stage.b .thr .msg .bub{--canto2:#5f7cb2;box-shadow:inset 0 2px 1px #fff,0 0 0 1px #0c245066,0 5px 0 -1px var(--canto2),0 13px 18px -4px #0a1c4080}
-#app .stage.b .thr .msg.ja .bub{border-color:#1d3a70;background:linear-gradient(180deg,#fff,#e6eefb);color:#0b1833}
+#app.stage.b .thr .msg.ja .bub{border-color:#1d3a70;background:linear-gradient(180deg,#fff,#e6eefb);color:#0b1833}
+/* La letra del globo es la de su fondo: la regla general de lectura (companero-stage) la pisaba. */
+#app #view .thr .msg.ja .bub{color:#fffaf0}#app #view .thr .msg.me .bub{color:#fff}#app.stage.b #view .thr .msg:is(.ja,.gen) .bub{color:#0b1833}
 .jh-last{border:2px solid transparent;border-radius:18px;background:linear-gradient(180deg,#3b3842,#1f1d23) padding-box,var(--mt) border-box;box-shadow:inset 0 2px 1px var(--mt-lit),0 0 0 1px var(--mt-out),0 6px 0 -1px var(--canto),0 15px 18px -4px var(--mt-drop)}.stage.b .jh-last{background:linear-gradient(180deg,#fff,#e6eefb) padding-box,var(--mt) border-box}
 .jh-write{box-shadow:inset 0 4px 8px #000b,0 1px 0 #fff3}
 /* Con aviso de viento, la racha se lee en el aviso: no se repite. */

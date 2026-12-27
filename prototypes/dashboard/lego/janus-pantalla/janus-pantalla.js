@@ -29,7 +29,7 @@ Object.assign(PANT, {
     if (k < 1.015) k = 1; if (k > 1) PANT.encoge(k); // el aparato no deja corregirla: se compensa texto a texto
     for (const [n, q] of FAMILIAS) {
       if (n > 'l' && n < 'q' && !document.querySelector('.jh-more[open]')) continue; let f = 1 / k; const antes = parseFloat(R.style.getPropertyValue('--fit-' + n)) || 1;
-      for (const b of document.querySelectorAll(q)) { const s = [...b.children].filter((x) => x.matches('span:not(.jh-symbol)')).at(-1); if (!s || !b.offsetParent) continue; const g = document.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect().width / antes, otros = n === 'p' ? 56 : 0, hay = b.clientWidth - otros - 8; if (w > 0 && hay > 0) f = Math.min(f, hay / w); }
+      for (const b of document.querySelectorAll(q)) { const s = [...b.children].filter((x) => x.matches('span:not(.jh-symbol)')).at(-1); if (!s || !b.offsetParent) continue; const g = document.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect().width / antes, otros = n === 'p' ? b.firstElementChild.offsetWidth + 14 : 0, hay = b.clientWidth - otros - 8; if (w > 0 && hay > 0) f = Math.min(f, hay / w); }
       f = Math.max(.55, Math.floor(f * 100) / 100); if (f !== antes) R.style.setProperty('--fit-' + n, f);
     }
   },
@@ -41,7 +41,7 @@ const FAMILIAS = [['b', '.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-more>summary'], 
 { let q = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); }); };
   const arranca = () => { const r = document.querySelector('#app') || document.body; new MutationObserver(pide).observe(r, { childList: true, subtree: true, characterData: true }); pide(); };
   if (document.body && document.querySelector('#app')) arranca(); else document.addEventListener('DOMContentLoaded', arranca);
-  window.addEventListener('resize', pide); window.addEventListener('pageshow', pide); document.addEventListener('toggle', pide, true); if (document.fonts) { document.fonts.ready.then(pide); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', pide); } }
+  window.addEventListener('resize', pide); window.addEventListener('pageshow', pide); document.addEventListener('toggle', () => PANT.ajusta(), true); /* al momento: «Más» nunca se ve un instante con la letra fuera */ if (document.fonts) { document.fonts.ready.then(pide); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', pide); } }
 /* «Atrás» del teléfono cierra «Más» y vuelve a la portada. */
 document.addEventListener('toggle', (ev) => {
   const d = ev.target; if (!d.matches || !d.matches('.jh-more') || !!UI.mas === d.open) return; UI.mas = d.open;
