@@ -190,7 +190,7 @@ function renderApprovedTabletHome(M, X) {
   const fmt = (o) => new Intl.DateTimeFormat(nl ? 'nl-NL' : 'es-ES', { ...o, timeZone: 'Europe/Amsterdam' }).format(now).replace(/[.,]/g, '');
   const date = fmt({ weekday: 'short', day: 'numeric' }) + ' · ' + fmt({ hour: '2-digit', minute: '2-digit' });
   const wx = wxHome(M);
-  const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-founder-robot data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div>' +
+  const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-founder-robot data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div>' + (PANT.marca ? PANT.marca() : '<img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS">') + '<time>' + esc(date) + '</time></div></div>' +
     '<div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob',PANT.aprobar,'✅','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
   // La Sala va arriba, junto a Janus. Abajo, lo de la empresa y lo personal que Jean más abre; el resto, en «Más».
   const nav = [HOME_KEYS[0], ...navUso(HOME_KEYS.slice(1)).slice(0,6)];

@@ -15,16 +15,18 @@
     vista.querySelectorAll('.pt-tramo').forEach((e) => { e.classList.remove('pt-tramo'); e.style.removeProperty('height'); e.scrollTop = 0; });
   };
   const DIBUJO = 'img,svg,canvas,video,input,textarea,select,button,.jiw', CORTE = '.ora-2>div+div'; // CORTE: lo que siempre empieza en su propia pantalla
+  /** Solo se abre un cuadro que es una lista de filas; un aviso con sus botones va siempre entero (nunca «Publicar» sin ver qué se publica). */
+  const lista = (s) => { const n = {}; for (const x of s) { const k = x.e.tagName + x.e.className; n[k] = (n[k] || 0) + 1; } return Math.max(0, ...Object.values(n)) >= 3 || s.filter((x) => x.e.matches('.rp-row,.li2,.kvr')).length > 1 ? s : null; };
   /** Lo más grande que se puede mover entero: baja solo dentro de lo que no cabe. */
-  function piezas(el, alto, out) {
+  function piezas(el, alto, out, tope) { // `tope`: a partir de qué alto se abre un cuadro en sus filas
     for (const e of el.children) {
-      const r = caja(e), cs = getComputedStyle(e); if (cs.display === 'contents') { piezas(e, alto, out); continue; } if (r.width < 1 || r.height < 1 || cs.position === 'absolute' || (!e.textContent.trim() && !e.matches(DIBUJO) && !e.querySelector(DIBUJO))) continue;
-      const texto = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()), hijos = [...e.children].some((h) => !/^inline/.test(getComputedStyle(h).display) && caja(h).height > 1);
-      if (r.height <= alto * (out.length ? .7 : 1) || !e.children.length || texto || !hijos) out.push({ e, a: r.top, b: r.bottom, largo: r.height > alto, corte: (e.closest(CORTE) || 0) !== (out.length ? out.at(-1).e.closest(CORTE) || 0 : 0) }); else piezas(e, alto, out);
+      const r = caja(e), cs = getComputedStyle(e); if (cs.display === 'contents') { piezas(e, alto, out, tope); continue; } if (r.width < 1 || r.height < 1 || cs.position === 'absolute' || (!e.textContent.trim() && !e.matches(DIBUJO) && !e.querySelector(DIBUJO))) continue;
+      const texto = [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()), hijos = [...e.children].some((h) => !/^inline/.test(getComputedStyle(h).display) && getComputedStyle(h).position !== 'absolute' && caja(h).height > 1);
+      if (r.height <= (tope || alto * (out.length ? .7 : 1)) || !e.children.length || texto || !hijos) out.push({ e, a: r.top, b: r.bottom, largo: r.height > alto, corte: (e.closest(CORTE) || 0) !== (out.length ? out.at(-1).e.closest(CORTE) || 0 : 0), sub: !tope && r.height > alto * .25 && r.height <= alto && hijos && !texto ? lista(piezas(e, alto, [], alto * .2)) : null }); else piezas(e, alto, out, tope);
     }
     return out;
   }
-  const ROTULO = '.pt-r,.lb,h2,h3,h4'; // un rótulo nunca se queda solo al pie
+  const ROTULO = '.pt-r,.lb,.sb,h2,h3,h4'; // un rótulo nunca se queda solo al pie
   const fin = (vb) => { let f = -1e9; for (const e of vb.querySelectorAll(':scope>*,.cd,.cd>.pb')) { const r = caja(e); if (!r.height) continue; const m = e.matches('.cd'), cs = getComputedStyle(e); f = Math.max(f, r.bottom, e.scrollHeight > e.clientHeight + 1 ? r.top + e.scrollHeight + (m ? px(cs.paddingBottom) : e.matches('.pb') ? 14 : 0) : -1e9); } return f; };
   /** Enseña solo estas piezas; `t` es el tramo de un texto largo: { x, y, h }. */
   function pinta(vb, P, de, a, t) {
@@ -42,7 +44,11 @@
       const alto = pie - caja(vb).top; a = fila(de); while (a < P.length && !P[a].largo && !P[a].corte && P[fila(a) - 1].b - P[de].a < alto * .8) a = fila(a); pinta(vb, P, de, a, t);
       while (libre() < -1 && a > de + 1) { let k = de; while (fila(k) < a) k = fila(k); a = k > de ? k : a - 1; pinta(vb, P, de, a, t); }
     }
-    while (a < P.length && !P[a].corte) { if (P[a].largo) { const x = tramo(a, 0); if (x && !t) { t = x; const i = a; a++; pinta(vb, P, de, a, t); if (t.sigue) return { de, a, t, sig: { i, y: t.y + t.h } }; continue; } pinta(vb, P, de, a, t); break; } const n = fila(a); if (P[n - 1].b - P[a].a > libre() + 40) break; pinta(vb, P, de, n, t); if (libre() < -1) { pinta(vb, P, de, a, t); break; } a = n; }
+    while (a < P.length && !P[a].corte) { if (P[a].largo) { const x = tramo(a, 0); if (x && !t) { t = x; const i = a; a++; pinta(vb, P, de, a, t); if (t.sigue) return { de, a, t, sig: { i, y: t.y + t.h } }; continue; } pinta(vb, P, de, a, t); break; } const n = fila(a); let entra = P[n - 1].b - P[a].a <= libre() + 40; if (entra) { pinta(vb, P, de, n, t); entra = libre() >= -1; if (!entra) pinta(vb, P, de, a, t); }
+      if (entra) { a = n; continue; }
+      const s = P[a].sub; if (!s || s.length < 2 || libre() < (pie - caja(vb).top) * .25) break; // queda mucho sitio: el cuadro siguiente se abre y entran sus primeras filas
+      s[0].corte = P[a].corte; P[a].e.classList.remove('pt-fuera'); P.splice(a, 1, ...s); pinta(vb, P, de, a, t);
+    }
     if (a < P.length && a - 1 > de && P[a - 1].e.matches(ROTULO)) { a--; pinta(vb, P, de, a, t); }
     return { de, a, t, sig: a < P.length ? { i: a, y: 0 } : null };
   }
@@ -62,11 +68,22 @@
     let n = 0; const { P, pags } = plan;
     if (P.length) {
       vista.classList.remove('pt-ultima', 'pt-lista'); const quiere = EN[q] || 0; let x; for (; ; n++) { x = pags[n]; if (!x) { const antes = pags[n - 1]; x = pags[n] = llena(vb, P, antes ? antes.sig : { i: 0, y: 0 }); } if (n >= quiere || !x.sig) break; }
+      const nv = novedad(q, P, x); if (nv >= 0) { for (n = 0; ; n++) { x = pags[n] = pags[n] || llena(vb, P, pags[n - 1].sig); if (nv < x.a || !x.sig) break; } toque = null; if (n !== (EN[q] || 0)) try { history.pushState({ ptPag: n }, '', location.href); } catch (e) { } }
       pinta(vb, P, x.de, x.a, x.t); vista.classList.toggle('pt-ultima', !x.sig); vista.classList.toggle('pt-otra', n > 0); const ult = [...vb.querySelectorAll('.cd')].filter((e) => e.getClientRects().length).at(-1); vb.querySelectorAll('.pt-ult').forEach((e) => e !== ult && e.classList.remove('pt-ult')); if (ult) ult.classList.add('pt-ult'); vista.classList.add('pt-lista'); vb.scrollTop = 0;
     }
     EN[q] = n; hecho = n; const at = vista.querySelector('.vh>.back'); if (at) { if (n > 0) at.setAttribute('data-pt-atras', nl ? '← Terug' : '← Atrás'); else at.removeAttribute('data-pt-atras'); }
   };
-  const ir = (n) => { EN[clave()] = Math.max(0, n); PANT.pagina(true); };
+  /* Al pulsar un botón, la respuesta se ve: si sale en otra pantalla, se va a ella. Lo que ya está a la vista no mueve nada. */
+  let toque = null; const plano = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+  document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('#view .vb [data-act]'), vb = b && b.closest('.vb'); toque = vb ? { q: clave(), antes: plano(vb), hasta: Date.now() + 8000 } : null; }, true);
+  const novedad = (q, P, x) => {
+    if (!toque || toque.q !== q || Date.now() > toque.hasta || !P.length) return -1;
+    const nueva = (p) => { const t = plano(p.e); return t && !toque.antes.includes(t); };
+    const dicho = P.findIndex((p) => { const m = p.e.matches('.okc,.rdw') ? p.e : p.e.querySelector('.okc,.rdw'); return m && !toque.antes.includes(plano(m)); }); // «Publicado», «Guardado» o un aviso siempre se ve
+    if (dicho >= 0) return dicho >= x.de && dicho < x.a ? -1 : dicho;
+    return P.slice(x.de, x.a).some(nueva) ? -1 : P.findIndex(nueva);
+  };
+  const ir = (n) => { toque = null; EN[clave()] = Math.max(0, n); PANT.pagina(true); };
   document.addEventListener('click', (ev) => {
     const mas = ev.target.closest && ev.target.closest('[data-pt-mas]'), atras = ev.target.closest && ev.target.closest('#view .vh>.back[data-pt-atras]'); if (!mas && !atras) return;
     ev.preventDefault(); ev.stopImmediatePropagation(); const n = EN[clave()] || 0;

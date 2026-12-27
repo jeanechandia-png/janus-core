@@ -199,14 +199,14 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
     skin = theme;
     lang = 'es';
     const es = render({ src: 'sin-red' }, {});
-    assert.match(es, /Sin datos verificados/);
+    assert.match(es, /Prioridad/);
     assert.match(es, /data-go="correo"/);
     lang = 'nl';
     const nl = render({ src: 'sin-red' }, {});
-    assert.match(nl, /Geen geverifieerde gegevens/);
+    assert.match(nl, /Meer/);
     assert.match(nl, /Versturen/);
     assert.match(nl, /texto de prueba/);
-    assert.doesNotMatch(nl, /Sin datos verificados/);
+    assert.doesNotMatch(nl, /Escribe…|Enviar/);
   }
   assert.match(text('prototypes/dashboard/src/app.js'), /janus:language-changed/);
   assert.match(text('prototypes/dashboard/src/views.js'), /width:22px;max-width:22px/);

@@ -17,7 +17,7 @@ const uiModules = [];
 function discoverBuildModules(node) {
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'files' && node.initializer && ts.isArrayLiteralExpression(node.initializer)) {
     for (const element of node.initializer.elements) {
-      if (ts.isStringLiteral(element) && /^src\/[a-z0-9-]+\.js$/i.test(element.text)) uiModules.push(element.text);
+      if (ts.isStringLiteral(element) && /^(?:src|lego\/janus-pantalla)\/[a-z0-9-]+\.js$/i.test(element.text)) uiModules.push(element.text);
     }
   }
   ts.forEachChild(node, discoverBuildModules);

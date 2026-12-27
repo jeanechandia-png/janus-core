@@ -119,13 +119,13 @@ async function contrast(page, size) {
 
   console.log('\n[4] Dashboard B en móvil');
   { const { ctx, page, errs } = await open(br, FA, '?skin=b', PHONE);
-    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, a2: !!document.querySelector('.jh-shell[data-layout=approved-option-2] .jh-hero'), sk: !!document.querySelector('.jh-shell [data-act=skin]') }));
+    const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, a2: !!document.querySelector('.jh-shell[data-layout=approved-option-2] .jh-hero'), sk: document.querySelectorAll('.jh-shell .pt-piel').length === 2 }));
     check('sin desbordamiento horizontal', m.sw <= m.iw + 1, JSON.stringify(m));
-    check('el teléfono usa la misma portada que la tablet, con el botón de piel', m.a2 && m.sk);
-    const piel = async () => { if (!await page.evaluate(() => document.querySelector('.jh-more').open)) await page.click('.jh-more summary'); await page.click('.jh-shell [data-act=skin]'); await page.waitForTimeout(400); };
-    await piel();
+    check('el teléfono usa la misma portada que la tablet, con Opción A y Opción B en «Más»', m.a2 && m.sk);
+    const piel = async (x) => { if (!await page.evaluate(() => document.querySelector('.jh-more').open)) await page.click('.jh-more summary'); await page.click('.jh-shell .pt-piel.pt-' + x); await page.waitForTimeout(400); };
+    await piel('a');
     check('el botón del móvil cambia a A y vuelve', await page.evaluate(() => !!document.querySelector('.stage.a')));
-    await piel();
+    await piel('b');
     check('…y de nuevo a B', await page.evaluate(() => !!document.querySelector('.stage.b')));
     check('sin errores JS', errs.length === 0, errs.slice(0, 2).join(' | ')); await ctx.close(); }
 

@@ -16,16 +16,16 @@ const forecast = (t) => { const H = { time: hours, temperature_2m: hours.map(() 
   const until = async (re) => { for (let i = 0; i < 40; i++) { const text = await card().catch(() => ''); if (re.test(text)) return text; await p.waitForTimeout(100); } return card().catch(() => ''); };
   await p.goto(home); let text = await until(/11°/); ok(/11°/.test(text) && !/Sin internet/.test(text), 'con internet enseña la lectura de ahora');
   net = false; await p.reload(); text = await until(/Sin internet/); ok(/11°/.test(text) && /Sin internet · guardado \d\d:\d\d/.test(text), 'sin internet y recién abierto sigue la última lectura, con su hora: ' + text.replace(/\n+/g, ' '));
-  await p.evaluate(() => { location.hash = '#clima'; }); await p.waitForTimeout(400); const view = await p.locator('#view').innerText(); ok(/Sin internet · guardado/i.test(view) && !/EJEMPLO/.test(view) && /15 días|16 días/i.test(view), 'la pestaña Clima tampoco vuelve al ejemplo');
+  await p.evaluate(() => { location.hash = '#clima'; }); await p.waitForTimeout(400); let view = await p.locator('#view').innerText(); for (let i = 0; i < 6 && await p.locator('#view [data-pt-mas]').isVisible(); i++) { await p.locator('#view [data-pt-mas]').click(); await p.waitForTimeout(150); view += '\n' + await p.locator('#view').innerText(); } // lo demás, tras «Más» ok(/Sin internet · guardado/i.test(view) && !/EJEMPLO/.test(view) && /15 días|16 días/i.test(view), 'la pestaña Clima tampoco vuelve al ejemplo');
   net = true; t = 7; await p.evaluate(() => { location.hash = ''; window.dispatchEvent(new Event('online')); }); text = await until(/7°/); ok(/7°/.test(text) && !/Sin internet/.test(text), 'al volver internet se actualiza solo');
   // Guardado de hace tres días: se ven los días que quedan, y la medición vieja no pasa por actual.
   net = false; await p.evaluate(() => { const v = JSON.parse(localStorage.getItem('janus.wx.last')), back = (s) => { const d = new Date(s.slice(0, 10) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 3); return d.toISOString().slice(0, 10) + s.slice(10); }; for (const k of ['sunrise', 'sunset', 'time']) v.j.daily[k] = v.j.daily[k].map(back); v.j.hourly.time = v.j.hourly.time.map(back); v.j.current.temperature_2m = 40; v.at -= 3 * 86400000; localStorage.setItem('janus.wx.last', JSON.stringify(v)); });
   await p.reload(); text = await until(/Sin internet/); ok(/7°/.test(text) && !/40°/.test(text) && /guardado \d\d\/\d\d /.test(text), 'tres días sin internet: previsión de hoy y fecha de la lectura');
-  // Viento para la carpa: la franja de la portada se ve entera en horizontal y de pie, y Clima la explica arriba.
+  // Viento para la carpa: lo explica la pestaña Clima, arriba del todo.
   net = true; gust = 47; await p.evaluate(() => localStorage.removeItem('janus.wx.last'));
-  for (const [width, height] of [[1600, 737], [1280, 800], [800, 1000]]) {
-    await p.setViewportSize({ width, height }); await p.goto(home); await p.reload(); const strip = p.locator('.jh-wind'); await strip.waitFor({ timeout: 8000 }).catch(() => {});
-    const seen = await strip.evaluate((e) => { const a = e.getBoundingClientRect(), b = e.closest('.jh-card-body').getBoundingClientRect(); return e.textContent.includes('47 km/h') && a.height > 14 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && e.scrollWidth <= e.clientWidth + 1; }).catch(() => false); ok(seen, 'aviso de viento entero en la portada a ' + width + '×' + height);
+  for (const [width, height] of [[1600, 737], [1280, 800], [800, 1000]]) { // orden del 27-12-2026: en la portada de la tablet, solo la lluvia; ni rachas ni carpa
+    await p.setViewportSize({ width, height }); await p.goto(home); await p.reload(); await until(/11°|7°/);
+    ok(await p.locator('.jh-wx .wx-air').isVisible() && !(await p.locator('.jh-wind').isVisible()) && !/Rachas/.test(await card()), 'portada solo con la lluvia a ' + width + '×' + height);
   }
   await p.setViewportSize({ width: 1600, height: 737 }); await p.evaluate(() => { location.hash = '#clima'; }); await p.waitForTimeout(500);
   ok(await p.locator('#view .wxtent').evaluate((e) => /Recoge la carpa/.test(e.textContent) && e.getBoundingClientRect().top < 200).catch(() => false), 'Clima enseña «Viento y carpa» sin bajar');

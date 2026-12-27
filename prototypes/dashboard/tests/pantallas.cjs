@@ -32,12 +32,9 @@ let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ✗ ' + m); 
       ok(!m.cut.length, size + ' ' + r + ': pestañas cortadas ' + m.cut);
       ok(!m.over.length, size + ' ' + r + ': el título pisa el botón ' + m.over);
     }
+    // Cada pestaña ya ocupa la pantalla entera: ninguna tarjeta se abre en ventana (Jean, 27-12-2026).
     await p.evaluate(() => { location.hash = '#contenido'; }); await p.waitForTimeout(300);
-    await p.evaluate(() => document.querySelector('#view .vb .amp-b').click()); await p.waitForTimeout(400);
-    const w = await p.evaluate(() => { const o = document.querySelector('.amp-open'); if (!o) return null; const b = o.getBoundingClientRect(); return { w: b.width / innerWidth, side: o.scrollWidth - o.clientWidth, in: b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1 }; });
-    ok(w && w.w > .8 && w.side <= 1 && w.in, size + ': la tarjeta abre en grande y completa ' + JSON.stringify(w));
-    await p.goBack(); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => !document.querySelector('.amp-open') && location.hash === '#contenido'), size + ': Atrás cierra la tarjeta y deja la pestaña');
+    ok(await p.evaluate(() => ![...document.querySelectorAll('#view .amp-b')].some((e) => e.getClientRects().length)), size + ': sin tarjetas en ventana');
     ok(!errs.length, size + ': errores JS ' + errs.join(' | ')); await p.close();
   }));
   await br.close(); console.log(bad ? 'FALLAN ' + bad : 'PANTALLAS ' + skin + ': TODO OK'); process.exit(bad ? 1 : 0);

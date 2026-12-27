@@ -1,0 +1,9 @@
+{
+  "id": "ejemplo",
+  "asistente": "Lumen",
+  "titular": "Ana",
+  "empresa": "Estudio Ejemplo",
+  "piel": "a",
+  "pestanas": ["clima", "dia", "prioridades", "clientes", "correo", "solicitudes", "archivos", "ofertas", "casa"],
+  "proyectos": [{ "id": "web", "n": "Web del estudio", "s": "Web", "e": "🌐", "next": "Aprobar los textos" }]
+}
