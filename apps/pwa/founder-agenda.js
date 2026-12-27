@@ -6,7 +6,7 @@ import { currentLanguage } from './language-buttons.js';
 import { speakOfficial } from './assistant-voice.js';
 
 const TEXT = {
-  es: { title: 'Recordatorios', what: '¿Qué te recuerdo?', date: 'Día', time: 'Hora', repeat: 'Repetir', once: 'Una vez', daily: 'Cada día', weekly: 'Cada semana',
+  es: { title: 'Recordatorios', what: '¿Qué te recuerdo?', date: 'Día', time: 'Hora', repeat: 'Repetir', once: 'Una vez', daily: 'Cada día', weekly: 'Cada semana', monthly: 'Cada mes',
     kid: 'También para Kendra', add: 'Añadir', close: 'Cerrar', empty: 'No tienes recordatorios pendientes.', done: 'Hecho', remove: 'Quitar', late: 'Atrasado',
     today: 'Hoy', tomorrow: 'Mañana', signin: 'Toca «Identificarme» para usar tus recordatorios.', fail: 'No se pudo guardar. Inténtalo otra vez.',
     kidOnce: 'En la agenda de Kendra solo se pueden poner avisos de una vez.', kidFail: 'Está en tu agenda, pero no se pudo añadir a la de Kendra.',
@@ -15,7 +15,7 @@ const TEXT = {
     pushOff: 'Este Janus todavía no tiene la clave de avisos.', pushNo: 'Este navegador no admite avisos con la app cerrada.', say: 'Recordatorio', later: 'En 10 minutos',
     events: 'Tus calendarios · 7 días', noEvents: 'Sin citas en los próximos 7 días.', stale: 'Ahora no se puede actualizar: ', allDay: 'Todo el día',
     hint: 'También puedes decírselo a Janus: «recuérdame mañana a las 9 llamar al gestor».' },
-  nl: { title: 'Herinneringen', what: 'Waaraan herinner ik je?', date: 'Dag', time: 'Tijd', repeat: 'Herhalen', once: 'Eén keer', daily: 'Elke dag', weekly: 'Elke week',
+  nl: { title: 'Herinneringen', what: 'Waaraan herinner ik je?', date: 'Dag', time: 'Tijd', repeat: 'Herhalen', once: 'Eén keer', daily: 'Elke dag', weekly: 'Elke week', monthly: 'Elke maand',
     kid: 'Ook voor Kendra', add: 'Toevoegen', close: 'Sluiten', empty: 'Je hebt geen openstaande herinneringen.', done: 'Klaar', remove: 'Verwijderen', late: 'Te laat',
     today: 'Vandaag', tomorrow: 'Morgen', signin: 'Tik op “Inloggen” om je herinneringen te gebruiken.', fail: 'Opslaan is niet gelukt. Probeer het opnieuw.',
     kidOnce: 'In de agenda van Kendra kunnen alleen eenmalige herinneringen.', kidFail: 'Het staat in jouw agenda, maar kon niet aan die van Kendra worden toegevoegd.',
@@ -139,7 +139,7 @@ export function mountFounderAgenda() {
     list = el('ul', { className: 'janus-agenda-list' }); outside = el('section', { className: 'janus-agenda-outside', hidden: true });
     status = el('p', { className: 'janus-agenda-status' }); status.setAttribute('role', 'status');
     const field = (label, input) => el('label', {}, el('span', { textContent: label }), input);
-    const repeat = el('select', { name: 'repeat' }, ...[['', 'once'], ['daily', 'daily'], ['weekly', 'weekly']].map(([value, key]) => el('option', { value, textContent: t(key) })));
+    const repeat = el('select', { name: 'repeat' }, ...[['', 'once'], ['daily', 'daily'], ['weekly', 'weekly'], ['monthly', 'monthly']].map(([value, key]) => el('option', { value, textContent: t(key) })));
     const form = el('form', { className: 'janus-agenda-form', onsubmit: (event) => { event.preventDefault(); void add(event.currentTarget); } },
       field(t('what'), el('input', { name: 'text', required: true, maxLength: 300, autocomplete: 'off' })),
       field(t('date'), el('input', { name: 'date', type: 'date', required: true, defaultValue: now.date, min: localStamp(new Date()).date })),

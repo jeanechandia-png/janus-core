@@ -9,6 +9,9 @@
 - Janus nunca se queda callado: si el servicio de voz no contesta en 10 s, responde por otro camino, sin repetir una orden ya hecha. Una orden larga avisa a los 15 s y dice el resultado al terminar. Con dos ventanas abiertas escucha solo la última. Si el navegador exige un toque, lo pide.
 - Encargos a Claude Code, pieza `packages/modules/claude-delegation`: «dile a Claude que…», «desarrolla…», «¿qué le he encargado a Claude?». Se conecta una vez en ☰ → Conexiones → Claude Code (dirección y clave de una rutina suya). Siempre pide el visto bueno en pantalla, sale una sola vez y deja el enlace. Función experimental de Anthropic; probada con un servicio simulado, no con la rutina real.
 - La mesa del dueño, pieza `packages/modules/personal-desk` + `apps/runtime/desk-runtime.ts`: «resumen del día», «¿en qué estamos?», «¿qué está pendiente?», cuentas, «apunta un gasto de…», «¿cuánto he gastado este mes?», «anula el último apunte». Lo que aún no puede (llamar, WhatsApp, música) lo dice y ofrece lo más cercano. El resumen también se puede programar.
+- «Recuérdame el día 1 de cada mes…» se repite de verdad, también en el iPhone. Antes se apuntaba una sola vez y no lo decía. El 31 usa el último día de los meses cortos.
+- Recordatorios: «…, un día antes y 2 horas antes» crea esos avisos (cuelgan del recordatorio: `ag_….m120`), y «cambia el recordatorio de… para…» los mueve con él. «¿Cuánto falta para las 6?», «¿cuánto pago en suscripciones?» y «correos sin responder» se contestan sin modelo.
+- Informaciones con fuente, pieza `packages/modules/certified-info`: «¿cuánto vale el dólar?» (Banco Central Europeo) y «noticias de hoy» (BBC Mundo, DW, NOS). Sin clave. Las descargas reales están **sin comprobar**: la red de desarrollo las bloquea.
 - Volumen de su voz, pieza `lego/janus-volumen`: «habla más alto», «volumen al 50». Con tele conectada, «sube el volumen» es de la tele.
 - Matriz completa de lo que debe hacer, hace y le falta: [2026-12-26-que-hace-janus.md](research/2026-12-26-que-hace-janus.md).
 - «Enséñame el tiempo» abre el clima; antes devolvía una lección del curso.
@@ -25,7 +28,7 @@
 - `build.cjs`: esa página y la que sirve JANUS Core ya no llevan los datos de ejemplo ni escondidos; solo la vista previa de desarrollo los conserva. Pruebas: `public-safe.test.cjs`, `e2e-en-claude.cjs`.
 - Teléfono: la misma portada que la tablet, con las dos voces a la vista.
 - `lego/janus-activity` 1.0.0 (`tools/cabeza3d`): 81 fotogramas del giro y fuego en vivo. Retirados `janus-nexo-3d`, `janus-3d` y la vista previa del PR #81. `build.cjs --kendra` monta las criaturas en archivo aparte; hoy ninguna pantalla enlaza ese juego.
-- Casa: una sola clave de tuya.ai; conversación seguida (`home-scenes/src/talk.ts`). Recordatorios: temporizadores, alarmas y quitar. Clima: preguntas por día y lugar. Portada quieta: de 60 a 4 redibujos por segundo.
+- Casa: una sola clave de tuya.ai; conversación seguida (`home-scenes/src/talk.ts`). Recordatorios: temporizadores, alarmas y quitar. Clima: preguntas por día y lugar. Portada quieta: 2 % del procesador; con la CPU frenada seis veces, 8 % y 14 % con cámara y gestos (medido el 26-12-2026 en Chromium; en la tablet real, sin medir).
 **(b) Intacto y verificado:** núcleo, tipos, maquetación, desplazamiento, sin red, redes y pagos, piel A/B y cabeza en cinco tamaños. Las pantallas servidas por el Core dicen lo mismo con y sin los ejemplos.
 **No comprobado:** iPhone y Samsung reales; clave de tuya.ai con aparatos de verdad; Open-Meteo (bloqueado en el entorno de trabajo).
 **(c) Siguiente:** encargos y órdenes programadas por voz, herramientas propias para el agente en directo, y la matriz completa de instrucciones.

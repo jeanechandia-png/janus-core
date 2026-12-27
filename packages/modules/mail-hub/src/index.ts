@@ -79,7 +79,7 @@ export function unifiedInbox(items: readonly MailItem[]): MailItem[] {
 export type MailIntent = { type: 'list'; scope: 'new' | 'priority' } | { type: 'prioritize'; value: string };
 /** Solo consultas y la lista prioritaria. Cualquier orden de enviar, borrar o cambiar algo no es para esta pieza. */
 export function parseMailIntent(text: string): MailIntent | null {
-  const said = plain(text).replace(/[¿?¡!]/g, ' ').replace(/\s+/g, ' ').trim();
+  const said = plain(text).replace(/[¿?¡!]/g, ' ').replace(/\bsin (?:responder|contestar)\b/g, 'sin respuesta').replace(/\s+/g, ' ').trim();
   if (said.length > 160 || !/\b(correos?|e-?mails?|mails?|bandeja|gmail)\b/.test(said)) return null;
   if (/\b(recuerda\w*|envi\w*|manda\w*|escrib\w*|redact\w*|respond\w*|contest\w*|reenvi\w*|borr\w*|elimin\w*|archiv\w*|cambi\w*|publi\w*|web|pagina|campana|conect\w*|contrasena|busc\w*|stuur|verstuur|schrijf|beantwoord|verwijder)\b/.test(said)) return null;
   const rule = said.match(/^(?:avisame (?:de|con|si llegan?|cuando lleguen?)(?: los| un)? correos? de|pon(?:me)? (?:los correos de|como prioritarios? a|como prioritarios? los correos de)|marca como prioritarios? (?:a|los correos de)) (.{3,60}?)(?: (?:como|en) (?:la lista )?prioritari[oa]s?)?$/);

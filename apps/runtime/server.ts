@@ -57,6 +57,7 @@ import { OffersRuntime } from './offers-runtime.js';
 import { WeatherRuntime } from './weather-runtime.js';
 import { ErrandsRuntime } from './errands-runtime.js';
 import { DeskRuntime } from './desk-runtime.js';
+import { InfoRuntime } from './info-runtime.js';
 import { parseDeskIntent } from '../../packages/modules/personal-desk/src/index.js';
 import { parseErrand } from '../../packages/modules/claude-delegation/src/index.js';
 import { ScheduledOrdersRuntime, type ScheduledRunner } from './scheduled-orders-runtime.js';
@@ -199,7 +200,7 @@ import {
 import { parseEcosystemOrder } from '../../packages/core/src/ecosystem.js';
 import { CalendarHub } from '../../packages/adapters/src/calendar-hub.js';
 import { EcosystemRuntime, supervised } from './ecosystem-runtime.js';
-import { nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
+import { leadTime, nextRepeatDate, parseReminderIntent, type ReminderIntent } from '../../packages/core/src/reminder-intent.js';
 import { buildPushRequest, loadVapidKeys, localDateTime, validatePushSubscription } from '../../packages/core/src/web-push.js';
 import {
   operatorDailyUsage,
@@ -1571,7 +1572,7 @@ function rollRepeatingReminders(): void {
     if (!item.repeat) continue;
     const today = localDateTime(nowIso, item.timeZone ?? timeZone).date;
     if (item.date >= today) continue;
-    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1)), done: false, updatedAt: nowIso });
+    store.upsertWorkAgendaItem({ ...item, date: nextRepeatDate(item.date, item.repeat, addLocalDays(today, -1), item.repeatDay), done: false, updatedAt: nowIso });
   }
 }
 const addLocalDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -3048,7 +3049,7 @@ function appendGovernanceDecision(input: {
 
 /** Lo que Janus todavía no sabe hacer, dicho en claro. `chat: true` avisa a la pantalla: con Internet lo contesta conversando. */
 const UNSUPPORTED_REPLY = 'Eso no te lo puedo hacer ahora mismo. Pídemelo de otra forma o dime qué necesitas y busco cómo ayudarte.';
-const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para noticias, traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
+const NEEDS_MODEL_REPLY = 'Eso todavía no lo sé hacer solo. Para traducir, redactar o preguntarme cualquier cosa, conecta «Conversación libre» en ☰ → Conexiones.';
 
 /** «Actualízate»: por voz o por escrito, sin abrir Termux. */
 function updateSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
@@ -3064,7 +3065,7 @@ function updateSteps(command: string, runId: string, principal: AuthorityPrincip
 
 function demoSteps(command: string): JanusStep[] {
   // Saludo sin modelo de conversación: respuesta fija y cierta, no un error de herramientas.
-  if (/^[¿¡\s]*(?:hola|buenas|buenos d[ií]as|buenas (?:tardes|noches))(?:[\s,]+janus)?[\s!.?]*$/i.test(command)) {
+  if (/^[¿¡\s]*(?:(?:hola|oye|hey)[\s,]+)?(?:janus[\s,]+)?(?:hola|buenas|buenos d[ií]as|buenas (?:tardes|noches))(?:[\s,]+janus)?[\s!.?]*$/i.test(command)) {
     const preview = 'Hola, Jean. Aquí estoy. ¿Qué necesitas?';
     return [{ id: 'greeting', label: 'Saludo', run: async ({ emit, checkpoint }) => { await checkpoint(); await emit('artifact.updated', preview, { preview, direct: true, chat: true }); } }];
   }
@@ -3152,6 +3153,10 @@ function selfSteps(command: string, runId: string, principal: AuthorityPrincipal
         : `${nl ? 'Wacht op je goedkeuring' : 'Espera tu visto bueno'}:\n${pending.slice(0, 8).map((item) => `· ${item.label}`).join('\n')}\n${nl ? 'Open «Jouw goedkeuring» om te beslissen.' : 'Se decide en «Tu visto bueno».'}`;
   } else if (/^(?:me dices |dime )?(?:que|la) hora (?:es|son)?$|^hoe laat is het$/.test(text)) reply = text.startsWith('hoe') ? `Het is ${show({ hour: '2-digit', minute: '2-digit' }, true)}.` : `Son las ${show({ hour: '2-digit', minute: '2-digit' }, false)}.`;
   else if (/^(?:que (?:dia|fecha)|a (?:que|cuanto)) (?:es|estamos)(?: hoy)?$|^welke dag is het(?: vandaag)?$/.test(text)) { const nl = text.startsWith('welke'); reply = `${nl ? 'Vandaag is het' : 'Hoy es'} ${show({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, nl)}.`; }
+  else if (/^(?:dime )?cuanto (?:tiempo )?(?:falta|queda) para las? /.test(text)) {
+    const here = localDateTime(now.toISOString(), timeZone), target = parseReminderIntent(`pon una alarma ${text.replace(/^.*? para (?=las? )/, 'a ')}`, { today: here.date, time: here.time });
+    if (target?.type === 'create') { const left = Math.round((Date.parse(`${target.date}T${target.time}:00Z`) - Date.parse(`${here.date}T${here.time}:00Z`)) / 60_000), hours = Math.floor(left / 60), minutes = left % 60; reply = `Faltan ${[hours ? `${hours} ${hours === 1 ? 'hora' : 'horas'}` : '', minutes ? `${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}` : ''].filter(Boolean).join(' y ')} para las ${target.time}.`; }
+  }
   else if (/^(?:como estas|que tal(?: estas)?)$/.test(text)) reply = 'Aquí estoy, en marcha. ¿Qué necesitas?';
   else if (/^(?:quien eres|que puedes hacer|que sabes hacer|en que me (?:puedes )?ayudas?|en que puedes ayudarme)$/.test(text)) {
     reply = 'Soy Janus, tu asistente. Puedo decirte lo que tienes hoy, apuntar recordatorios, leer tus correos importantes, avisarte de los pagos, contarte el tiempo y avisarte del viento, proponerte planes con tu hija, buscar ofertas, revisar y cambiar tus webs con tu visto bueno, publicar en tus redes conectadas, leer tus archivos y manejar tu casa cuando esté conectada.';
@@ -3215,11 +3220,16 @@ function socialSteps(command: string, runId: string, principal: AuthorityPrincip
   } }];
 }
 
+/** Los avisos previos cuelgan de su recordatorio: `ag_….m120` es el de dos horas antes. */
+const LEAD_ID = /\.m\d+$/;
+const leadWhen = (minutes: number): string => { const [count, one, many] = minutes % 1440 === 0 ? [minutes / 1440, 'un día', 'días'] as const : minutes % 60 === 0 ? [minutes / 60, 'una hora', 'horas'] as const : [minutes, 'un minuto', 'minutos'] as const; return count === 1 ? one : `${count} ${many}`; };
+const leadName = (minutes: number): string => minutes === 1440 ? 'Mañana' : `En ${leadWhen(minutes)}`;
 function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincipal, now: { date: string; time: string }, withCalendars = false): string {
   requireAgendaOwner(principal);
   const pending = () => agendaForOwner(store.listWorkAgendaItems(principal.id).map(agendaOpen), principal.id)
     .filter((item) => item.kind === 'reminder' && !item.done);
   if (intent.type === 'incomplete') {
+    if (intent.reason === 'month-day') return '¿Qué día del mes? Por ejemplo: «recuérdame el día 1 de cada mes pagar el seguro».';
     if (intent.reason === 'past') return 'Esa hora ya pasó. Dime otra fecha u hora y lo apunto.';
     return intent.reason === 'when' ? '¿Para cuándo? Dímelo con día u hora, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».'
       : '¿Qué quieres que te recuerde? Dímelo completo, por ejemplo: «recuérdame mañana a las 9 llamar al gestor».';
@@ -3243,11 +3253,28 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
     return items.slice(0, 12).map((item) => `• ${item.late ? 'Atrasado, ' : ''}${reminderWhen(item.date, item.time, now.date)}: ${item.text}`).join('\n')
       + (items.length > 12 ? `\n…y ${items.length - 12} más.` : '') + tail;
   }
+  if (intent.type === 'move') {
+    const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const found = pending().filter((item) => !LEAD_ID.test(item.id) && plain(item.text).includes(plain(intent.query)));
+    if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
+    if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más palabras.`;
+    const item = found[0]!, date = intent.date ?? item.date, time = intent.time ?? item.time ?? '09:00', at = new Date().toISOString();
+    if (`${date} ${time}` <= `${now.date} ${now.time}`) return 'Esa hora ya pasó. Dime otra fecha u hora y lo cambio.';
+    store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({ ...item, date, time, ...(item.repeat === 'monthly' && intent.date ? { repeatDay: Number(date.slice(8)) } : {}), updatedAt: at })));
+    for (const lead of store.listWorkAgendaItems(principal.id).map(agendaOpen).filter((one) => one.id.startsWith(`${item.id}.m`))) {
+      const before = leadTime(date, time, Number(lead.id.slice(item.id.length + 2)));
+      store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({ ...lead, ...before, done: `${before.date} ${before.time}` <= `${now.date} ${now.time}`, updatedAt: at })));
+    }
+    calendarChanged();
+    return `Cambiado: «${item.text}», ${reminderWhen(date, time, now.date)}.`;
+  }
   if (intent.type === 'complete') {
     const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const found = pending().filter((item) => plain(item.text).includes(plain(intent.query)));
+    const match = pending().filter((item) => plain(item.text).includes(plain(intent.query))), main = match.filter((item) => !LEAD_ID.test(item.id)), found = main.length ? main : match;
     if (!found.length) return `No encuentro un recordatorio pendiente con «${intent.query}».`;
     if (found.length > 1) return `Hay ${found.length} que coinciden: ${found.slice(0, 5).map((item) => `«${item.text}» (${reminderWhen(item.date, item.time, now.date)})`).join(', ')}. Dime cuál con más detalle.`;
+    // Sus avisos previos se van con él.
+    for (const lead of store.listWorkAgendaItems(principal.id)) if (lead.id.startsWith(`${found[0]!.id}.m`)) store.deleteWorkAgendaItem(lead.id, principal.id);
     if (intent.remove) store.deleteWorkAgendaItem(found[0]!.id, principal.id);
     else store.upsertWorkAgendaItem(agendaSeal({ ...found[0]!, done: true, updatedAt: new Date().toISOString() }));
     calendarChanged();
@@ -3256,18 +3283,26 @@ function applyReminderIntent(intent: ReminderIntent, principal: AuthorityPrincip
   const forKid = intent.audience !== 'self';
   if (forKid && principal.role !== 'founder_director') return 'Solo su tutor puede añadir algo a la agenda de Kendra.';
   if (forKid && intent.repeat) return 'En la agenda de Kendra todavía no puedo repetir avisos. Dime una fecha concreta y lo apunto.';
+  const warned: number[] = [];
   if (intent.audience !== 'kid') {
-    if (store.listWorkAgendaItems(principal.id).length >= WORK_AGENDA_MAX_ITEMS) return 'Tu agenda está llena. Quita algo antiguo y lo apunto.';
+    if (store.listWorkAgendaItems(principal.id).length + (intent.leads?.length ?? 0) >= WORK_AGENDA_MAX_ITEMS) return 'Tu agenda está llena. Quita algo antiguo y lo apunto.';
     const at = new Date().toISOString();
+    const id = `ag_${randomUUID()}`;
+    if (intent.leads && !intent.repeat) for (const minutes of intent.leads) {
+      const lead = leadTime(intent.date, intent.time, minutes); if (`${lead.date} ${lead.time}` <= `${now.date} ${now.time}`) continue;
+      store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({ id: `${id}.m${minutes}`, principalId: principal.id, kind: 'reminder', visibility: 'private', ...lead, text: `${leadName(minutes)}: ${intent.text}`.slice(0, 480), ...(timeZone ? { timeZone } : {}), done: false, createdAt: at, updatedAt: at })));
+      warned.push(minutes);
+    }
     store.upsertWorkAgendaItem(agendaSeal(validateWorkAgendaItem({
-      id: `ag_${randomUUID()}`, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
-      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), done: false, createdAt: at, updatedAt: at,
+      id, principalId: principal.id, kind: 'reminder', visibility: 'private', date: intent.date, time: intent.time,
+      text: intent.text, ...(timeZone ? { timeZone } : {}), ...(intent.repeat ? { repeat: intent.repeat } : {}), ...(intent.repeatDay ? { repeatDay: intent.repeatDay } : {}), done: false, createdAt: at, updatedAt: at,
     }))); calendarChanged();
   }
   if (forKid) handleKidRoute.addTutorAgendaItem({ title: intent.text.slice(0, 80), date: intent.date, time: intent.time, kind: 'recordatorio' });
   const where = { self: '', kid: ' en la agenda de Kendra', both: ' en tu agenda y en la de Kendra' }[intent.audience];
-  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : '';
+  const repeat = intent.repeat === 'daily' ? 'todos los días, empezando ' : intent.repeat === 'weekly' ? 'cada semana, empezando ' : intent.repeat === 'monthly' ? 'cada mes, empezando ' : '';
   return `Apuntado${where}: «${intent.text}», ${repeat}${reminderWhen(intent.date, intent.time, now.date)}.`
+    + (intent.leads ? intent.repeat ? ' En lo que se repite todavía no puedo avisarte antes.' : warned.length ? ` Te aviso también ${warned.map((one) => `${leadWhen(one)} antes`).join(' y ')}${warned.length < intent.leads.length ? '; lo demás ya habría pasado' : ''}.` : ' El aviso previo ya habría pasado.' : '')
     + (intent.assumedTime ? ' La hora la he supuesto; si no es esa, dímelo.' : '')
     + (intent.audience !== 'kid' && principal.role === 'founder_director' && calendars.sources().includes('iphone') ? ' También te avisará el iPhone.'
       : intent.audience !== 'kid' && !(pushKeys && store.listPushSubscriptions(principal.id).length) ? ' Te avisaré con la app abierta; para recibirlo con la app cerrada, activa los avisos en ☰ → Recordatorios.' : '');
@@ -3404,7 +3439,9 @@ async function runHomeOrder(order: HomeOrder): Promise<{ message: string; camera
 }
 
 /** Lo que Janus sabe cumplir a su hora: una pieza por asunto. Nada que envíe, pague, borre o publique. */
+const info = new InfoRuntime();
 const scheduledRunners: ScheduledRunner[] = [
+  { id: 'info', can: (order, asked) => asked && info.intent(order) !== null, run: async (order) => ({ ok: true, text: await info.answer(info.intent(order)!) }) },
   { id: 'home',
     can: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()); return !home || home.type === 'status' || home.type === 'camera' ? false : home.type === 'ask' ? home.message : home.type === 'unconnected' ? home.what === 'tv' ? 'Para programar la tele primero hay que conectarla en ☰ → Conexiones.' : 'Para programar la casa primero hay que conectar tus aparatos en ☰ → Conexiones.' : true; },
     note: (order) => { const home = new HomeTalk().parse('scheduled', order, homeHub.things()), on = home?.type === 'devices' ? home.actions.filter((item) => item.cmd !== 'off').map((item) => item.deviceId) : []; return homeHub.things().some((thing) => thing.kind === 'heater' && on.includes(thing.id)) ? 'Ojo: el calefactor se encenderá aunque no haya nadie en casa.' : undefined; },
@@ -3477,6 +3514,12 @@ function deskSteps(command: string, runId: string, principal: AuthorityPrincipal
         : await desk.answer(intent).catch((error: unknown) => (error instanceof Error ? error.message : 'No pude mirarlo ahora.'));
     await emit('artifact.updated', reply, { preview: reply, direct: true });
   } }];
+}
+
+/** Datos públicos del día, con su fuente. No tocan nada del dueño. A una niña no se le leen titulares. */
+function infoSteps(command: string, runId: string): JanusStep[] | null {
+  const intent = info.intent(command); if (!intent) return null;
+  return [{ id: 'info', label: 'Informaciones', run: async ({ emit, checkpoint }) => { await checkpoint(); const reply = intent.type === 'news' && runLearners.has(runId) ? 'Las noticias es mejor verlas con un adulto.' : await info.answer(intent); await emit('artifact.updated', reply, { preview: reply, direct: true }); } }];
 }
 
 /** Órdenes con hora: «todas las noches a las 11 apaga las luces». Solo el dueño las pone, las ve o las quita. */
@@ -4215,6 +4258,7 @@ function startRun(
           ?? selfSteps(said, runId, who)
           ?? errandSteps(said, runId, who, true)
           ?? deskSteps(said, runId, who, false)
+          ?? infoSteps(said, runId)
           ?? scheduledSteps(said, runId, who)
           ?? paymentSteps(said, runId, who)
           ?? dailySteps(said, runId, who)
@@ -8746,7 +8790,7 @@ const server = createServer(async (request, response) => {
       if (!existing && (text('kind') ?? 'reminder') === 'reminder' && /^\s*recu[eé]rd/i.test(text('text') ?? '')) {
         const local = localDateTime(now, timeZone);
         const phrase = parseReminderIntent(text('text')!, { today: local.date, time: local.time });
-        if (phrase?.type === 'create') Object.assign(body, { text: phrase.text, date: phrase.date, time: phrase.time, ...(phrase.repeat ? { repeat: phrase.repeat } : {}) });
+        if (phrase?.type === 'create') Object.assign(body, { text: phrase.text, date: phrase.date, time: phrase.time, ...(phrase.repeat ? { repeat: phrase.repeat } : {}), ...(phrase.repeatDay ? { repeatDay: phrase.repeatDay } : {}) });
       }
       const time = body.time === null ? '' : text('time') ?? existing?.time ?? '';
       const endTime = body.endTime === null ? '' : text('endTime') ?? existing?.endTime ?? '';
@@ -8764,6 +8808,7 @@ const server = createServer(async (request, response) => {
           ...(projectId ? { projectId } : {}),
           ...((text('timeZone') ?? existing?.timeZone) ? { timeZone: text('timeZone') ?? existing?.timeZone } : {}),
           ...((body.repeat === null ? undefined : text('repeat') ?? existing?.repeat) ? { repeat: (text('repeat') ?? existing?.repeat) as WorkAgendaItem['repeat'] } : {}),
+          ...(typeof body.repeatDay === 'number' ? { repeatDay: body.repeatDay } : !text('date') && existing?.repeatDay ? { repeatDay: existing.repeatDay } : {}),
           done: typeof body.done === 'boolean' ? body.done : existing?.done ?? false,
           createdAt: existing?.createdAt ?? now,
           updatedAt: now,
