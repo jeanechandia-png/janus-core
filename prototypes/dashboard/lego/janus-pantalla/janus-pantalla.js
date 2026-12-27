@@ -37,7 +37,7 @@ PANT.encoge = (k) => { const c = parseFloat(getComputedStyle(document.getElement
 const PATRON = 1156.45; // ancho real de «Por aprobar Solicitudes» en Inter 800 a 100 px
 const FAMILIAS = [['b', '.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-more>summary'], ['q', '.jh-quick button'], ['m', '.jh-more-list>.jh-cta:not(.pt-piel)'], ['p', '.jh-more-list>.pt-piel']];
 /* Se repasa tras cada repintado, al girar el teléfono, al abrir «Más» y cuando la letra termina de cargar. */
-{ let q = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); }); };
+{ let q = 0, z = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); if (PANT.pagina) { PANT.pagina(); clearTimeout(z); z = setTimeout(() => PANT.pagina(), 260); /* cuando iconos y letra ya tienen su tamaño */ } }); };
   const arranca = () => { const r = document.querySelector('#app') || document.body; new MutationObserver(pide).observe(r, { childList: true, subtree: true, characterData: true }); pide(); };
   if (document.body && document.querySelector('#app')) arranca(); else document.addEventListener('DOMContentLoaded', arranca);
   window.addEventListener('resize', pide); window.addEventListener('pageshow', pide); document.addEventListener('toggle', () => PANT.ajusta(), true); /* al momento: «Más» nunca se ve un instante con la letra fuera */ if (document.fonts) { document.fonts.ready.then(pide); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', pide); } }

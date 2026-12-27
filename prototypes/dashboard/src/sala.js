@@ -15,11 +15,13 @@ function stateBlock(big) {
   return '<div class="jst ' + (big ? 'big' : '') + '"><i class="jdot"></i><div><b class="' + (big ? 'serif gld' : '') + '">' + s[0] + '</b><div class="dim">' + s[1] + '</div></div></div>';
 }
 
-const meMsg = (m) => '<div class="msg me"><div class="bub">' + attMsg(m) + esc(m.t) + '</div><small class="mono">' + m.at + (m.v ? ' · 🎙' : '') + '</small></div>';
+/** Lo que se lee en el chat, sin líneas vacías: cada párrafo es un bloque y su separación la pone la hoja de estilo. */
+const chatTxt = (t) => (!PANT.una() ? esc(t) : String(t).trim().split(/\n[ \t]*\n\s*/).map((x) => '<span class="pf">' + esc(x.replace(/^[ \t]*[-*•][ \t]+/gm, '• ')) + '</span>').join(''));
+const meMsg = (m) => '<div class="msg me"><div class="bub">' + attMsg(m) + chatTxt(m.t) + '</div><small class="mono">' + m.at + (m.v ? ' · 🎙' : '') + '</small></div>';
 const hasSession = () => { try { return !!sessionStorage.getItem('janus.founder.session'); } catch (_) { return false; } };
 /** Fuentes leídas en Internet para esa respuesta: solo https. */
 const srcMsg = (m) => (m.src && m.src.length ? '<div class="apb">' + m.src.filter((s) => /^https:\/\//.test(s.url)).map((s) => '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc((s.title || s.url).slice(0, 48)) + '</a>').join('') + '</div>' : '');
-const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : esc(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + srcMsg(m) + (m.entry && !hasSession() ? '<div class="apb"><button type="button" class="b3d jh-cta" data-founder-inline>' + (escNl() ? 'Inloggen' : 'Identificarme') + '</button></div>' : '') + '</div><small class="mono">' + m.at + (isPhone() && m.via && m.via !== 'simulado' ? '' : ' · Janus · ' + esc(m.via || 'simulado')) + '</small></div>';
+const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : chatTxt(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + srcMsg(m) + (m.entry && !hasSession() ? '<div class="apb"><button type="button" class="b3d jh-cta" data-founder-inline>' + (escNl() ? 'Inloggen' : 'Identificarme') + '</button></div>' : '') + '</div><small class="mono"' + (PANT.una() && m.via ? ' title="' + esc(m.via) + '"' : '') + '>' + m.at + ((isPhone() || PANT.una()) && m.via && m.via !== 'simulado' ? '' : ' · Janus · ' + esc(m.via || 'simulado')) + '</small></div>';
 
 /* ---- Respuesta con fuentes citadas (EJEMPLO) ----
  * El verificador es el REAL del núcleo (packages/orchestrator/src/cited-answer.ts, empaquetado en vendor/cited-answer.js):

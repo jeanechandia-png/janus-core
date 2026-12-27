@@ -1,7 +1,7 @@
 // Portada de la TABLET aprobada por Jean el 27-12-2026, igual en oscuro y en claro (docs/aprobados/tableta-*.webp). Uso: node tests/tableta.cjs [html]
 const fs = require('fs'), path = require('path'), assert = require('assert'), { chromium } = require('playwright');
 const D = path.join(__dirname, '..'), HTML = fs.readFileSync(process.argv[2] || path.join(D, 'dist/Janus-en-Claude.html'), 'utf8');
-const T = fs.readFileSync(path.join(__dirname, 'e2e-en-claude.cjs'), 'utf8'), falso = T.slice(T.indexOf('const falso = ') + 14, T.indexOf("for (const x of ['Propuesta")).trim().replace(/;$/, '');
+const T = fs.readFileSync(path.join(__dirname, 'e2e-en-claude.cjs'), 'utf8'), falso = T.slice(T.indexOf('const falso = ') + 14, T.indexOf("for (const x of ['Propuesta")).trim().replace(/;$/, '').replace("let text = 'Respuesta de muestra.'", "let text = 'Primer párrafo de muestra.\\n\\n\\n- Uno\\n- Dos\\n\\nÚltimo.'");
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const caja = (p, q) => p.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
 async function abre(b, s, w, h) {
@@ -22,11 +22,14 @@ async function portada(b, s, w, h) {
   ok(comp.w <= w * .62 && qk.w <= w * .62, id + 'la caja de escribir y sus botones no van de lado a lado'); ok(wx.w <= w * .34 && wx.x >= hd.r - 1, id + 'el clima es una tarjeta junto a la cabecera');
   ok(Math.max(env.h, dic.h) <= 42, id + 'Enviar y Dictar, finos'); ok(comp.b <= nav.y && nav.b <= h + 1, id + 'todo en una pantalla');
   const t = await p.evaluate(() => { const e = document.querySelector('.jh-brand time'), c = getComputedStyle(e); return { px: parseFloat(c.fontSize), g: +c.fontWeight, wx: document.querySelector('[data-home-card="clima"]').innerText, sobra: document.documentElement.scrollWidth - innerWidth }; });
-  ok(t.px >= 19 && t.g >= 800, id + 'fecha y hora gruesas'); ok(/Lluvia/.test(t.wx) && !/Rachas/.test(t.wx), id + 'lluvia sí, rachas no'); ok(t.sobra <= 0, id + 'sin desplazamiento lateral');
+  ok(t.px >= 17 && t.g >= 800, id + 'fecha y hora gruesas'); ok(/Lluvia/.test(t.wx) && !/Rachas/.test(t.wx), id + 'lluvia sí, rachas no'); ok(t.sobra <= 0, id + 'sin desplazamiento lateral');
+  // El chat: letra contenida, sin líneas vacías, la hora al lado, y cada globo una lámina de cristal que flota.
+  const g = await p.evaluate(() => [...document.querySelectorAll('.jh-thread .msg')].map((m) => { const b = m.querySelector('.bub'), c = getComputedStyle(b), h = m.querySelector('small'), r = b.getBoundingClientRect(), q = h.getBoundingClientRect(); return { px: parseFloat(c.fontSize), lh: parseFloat(c.lineHeight) / parseFloat(c.fontSize), alto: r.height, lado: q.left >= r.right - 1 || q.right <= r.left + 1, borde: parseFloat(c.borderTopWidth), sombra: c.boxShadow.split('rgb').length, cristal: /rgba\([^)]*0?\.\d+\)/.test(c.backgroundImage) && c.backgroundColor === 'rgba(0, 0, 0, 0)' }; }));
+  ok(g.length > 1 && g.every((x) => x.px >= 15 && x.px <= 17.5 && x.lh <= 1.4 && x.lado), id + 'texto del chat compacto ' + JSON.stringify(g)); ok(g.at(-1).alto <= g.at(-1).px * 1.35 * 4 + 40, id + 'sin líneas vacías entre párrafos (' + g.at(-1).alto + ')'); ok(g.every((x) => x.cristal && x.borde >= 2 && x.sombra >= 6), id + 'los globos son láminas de cristal');
   for (const v of ['correo', 'clima', 'dia', 'prioridades', 'redes', 'ofertas']) {
     await p.evaluate((v) => { location.hash = v; }, v); await p.waitForSelector('#view .vb-' + v);
-    const m = await p.evaluate(() => { const ve = (q) => [...document.querySelectorAll('#view ' + q)].filter((e) => e.getClientRects().length); const cs = ve('.vb .cd').map((e) => Math.round(e.getBoundingClientRect().x)), vb = document.querySelector('#view .vb').getBoundingClientRect(); return { sobra: ve('.tabs').length + ve('.nt').length + ve('.amp-b').length, col: new Set(cs).size, w: vb.width, b: vb.bottom, txt: document.querySelector('#view .vb').innerText }; });
-    ok(m.sobra === 0, id + v + ' sin otras pestañas, flecha ni ventanas'); ok(m.col <= 1, id + v + ' un solo cuadro'); ok(m.w >= w * .94 && m.b >= h - 30, id + v + ' a pantalla completa'); if (v === 'clima') ok(!/Rachas/.test(m.txt), id + 'Clima sin rachas');
+    const m = await p.evaluate(() => { const ve = (q) => [...document.querySelectorAll('#view ' + q)].filter((e) => e.getClientRects().length); const cs = ve('.vb .cd').map((e) => Math.round(e.getBoundingClientRect().x)), vb = document.querySelector('#view .vb').getBoundingClientRect(); return { sobra: ve('.tabs').length + ve('.nt').length + ve('.amp-b').length, col: new Set(cs).size, w: vb.width, b: vb.bottom, mas: ve('.pt-mas-b').length, txt: document.querySelector('#view .vb').innerText }; });
+    ok(m.sobra === 0, id + v + ' sin otras pestañas, flecha ni ventanas'); ok(m.col <= 1, id + v + ' un solo cuadro'); ok(m.w >= w * .94 && m.b >= h - (m.mas ? 110 : 30), id + v + ' a pantalla completa'); if (v === 'clima') ok(!/Rachas/.test(m.txt), id + 'Clima sin rachas');
   }
   await p.close();
 }

@@ -17,8 +17,8 @@ html,body,.stage,.stage *,#pt-patron{-webkit-text-size-adjust:var(--pt-letra,100
   box-shadow:inset 0 0 0 1px var(--mt-in),inset 0 3px 3px var(--mt-lit),0 0 0 1.5px var(--mt-out),0 7px 0 -1px var(--canto),0 8.5px 0 -.5px var(--mt-out),0 20px 22px -6px var(--mt-drop)!important}
 #view .vh>.bb.m{flex:none;order:2;margin-inline-start:auto;width:38px;height:38px;display:grid;place-items:center}#view .vh>.bb.m :is(img,.jiw,svg){width:38px!important;height:38px!important;margin:0!important}
 #view .vh>h1.vt.vt{order:3;flex:0 1 auto;min-width:0;margin:0;font-size:22px!important}
-/* Solo se desplaza el contenido; la cabecera queda quieta. */
-#view .vb.vb:not(.vb-trabajo){flex:1 1 0;display:flex!important;flex-direction:column;gap:22px;min-height:0;height:auto!important;padding:20px 12px calc(env(safe-area-inset-bottom) + 24px)!important;margin:0 -12px!important;overflow:hidden auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Una sola vista: nada se desplaza. Lo que no cabe va a otra pantalla entera (paginas.js). */
+#view .vb.vb:not(.vb-trabajo){flex:1 1 0;display:flex!important;flex-direction:column;gap:22px;min-height:0;height:auto!important;padding:20px 12px calc(env(safe-area-inset-bottom) + 24px)!important;margin:0 -12px!important;overflow:hidden!important}
 #view .vb:not(.vb-trabajo)>.col3,#view .vb>.top{display:contents!important}
 #view .vb.vb:not(.vb-trabajo) .cd:not(.amp-open){flex:none;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;padding:14px!important;overflow:visible!important;border:4px solid transparent!important;border-radius:22px!important;background:linear-gradient(165deg,#34323a,#1d1c23 45%,#121117) padding-box,var(--mt) border-box!important;
   box-shadow:inset 0 0 0 1px var(--mt-in),inset 0 3px 3px var(--mt-lit),inset 0 -10px 18px #00000030,0 0 0 1.5px var(--mt-out),0 8px 0 -1px var(--canto),0 9.5px 0 -.5px var(--mt-out),0 24px 28px -6px var(--mt-drop),0 0 34px -4px var(--halo)!important}
@@ -89,3 +89,46 @@ html,body,.stage,.stage *,#pt-patron{-webkit-text-size-adjust:var(--pt-letra,100
 #view .vb .cd.pt-vacia:only-child>.lb{position:static!important}#view .vb .cd.pt-vacia:only-child>.lb::after,#view .vb .cd.pt-vacia:only-child>.lb::before{display:none!important}
 #view .vb .cd.pt-vacia:only-child>.lb .bb{position:static!important;flex:none;margin:0!important;transform:none!important}#view .vb .cd.pt-vacia:only-child>.lb .bb .jiw{display:block}
 #view .vb .cd .rp-row .bb.s,#view .vb .cd .ec-l .bb.s{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;margin:0}#view .vb .cd .rp-row .bb.s :is(img.ji3,.jiw,svg){width:36px!important;height:36px!important;margin:0!important;vertical-align:middle}
+/* Párrafos del chat: medio renglón de aire, nunca una línea vacía. */
+.msg .bub .pf{display:block}.msg .bub .pf+.pf{margin-top:.4em}
+/* ---- Páginas: «Más» abre la siguiente pantalla entera ---- */
+#view .pt-fuera.pt-fuera.pt-fuera.pt-fuera{display:none!important}#view .pt-tramo{overflow:hidden!important;padding-block:0!important;max-height:none!important;min-height:0!important}
+#view .pt-sig{display:none}#view.pt-varias:not(.pt-ultima) .pt-sig{flex:none;display:flex;justify-content:center;position:relative;z-index:6;padding:2px 12px calc(env(safe-area-inset-bottom) + 18px)}
+#view.pt-varias:not(.pt-ultima) .vb.vb:not(.vb-trabajo){padding-bottom:20px!important}
+#view.pt-varias .vb:not(.vb-trabajo) .cd:not(.pt-fuera){flex:0 0 auto!important}
+.pt-mas-b{box-sizing:border-box;min-width:min(62vw,260px);min-height:50px;padding:4px 26px 7px;border:2.5px solid transparent;border-radius:15px;color:#fff;font:800 18px/1.2 Inter,system-ui,sans-serif;text-shadow:0 1px 0 #00164f,0 2px 3px #000c;cursor:pointer;touch-action:manipulation;
+  background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#ffffff4d 0,#ffffff14 38%,#fff0 46%) padding-box,radial-gradient(75% 46% at 50% 106%,#7df0ff 0,#2fb4ffb8 34%,#2fb4ff00 78%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box;
+  box-shadow:inset 0 1px 1px #ffffffd9,inset 0 0 0 1px #00103c99,inset 0 -3px 6px #00103c70,0 0 0 1px var(--pt-filo,#1a0f00),0 2px 0 var(--w1),0 4px 0 var(--w2),0 5px 0 var(--w3),0 6px 0 var(--w4),0 7px 0 1px var(--pt-filo,#050300),0 14px 16px -2px var(--mt-drop)}
+.pt-mas-b:active{transform:translateY(4px);filter:brightness(.92)}
+#view .vh>.back[data-pt-atras]{font-size:0!important}#view .vh>.back[data-pt-atras]::after{content:attr(data-pt-atras);font-size:14.5px}
+/* Teléfono tumbado: «Más» sube a la cabecera y todo el alto queda para el contenido. */
+@media (max-height:31.25em){#view .vh.vh{min-height:52px;padding-block:4px!important}#view .vb.vb:not(.vb-trabajo){padding:14px 12px calc(env(safe-area-inset-bottom) + 16px)!important}#view.pt-varias:not(.pt-ultima) .pt-sig{position:absolute;top:calc(env(safe-area-inset-top) + 18px);right:28px;padding:0}#view.pt-varias:not(.pt-ultima) .vh.vh{padding-inline-end:142px!important}.pt-mas-b{min-width:112px;min-height:38px;padding:2px 14px 4px;font-size:16px}
+  #view .vb .cd.pt-vacia.pt-vacia:only-child{display:flex!important;flex-flow:row!important;align-items:center;justify-content:center;gap:34px}#view .vb .cd.pt-vacia.pt-vacia:only-child>.lb{flex:none;margin:0!important}#view .vb .cd.pt-vacia.pt-vacia:only-child>.lb .bb{width:min(44dvh,170px);height:min(44dvh,170px)}#view .vb .cd.pt-vacia.pt-vacia:only-child>.pb{flex:0 1 auto;margin:0;padding:0}
+  #view .vb.vb:not(.vb-trabajo) .cd:not(.amp-open){padding:10px 14px!important}}
+/* ---- Portada del teléfono tumbado: una sola vista. Cabeza y atajos a la izquierda, clima a la derecha, ocho botones y la barra. ---- */
+@media (max-height:31.25em){
+  .stage.janus-home-layout.janus-home-layout{overflow:hidden!important}
+  .jh-shell.jh-shell.jh-shell.jh-shell{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) clamp(196px,29vw,270px);gap:14px 14px;height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden;padding:6px max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+  .jh-shell.jh-shell.jh-shell>:is(.jh-header,.jh-nav,.jh-bar){grid-column:1/-1;margin-block:0}
+  .jh-shell.jh-shell.jh-shell>.jh-header{flex-wrap:nowrap;padding-block:3px 7px;min-height:0}.jh-shell .jh-header .jh-logo.jh-logo{width:40px;height:40px;inline-size:40px;block-size:40px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{flex-wrap:nowrap;gap:8px}.jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){box-sizing:border-box;width:clamp(68px,10.5vw,92px);min-height:42px;height:42px;padding:1px 2px 3px}
+  .jh-shell.jh-shell.jh-shell>.jh-hero{grid-column:1;grid-row:2;min-width:0;min-height:0;display:flex!important;flex-direction:column;gap:6px;padding:5px 11px 8px;overflow:visible}
+  .jh-shell.jh-shell .jh-hero .jh-presence.jh-presence{flex:1 1 0;min-height:0;container-type:size}.jh-shell.jh-shell .jh-hero .jh-presence .jh-robot.jh-robot{width:min(100cqh,34cqw);height:auto}
+  .jh-shell.jh-shell .jh-hero .jh-chat{flex:none;margin:0}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{min-height:40px;height:40px;flex-direction:row;gap:3px;font-size:calc(clamp(11.5px,1.75vw,14px)*var(--fit-q,1))}.jh-shell.jh-shell .jh-quick.jh-quick button .jh-icon{width:22px;height:22px}
+  .jh-shell.jh-shell.jh-shell>.jh-cards{grid-column:2;grid-row:2;display:flex;min-width:0;min-height:0;margin:0}.jh-shell.jh-shell .jh-cards>.jh-card.jh-card{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column}
+  .jh-shell.jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3px 9px 5px}
+  .jh-shell.jh-shell.jh-shell>.jh-cards{align-self:stretch;height:100%}.jh-shell.jh-shell .jh-cards>.jh-card[data-home-card="clima"].jh-card.jh-card{align-self:stretch;height:100%;box-sizing:border-box;justify-content:center;background:var(--jh-surface) padding-box,var(--mt) border-box}
+  .jh-shell.jh-shell .jh-card[data-home-card="clima"]>header{display:none}
+  .jh-shell .jh-wx.jh-wx.jh-wx{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 8px}.jh-shell .jh-wx.jh-wx .wx-now{grid-column:1/-1;justify-content:center}.jh-shell .jh-wx.jh-wx .wx-now p small{display:none}.jh-shell .jh-wx.jh-wx .jh-wind{display:none}
+  .jh-shell .jh-wx.jh-wx .wx-next{grid-column:1/-1;display:flex;justify-content:space-around;gap:2px;border:0;padding:0}.jh-shell .jh-wx.jh-wx .wx-next>span{display:flex;flex-direction:column;align-items:center;gap:0;font-size:13px}.jh-shell .jh-wx.jh-wx .wx-next :is(b,small){font-size:13px}
+  .jh-shell.jh-shell .jh-wx.jh-wx .wx-air.wx-air{grid-column:1/-1;grid-row:3;margin:0;justify-self:center;font-size:14px}
+  .jh-shell.jh-shell.jh-shell>.jh-nav.jh-nav{padding:0 0 4px;gap:9px}.jh-shell.jh-shell.jh-shell .jh-nav :is(.jh-cta,.jh-more>summary):not(.off){min-height:44px;height:44px}
+  .jh-shell.jh-shell>.jh-bar{position:static;margin-inline:0;width:auto;min-width:0}
+}
+/* Oraciones: la lista en su pantalla y cada oración en la suya. */
+#view .ora-2{display:contents!important}#view .ora-2>div{display:contents}
+
+/* En pantallas repartidas, lo que hay empieza arriba: sin hueco en medio. */
+#view.pt-varias .vb .cd>.pb.pb{justify-content:flex-start!important}
+/* Ya repartido: el último cuadro de la pantalla llega hasta abajo. */
+#view.pt-lista .vb .cd.cd.pt-ult{flex:1 0 auto!important}

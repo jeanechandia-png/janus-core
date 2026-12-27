@@ -1,3 +1,15 @@
+## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
+
+**Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.1.0)
+- `paginas.js`: cada pestaña se reparte en pantallas completas, midiendo de verdad. Ninguna fila ni cuadro se parte. «Más» avanza; «← Atrás», el de la pantalla o el del aparato, vuelve. Vale para teléfono, teléfono tumbado, tablet y computador. Solo la conversación con Janus se mueve por dentro.
+- Teléfono tumbado: la portada cabe entera.
+- Chat: párrafos juntos, letra contenida, hora al lado del globo y globos de cristal con brillo, canto y sombra, en oscuro y claro.
+**(b) Verificado:** `una-vista` en nueve tamaños (con 22 correos y un correo de 40 párrafos), `tableta`, `una-pestana`, `letra-grande`, `e2e-en-claude`. La app de Kendra, igual que antes.
+**No comprobado:** Samsung y iPhone reales.
+**Incidencias y diseños rechazados:** en la biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md`. Leerlo antes de diseñar; añadir ahí cada rechazo nuevo.
+**(c) Siguiente:** unir a `main` con el visto bueno del Founder.
+
 ## 27-dic-2026 · Portada de la tablet APROBADA, en oscuro y en claro
 
 **Orden Founder (27-dic):** «Esta es la versión aprobada. Regístrala igual en oscuro y en fondo claro.» Referencia: `prototypes/dashboard/docs/aprobados/tableta-oscuro.webp` y `tableta-claro.webp`. **No cambiarla sin orden suya**; la guarda `tests/tableta.cjs`. La del teléfono está aprobada aparte y no se toca al trabajar en la tablet.

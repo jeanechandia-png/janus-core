@@ -34,7 +34,7 @@
   .jh-shell .jh-hero:has(.jh-thread *) .jh-who{flex:none;flex-flow:column;gap:calc(.8*var(--u))}.jh-shell .jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:max(17px,calc(1.7*var(--u)));line-height:1.2}
   .jh-shell .jh-hero:has(.jh-thread *) .jh-go{width:100%;gap:10px}.jh-shell .jh-hero:has(.jh-thread *) .jh-go .jh-cta.b3d:not(.off){flex:1 1 0;min-width:0;padding-inline:4px;font-size:max(16px,calc(1.45*var(--u)));gap:4px}
   .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-chat{flex:1 1 0;min-width:0}
-  .jh-shell .jh-thread .msg{max-width:92%}.jh-shell .jh-thread .msg .bub{font-size:max(18px,calc(1.8*var(--u)))!important;padding:9px 16px}
+  .jh-shell .jh-thread .msg{max-width:92%}.jh-shell.jh-shell .jh-thread{gap:7px}.jh-shell.jh-shell .jh-thread .msg .bub{font-size:max(15px,calc(1.3*var(--u)))!important;line-height:1.35;padding:6px 12px}
   /* Dictar y Enviar: finos, macizos, con bisel de metal, canto y brillo. */
   .jh-shell.jh-shell .jh-composer.jh-composer{align-items:center;padding:6px 8px 11px}
   .jh-shell.jh-shell .jh-composer textarea{height:44px;padding-block:9px;font-size:18px;line-height:1.35}.jh-shell.jh-shell .jh-composer .attp{width:42px;height:42px}
@@ -69,7 +69,20 @@
   #view .vb .cd.pt-vacia:only-child>.lb .bb::before,#view .vb .cd.pt-vacia:only-child>.lb .bb::after{display:none}
 
   /* ---- Conversación a pantalla completa ---- */
-  #view .chx .msg{max-width:88%}#view .chx .msg .bub{font-size:20px;padding:11px 18px}#view .chx .thr{padding:18px 26px}#view .chx .msg small{font-size:14px}
+  #view .chx .msg{max-width:88%}#view .chx .msg .bub{font-size:15.5px;line-height:1.35;padding:7px 13px}#view .chx .thr{padding:12px 22px;gap:8px}
+  /* Láminas de cristal: transparentes, de canto marcado y flotando. Sin desenfoque de fondo, que en la tablet cuesta caro. */
+  #app.stage :is(.jh-thread,.chx .thr) .msg:is(.me,.ja) .bub{--lz:linear-gradient(112deg,#fff0 16%,#ffffff24 16.4% 27%,#fff0 27.4% 33%,#ffffff17 33.4% 36%,#fff0 36.4%);position:relative;border:2px solid;border-radius:16px;font-size:max(15px,calc(1.3*var(--u,11px)))!important;font-weight:550;line-height:1.35}
+  #app.stage :is(.jh-thread,.chx .thr) .msg.ja .bub{color:#fffdf7;border-color:#fff0c9 #e2b65c #b27c25 #e2b65c;background:var(--lz),linear-gradient(180deg,#ffffff38,#ffffff14 42%,#ffffff24)!important;text-shadow:0 1px 2px #000c;
+    box-shadow:inset 0 2px 0 #ffffff80,inset 0 0 0 1px #ffffff1f,inset 0 -12px 16px -12px #ffe2a08c,0 4px 0 -1px #7d5313,0 5px 1px -1px #ffe9b833,0 18px 20px -5px #000,0 26px 34px -8px #000d!important}
+  #app.stage :is(.jh-thread,.chx .thr) .msg.me .bub{color:#fff;border-color:#e4f6ff #74c4ff #2f7fe0 #74c4ff;background:var(--lz),linear-gradient(180deg,#3f9bffa6,#0f5fdc99 45%,#2b86f5a6)!important;text-shadow:0 1px 2px #001a4d;
+    box-shadow:inset 0 2px 0 #ffffffa6,inset 0 0 0 1px #ffffff26,inset 0 -12px 16px -12px #a9dcff,0 4px 0 -1px #0a3f9c,0 18px 20px -5px #000,0 24px 32px -8px #0a4fc466!important}
+  #app.stage.b :is(.jh-thread,.chx .thr) .msg.ja .bub{--lz:linear-gradient(112deg,#fff0 16%,#ffffffd9 16.4% 27%,#fff0 27.4% 33%,#ffffffb3 33.4% 36%,#fff0 36.4%);color:#0b1833;text-shadow:none;border-color:#7fa6e6 #3f6fc4 #1d3a70 #3f6fc4;background:var(--lz),linear-gradient(180deg,#ffffffb3,#c4d9fb80 45%,#e9f1ffa6)!important;
+    box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffffb3,inset 0 -12px 16px -12px #6d9df0b3,0 4px 0 -1px #55759f,0 18px 20px -6px #0a1c4080,0 26px 34px -8px #0a1c4059!important}
+  #app.stage.b :is(.jh-thread,.chx .thr) .msg.me .bub{border-color:#b9dcff #2f7fe0 #0a3f9c #2f7fe0;background:var(--lz),linear-gradient(180deg,#1f74e8e6,#0b55c8e0 45%,#1a6fe6e6)!important;
+    box-shadow:inset 0 2px 0 #ffffffb3,inset 0 0 0 1px #ffffff33,inset 0 -12px 16px -12px #a9dcff,0 4px 0 -1px #0a357f,0 18px 20px -6px #0a1c4080,0 26px 34px -8px #0b55c859!important}
+  .stage.stage :is(.jh-thread,.chx .thr){gap:15px!important;padding:14px 18px 30px!important;-webkit-mask-image:linear-gradient(#0000,#000 12px,#000 calc(100% - 18px),#0000);mask-image:linear-gradient(#0000,#000 12px,#000 calc(100% - 18px),#0000)}
+  /* La hora, al lado del globo: no gasta una línea por mensaje. */
+  .stage :is(.jh-thread,.chx .thr) .msg:is(.me,.ja):not(.gen){flex-direction:row;align-items:flex-end;gap:8px}.stage :is(.jh-thread,.chx .thr) .msg.me:not(.gen){flex-direction:row-reverse}.stage :is(.jh-thread,.chx .thr) .msg:not(.gen)>small{flex:none;margin:0 0 3px;font-size:12.5px!important}.stage :is(.jh-thread,.chx .thr) .msg:not(.gen)>.bub{min-width:0}
   .chx-c{width:min(calc(100% - 24px),860px);margin:0 auto 14px;border:0;border-radius:24px;flex-wrap:nowrap!important;align-items:center;gap:12px;padding:9px 16px calc(env(safe-area-inset-bottom) + 16px)}#view .chx-c .inp{order:0!important;flex:1 1 0!important}#view .chx-c textarea{font-size:19px;border-width:2px}
   .chx-h{padding:8px 18px 12px}.chx-id b{font-size:22px}
 
