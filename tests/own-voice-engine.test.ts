@@ -30,7 +30,7 @@ test('arranca solo cuando hace falta, habla con la voz pedida y no recibe ningun
   try {
     assert.equal(engine.running(), false); assert.deepEqual(engine.languages(), ['es']); assert.equal(engine.canClone(), false);
     const pcm = await all(engine.voice.speak('Hola, ¿cómo estás hoy?', lola)); assert.equal(pitch(pcm) > 130 && pitch(pcm) < 150, true, `${pitch(pcm)} Hz`);
-    await all(engine.voice.speak('Otra frase.', lola)); const log = notes(); assert.equal(log.filter((item) => item.serve).length, 1, 'un solo motor para todo'); assert.deepEqual(log[0]!.env, []); assert.equal(log[0]!.quantize, true);
+    await all(engine.voice.speak('Otra frase.', lola)); const log = notes(); assert.equal(log.filter((item) => item.serve).length, 1, 'un solo motor para todo'); assert.deepEqual(log[0]!.env, []); assert.equal(log[0]!.quantize, true); assert.equal(log[0]!.port, '0', 'el puerto lo elige y lo dice el motor: nadie se le adelanta');
     const places = log.filter((item) => item.tts).map((item) => String(item.voice)); assert.match(places[0]!, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{48}\.safetensors$/); assert.equal(places[0], places[1]); assert.equal(log.filter((item) => item.collected).length, 1, 'la voz se recoge una vez y el motor la recuerda');
     assert.equal((await fetch(places[0]!)).status, 404, 'fuera de una petición en marcha, su dirección no contesta a nadie'); assert.equal((await fetch(new URL('/es-voz-lola.safetensors', places[0]))).status, 404); assert.deepEqual(readdirSync(join(dir, 'tmp')), [], 'el motor no deja copia en claro');
     await assert.rejects(all(engine.voice.speak('Hola', { kind: 'sample', key: 'x@1', wav: writeWav({ samples: new Float32Array(100), rate: 24000 }), language: 'es' })), code('cloning_unavailable'));
@@ -45,11 +45,31 @@ test('aprende una muestra una sola vez, la recuerda tras reiniciar y no deja la 
 test('olvidar una voz cierra el motor que la recuerda; las demás no lo tocan, e irse a media entrega no deja copia', async () => {
   const { engine, notes, dir } = install('olvido', true), sample = (key: string): EngineVoice => ({ kind: 'sample', key, wav: writeWav({ samples: new Float32Array(24000).fill(0.1), rate: 24000 }), language: 'es' });
   await all(engine.voice.speak('Una frase.', sample('voz_1@1'))); engine.forget('voz_9'); assert.equal(engine.running(), true); const pid = Number(notes().find((item) => item.serve)!.pid); engine.forget('voz_1'); assert.equal(engine.running(), false); await wait(() => !alive(pid), 'que el motor suelte la voz');
+  // Borrar una mientras habla otra: esa termina su frase y el motor se cierra después.
+  await all(engine.voice.speak('Una frase.', sample('voz_3@1'))); let size = 0; const whole = (await all(engine.voice.speak('Una frase bastante larga para que dé tiempo a borrar.', lola))).length; for await (const part of engine.voice.speak('Una frase bastante larga para que dé tiempo a borrar.', lola)) { if (!size) engine.forget('voz_3'); size += part.length; } assert.equal(size, whole, 'la otra voz no se corta'); assert.equal(engine.running(), false, 'y después el motor olvida la borrada'); await assert.rejects(all(engine.voice.speak('Hola.', sample('voz_3@1'))), code('engine_failed', /se ha borrado/));
   await all(engine.voice.speak('Otra vez.', sample('voz_2@1'))); const quit = new AbortController(), heard = all(engine.voice.speak('Me voy.', sample('voz_2@2'), quit.signal)); quit.abort(); await assert.rejects(heard, code('engine_failed', /detenida/)); engine.stop(); assert.deepEqual(readdirSync(join(dir, 'tmp')), []);
+});
+test('borrar una voz a mitad de aprenderla no deja nada: ni la grabación en claro, ni lo aprendido, ni sonido', async () => {
+  const { engine, notes, dir, kept } = install('borrada', true, { FAKE_POCKET_LEARN_MS: '500' }), sample = (key: string): EngineVoice => ({ kind: 'sample', key, wav: writeWav({ samples: new Float32Array(24000).fill(0.1), rate: 24000 }), language: 'es' }), boxes = () => (existsSync(join(dir, 'tmp')) ? readdirSync(join(dir, 'tmp')).filter((name) => name.startsWith('voz-')) : []);
+  const heard = all(engine.voice.speak('Una frase.', sample('voz_1@1'))); heard.catch(() => undefined); await wait(() => boxes().length > 0, 'que empiece a aprender'); engine.forget('voz_1'); assert.deepEqual(boxes(), [], 'la muestra en claro desaparece en el acto'); await assert.rejects(heard, code('engine_failed')); await new Promise((next) => setTimeout(next, 700)); assert.deepEqual([...kept.keys()], []);
+  // Con el motor aún arrancando tampoco se llega a aprender; y la siguiente voz no espera por ello.
+  const cold = all(engine.voice.speak('Otra frase.', sample('voz_2@1'))); cold.catch(() => undefined); engine.forget('voz_2'); await assert.rejects(cold, code('engine_failed', /se ha borrado/)); assert.equal(notes().filter((item) => item.export).length, 0); assert.ok((await all(engine.voice.speak('Hola.', lola))).length);
+});
+test('al arrancar no queda ninguna grabación en claro de un cierre de golpe', () => {
+  const { engine, dir } = install('restos', true); mkdirSync(join(dir, 'tmp', 'voz-abc'), { recursive: true }); writeFileSync(join(dir, 'tmp', 'voz-abc', 'muestra.wav'), 'RIFF'); mkdirSync(join(dir, 'tmp', '.cache')); engine.clean(); assert.equal(existsSync(join(dir, 'tmp')), false); assert.deepEqual(engine.languages(), ['es'], 'lo instalado no se toca');
+});
+test('cerrar el motor y volver a abrirlo no deja dos: el reloj del primero no suelta al segundo', async () => {
+  const { engine, notes } = install('relojes', false, {}, { idleMs: 900 }), serves = () => notes().filter((item) => item.serve).length; await all(engine.voice.speak('Hola.', lola)); engine.stop(); await all(engine.voice.speak('Hola.', lola)); await new Promise((next) => setTimeout(next, 500)); await all(engine.voice.speak('Hola.', lola)); await new Promise((next) => setTimeout(next, 600)); assert.equal(engine.running(), true); await all(engine.voice.speak('Hola.', lola)); assert.equal(serves(), 2);
+  const calm = install('respuesta-larga', false, { FAKE_POCKET_SLOW: '40' }, { idleMs: 250 }).engine, long = 'Una respuesta larga que tarda en decirse bastante más que el tiempo de descanso del motor.'; assert.ok((await all(calm.voice.speak(long, lola))).length > 48000, 'no se cierra a media frase'); await wait(() => !calm.running(), 'cierre al quedarse sin uso');
 });
 test('prueba de verdad: solo vale si suena; mide el aparato y la medida se recuerda', async () => {
   const { engine, make, dir } = install('medida', false); assert.equal(engine.speed, null); const speed = await engine.tryOut('es'); assert.ok(speed.first >= 0 && speed.ratio > 0); assert.deepEqual(make().speed, speed); await assert.rejects(engine.tryOut('nl'), code('engine_failed'));
   writeFileSync(join(dir, 'certificados.pem'), 'vacío'); await assert.rejects(make().tryOut('es'), code('engine_failed', /no pudo decirlo/), 'como en un Linux mínimo sin certificados: no se da por bueno');
+});
+test('la velocidad que se enseña es la de hablar: ni el arranque ni las pruebas de hilos la cambian', async () => {
+  const { engine, make, dir } = install('ritmo', false, { FAKE_POCKET_START_MS: '700' }), long = 'Una frase bastante larga, de las que duran más de dos segundos, para poder medir.', file = join(dir, 'velocidad.json');
+  await all(engine.timed(engine.voice.speak(long, lola))); assert.equal(engine.speed, null, 'esperó a que arrancara'); await all(engine.timed(engine.voice.speak(long, lola))); assert.ok(engine.speed!.first < 0.5, `${engine.speed!.first} s`); assert.deepEqual(make().speed, engine.speed);
+  rmSync(file); const other = make(); const tuning = other.tune('es'); const seen: boolean[] = [], watch = setInterval(() => seen.push(existsSync(file)), 20); await tuning; clearInterval(watch); assert.ok(seen.length > 5 && !seen.slice(0, -2).some(Boolean), 'mientras prueba no apunta nada'); assert.ok(existsSync(file));
 });
 test('cada aparato mide con cuántos hilos va mejor; casi empatados, gana el menor, y se recuerda al reiniciar y al volver a medir', async () => {
   const [few, many, tie] = await Promise.all(([['pocos', '1', '12'], ['muchos', '12', '1'], ['empate', '5', '5']] as const).map(async ([name, two, four]) => { const lab = install(name, false, { FAKE_POCKET_SLOW_2: two, FAKE_POCKET_SLOW_4: four }); return { ...lab, best: await lab.engine.tune('es') }; }));
@@ -77,9 +97,10 @@ test('en Android corre encerrado: solo ve su carpeta y no hereda llaves', () => 
   assert.deepEqual(hostEnvironment({ PATH: 'a', PREFIX: 'b', TERMUX_VERSION: '1', JANUS_CREDENTIAL_VAULT_KEY: 'x', ELEVENLABS_API_KEY: 'x', HF_TOKEN: 'x', GITHUB_TOKEN: 'x' }), { PATH: 'a', PREFIX: 'b', TERMUX_VERSION: '1' });
 });
 test('la voz propia va delante; sin ella suena la de siempre y un fallo nunca salta a un proveedor', async () => {
-  const asked: string[] = [], next = { async *synthesize(text: string) { asked.push(text); yield { bytes: new Uint8Array([1]), mimeType: 'audio/mpeg' }; } };
-  const gateway = new OwnVoiceTtsGateway({ next, own: (id) => (id === 'mia' ? async function* () { yield new Uint8Array([1, 2]); } : id === 'rota' ? async function* () { throw new VoiceForgeError('engine_failed', 'No responde.'); } : null) }), gather = async (id: string) => { const list = []; for await (const chunk of gateway.synthesize('hola', id)) list.push(chunk); return list; };
+  const asked: string[] = [], spoken: Array<string | undefined> = [], next = { async *synthesize(text: string) { asked.push(text); yield { bytes: new Uint8Array([1]), mimeType: 'audio/mpeg' }; } };
+  const gateway = new OwnVoiceTtsGateway({ next, own: (id) => (id === 'mia' ? async function* (_text: string, usual?: string) { spoken.push(usual); yield new Uint8Array([1, 2]); } : id === 'rota' ? async function* () { throw new VoiceForgeError('engine_failed', 'No responde.'); } : null) }), gather = async (id: string) => { const list = []; for await (const chunk of gateway.synthesize('hola', id)) list.push(chunk); return list; };
   assert.deepEqual(await gather('mia'), [{ bytes: new Uint8Array([1, 2]), mimeType: OWN_VOICE_MIME }]); await assert.rejects(gather('rota'), code('engine_failed')); assert.deepEqual(asked, []); assert.equal((await gather('melanie-default'))[0]!.mimeType, 'audio/mpeg'); assert.deepEqual(asked, ['hola']);
+  for await (const _ of gateway.synthesize('Prima.', 'mia', 'nl')) { /* solo el idioma */ } assert.deepEqual(spoken, [undefined, 'nl'], 'el idioma de la pantalla llega a la voz propia');
   await assert.rejects(async () => { for await (const _ of new OwnVoiceTtsGateway({ own: () => null }).synthesize('hola', 'x')) assert.fail(); }, { code: 'not_configured' });
 });
 test('instalador: nada sin su huella, nada a medias y la llave no aparece en ningún sitio', () => {

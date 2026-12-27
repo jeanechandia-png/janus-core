@@ -13,7 +13,7 @@
     "Imports only node:crypto. The host provides the storage, the engine process, the encryption and the screens.",
     "A voice is cloned only from an original recording of an adult who authorised it; names the host lists as minors are always refused.",
     "Audio made by another voice service is never accepted as a sample: its terms forbid it and the owner would still depend on it.",
-    "A voice cannot be put to use until its current version has been heard to the end.",
+    "A voice cannot be put to use until its current version has been listened to: its sample sentence was generated and delivered in full.",
     "Deleting a voice deletes its recording, its authorisation and everything learnt from it.",
     "A stored record that cannot be read is an error, never an empty list.",
     "Every engine file is pinned by SHA-256; nothing without its fingerprint is installed.",

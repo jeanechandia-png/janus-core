@@ -34,10 +34,12 @@ export const consentStatement = (language: VoiceLanguage, person: string): strin
 export const readingScript = (language: VoiceLanguage, person: string): string => `${consentStatement(language, person)} ${READING[language]}`;
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/** ¿Aparece ahí el nombre de una persona menor de la casa? */
+export const namesMinor = (text: string, minors: readonly string[] = []): boolean => minors.some((name) => new RegExp(`(^|\\W)${fold(name).replace(/[^a-z0-9 ]/g, '')}(\\W|$)`).test(fold(text)));
 export function grantConsent(input: ConsentInput, language: VoiceLanguage, sample: Uint8Array, now: Date, minors: readonly string[] = []): VoiceConsent {
   const person = String(input.person ?? '').replace(/\s+/g, ' ').trim();
   if (person.length < 2 || person.length > 60) throw new VoiceForgeError('consent_required', 'Dime de quién es la voz.');
-  if (input.adult !== true || minors.some((name) => new RegExp(`(^|\\W)${fold(name).replace(/[^a-z0-9 ]/g, '')}(\\W|$)`).test(fold(person)))) throw new VoiceForgeError('minor_blocked', 'Aquí solo se clonan voces de personas adultas.');
+  if (input.adult !== true || namesMinor(person, minors)) throw new VoiceForgeError('minor_blocked', 'Aquí solo se clonan voces de personas adultas.');
   if (input.original !== true) throw new VoiceForgeError('provider_output', 'Hace falta una grabación original de la persona. No vale el audio creado por ElevenLabs ni por otro servicio de voz.');
   if (input.agreed !== true || (input.subject !== 'self' && input.subject !== 'adult')) throw new VoiceForgeError('consent_required', 'Sin la autorización de la persona no puedo clonar su voz.');
   return { subject: input.subject, person, statement: consentStatement(language, person), grantedAt: now.toISOString(), sampleSha256: sha256(sample) };

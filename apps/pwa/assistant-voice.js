@@ -29,9 +29,11 @@ export function selectAssistantVoice(profile) {
 }
 export function stopAssistantVoice() { pending?.abort(); pending = null; playbackProfile = null; arriving = false; player.interrupt(); }
 export function playingAssistantCharacter() {
-  if (!sessionToken() || !playbackProfile || !(arriving || player.isPlaying())) return null;
+  if (!sessionToken() || !playbackProfile || !(arriving || player.pending())) return null; // también lo que ya llegó y aún no ha empezado a sonar
   return 'janus'; // solo hay una figura: la cabeza dorada, suene la voz que suene
 }
+/** Idioma de la pantalla: con «Prima.» o «Listo.» no basta la frase para saber cómo se lee. */
+const screenLanguage = () => /^(?:es|nl)$/.exec(globalThis.document?.documentElement?.lang ?? '')?.[0];
 export async function speakAssistant(text, only, keep) {
   if (!sessionToken()) throw new Error('Entre como Founder antes de usar su voz.');
   stopAssistantVoice();
@@ -41,7 +43,7 @@ export async function speakAssistant(text, only, keep) {
     await player.ensureContext();
     if (controller.signal.aborted) return false;
     const response = await fetch('/api/voice/speak', { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ text: String(text).slice(0, 2000), profile, ...(keep ? { keep: true } : {}) }), signal: controller.signal, cache: 'no-store' });
+      body: JSON.stringify({ text: String(text).slice(0, 2000), profile, ...(screenLanguage() ? { language: screenLanguage() } : {}), ...(keep ? { keep: true } : {}) }), signal: controller.signal, cache: 'no-store' });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.error || 'La voz está pendiente de configuración.');
@@ -57,7 +59,7 @@ export async function speakAssistant(text, only, keep) {
 /** La voz propia se genera en el aparato: se oye desde la primera palabra y el resto sigue llegando mientras habla. */
 function speakOwn(response, controller, profile, text) {
   return new Promise((resolve, reject) => {
-    playPcmStream(player, response, { expected: String(text).length / 14, signal: controller.signal, onStart: () => { if (controller.signal.aborted) return; playbackProfile = profile; arriving = true; resolve(true); } })
+    playPcmStream(player, response, { expected: String(text).length / 12, signal: controller.signal, onStart: () => { if (controller.signal.aborted) return; playbackProfile = profile; arriving = true; resolve(true); } })
       .then((played) => { if (!played && !controller.signal.aborted) throw new Error('El motor de voz no devolvió sonido.'); resolve(played); })
       .catch(reject) // si se corta a mitad ya está resuelto: lo dicho queda escrito en pantalla
       .finally(() => { if (pending === controller) { pending = null; arriving = false; } });

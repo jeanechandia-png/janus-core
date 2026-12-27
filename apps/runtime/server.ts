@@ -1233,11 +1233,13 @@ const ownVoices = new VoiceForgeRuntime({
   load: () => { const saved = store.getBooksSetting('own-voices'); return saved ? openPrivateText(saved, ownVoiceKey) : null; },
   save: (value) => store.setBooksSetting('own-voices', sealPrivateText(value, ownVoiceKey)),
 });
-const ownVoiceInUse = (): boolean => assistantVoiceProfiles.some((profile) => ownVoices.active(profile.id));
+const ownVoiceInUse = (): boolean => assistantVoiceProfiles.some((profile) => ownVoices.taken(profile.id));
 const configuredTtsGateway = createConfiguredTtsGateway();
 /** La voz propia de ese puesto, si el dueño puso una; si no, la configurada de siempre. */
 const spokenVoice = new OwnVoiceTtsGateway({ own: (voiceId) => ownVoices.speaker(assistantVoiceProfiles.find((item) => item.voiceId === voiceId)?.id ?? ''), ...(configuredTtsGateway ? { next: configuredTtsGateway } : {}) });
 const voiceGateway = createConfiguredVoiceGateway();
+/** Hay con qué hablar: la voz configurada o una propia, que puede ponerse o quitarse con Janus en marcha. */
+const voiceReady = (): boolean => Boolean(configuredTtsGateway) || ownVoiceInUse();
 
 const voiceAuthority = new VoiceAuthority((token) => authorityAuth.authenticateSession(token) ?? undefined);
 // Local vision bridge: disabled by default; no new listener and no persistent data.
@@ -2695,7 +2697,7 @@ function createConfiguredTtsGateway(): TextToSpeechGateway | undefined {
 }
 
 function createConfiguredVoiceGateway(): VoiceGateway | undefined {
-  if (!sttBaseUrl || !(configuredTtsGateway || ownVoiceInUse())) return undefined;
+  if (!sttBaseUrl) return undefined;
   const stt = new WhisperCppSttAdapter({
     baseUrl: sttBaseUrl,
     language: process.env.JANUS_STT_LANGUAGE?.trim() || 'auto',
@@ -3402,7 +3404,7 @@ function errandSteps(command: string, runId: string, principal: AuthorityPrincip
 
 /** Voces propias: crear, usar, volver a la de siempre o borrar. Solo el dueño; borrar pide su visto bueno en pantalla. */
 function voiceForgeSteps(command: string, runId: string, principal: AuthorityPrincipal | undefined): JanusStep[] | null {
-  const intent = parseVoiceForge(command); if (!intent) return null;
+  const intent = parseVoiceForge(command, ownVoices.names()); if (!intent) return null;
   return [{ id: 'own-voice', label: 'Voces propias', run: async ({ emit, checkpoint }) => {
     await checkpoint();
     const say = async (text: string) => { await emit('artifact.updated', text, { preview: text }); };
@@ -4864,7 +4866,7 @@ const server = createServer(async (request, response) => {
       speakerRecognition: speakerRecognitionState,
       faceRecognition: { ...faceRecognitionState, householdStrict },
       voice: {
-        streaming: voiceGateway
+        streaming: voiceGateway && voiceReady()
           ? {
               state: 'available',
               transport: 'websocket',
@@ -9542,9 +9544,9 @@ const server = createServer(async (request, response) => {
     try {
       requireFounderAuthority(request);
       ownVoices.warm(); // la dashboard acaba de abrirse: que la primera frase no espere al motor
-      json(response, 200, { ok: true, defaultProfile: 'melanie', ttsConfigured: Boolean(configuredTtsGateway) || ownVoiceInUse(), usage: voiceTtsRouting.elevenlabs?.usage() ?? null,
-        profiles: assistantVoiceProfiles.map(profile => { const own = ownVoices.active(profile.id); return { id: profile.id, label: profile.label, ...(own ? { own: own.name } : {}),
-          configured: Boolean(own) || (ttsProviderSetting === 'elevenlabs' ? Boolean(profile.providerVoiceId) : Boolean(ttsBaseUrl)) }; }) });
+      json(response, 200, { ok: true, defaultProfile: 'melanie', ttsConfigured: voiceReady(), usage: voiceTtsRouting.elevenlabs?.usage() ?? null,
+        profiles: assistantVoiceProfiles.map(profile => { const own = ownVoices.taken(profile.id); return { id: profile.id, label: profile.label, ...(own ? { own: ownVoices.active(profile.id)?.name ?? 'Voz propia' } : {}),
+          configured: own || (ttsProviderSetting === 'elevenlabs' ? Boolean(profile.providerVoiceId) : Boolean(ttsBaseUrl)) }; }) });
     } catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
     return;
   }
@@ -9585,7 +9587,7 @@ const server = createServer(async (request, response) => {
       if (body.seconds !== undefined) { json(response, 200, { ok: true, ...liveVoice.tick(body.seconds) }); return; }
       if (body.note !== undefined) { const why = String(body.note); if (!/^[a-z_]{2,20}$/.test(why)) throw new Error('Motivo no válido.'); console.warn(`Conversación en directo: ${liveVoiceNote(why)}`); json(response, 200, { ok: true }); return; }
       // Con voz propia se conversa frase a frase: el dispositivo escucha y contesta la voz del dueño, sin abrir la charla del proveedor.
-      if (body.text !== true && ownVoices.active(body.profile === 'janus' ? 'janus' : 'melanie')) { json(response, 503, { ok: false, code: 'no_agent', error: 'Con tu voz propia conversamos frase a frase.' }); return; }
+      if (body.text !== true && ownVoices.taken(body.profile === 'janus' ? 'janus' : 'melanie')) { json(response, 503, { ok: false, code: 'no_agent', error: 'Con tu voz propia conversamos frase a frase.' }); return; }
       json(response, 200, { ok: true, ...await liveVoice.open(body.profile === 'janus' ? 'janus' : 'melanie', body.text === true) });
     } catch (error) {
       if (error instanceof LiveVoiceError) { console.warn(`Conversación en directo: ${error.message}`); json(response, 503, { ok: false, code: error.code, error: error.message }); }
@@ -9606,9 +9608,10 @@ const server = createServer(async (request, response) => {
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (!text || text.length > 2000) throw new HttpRequestError(400, 'La frase debe tener entre 1 y 2000 caracteres.');
       // keep: texto fijo (oración) que se guarda para no volver a pagarlo. Solo frases cortas, con tope de archivos.
-      const keep = body.keep === true && text.length <= 400;
-      const own = ownVoices.tag(profile.id);
-      const cacheFile = keep ? join(voiceCacheDir, createHash('sha256').update(profile.id + (own ? '\n' + own : '') + '\n' + text).digest('hex') + '.audio') : '';
+      // Una voz propia no se guarda: no cuesta nada y al borrarla no debe quedar ni una frase suya.
+      const own = ownVoices.taken(profile.id);
+      const keep = body.keep === true && text.length <= 400 && !own;
+      const cacheFile = keep ? join(voiceCacheDir, createHash('sha256').update(profile.id + '\n' + text).digest('hex') + '.audio') : '';
       if (keep && existsSync(cacheFile)) {
         const saved = readFileSync(cacheFile);
         const mime = saved.subarray(0, 64).toString('latin1').split('\n')[0] ?? 'audio/mpeg';
@@ -9621,7 +9624,7 @@ const server = createServer(async (request, response) => {
       let bytes = 0;
       let mimeType = 'audio/mpeg';
       const parts: Buffer[] = [];
-      for await (const chunk of spokenVoice.synthesize(text, profile.voiceId)) {
+      for await (const chunk of spokenVoice.synthesize(text, profile.voiceId, body.language === 'nl' || body.language === 'es' ? body.language : undefined)) {
         if (response.destroyed) break;
         bytes += chunk.bytes.byteLength;
         if (bytes > 16 * 1024 * 1024) throw new Error('voice_output_limit');
@@ -9824,7 +9827,7 @@ const voiceStream = voiceGateway
   ? new VoiceStreamServer({
       server,
       sessions: voiceSessions,
-      gatewayFactory: async () => voiceGateway,
+      gatewayFactory: async () => { if (!voiceReady()) throw new Error('No hay voz configurada.'); return voiceGateway; },
       defaultVoiceId,
       resolveVoiceId: requested => selectAssistantVoice(assistantVoiceProfiles, requested).voiceId,
       authorize: (sessionId, ticket, request) => {

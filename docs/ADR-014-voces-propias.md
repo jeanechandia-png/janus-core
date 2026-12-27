@@ -44,18 +44,28 @@ Ordenador de desarrollo: 4 núcleos x86, sin tarjeta gráfica. **La tablet no se
 | Velocidad | 4,2–5 s de voz por cada segundo de trabajo |
 | Memoria por idioma | 299 MB con dos hilos, 369 MB con cuatro |
 | Palabras entendidas por un transcriptor independiente (Whisper small) | 160 de 168; las otras 8 eran formato («84,50») o el nombre «Jean», corregido después |
+| Cifras, fechas y códigos dichos por el motor y transcritos | 18 frases difíciles, español y neerlandés: todas las cifras bien |
 | Sin Internet | JANUS completo creó, usó y recuperó tras reiniciar una voz propia, sin más red que la del propio aparato |
 
 ## Seguridad y privacidad
 
 - Las grabaciones y lo que el motor aprende de ellas se guardan con AES-256-GCM. Sin clave de cifrado no se guarda la voz de nadie.
-- El motor escucha solo en `127.0.0.1` y con una voz neutra. La voz de una persona la recoge en una dirección secreta que contesta únicamente mientras hay una frase en marcha; la copia que deja se borra al momento.
+- El motor escucha solo en `127.0.0.1`, en un puerto que elige y anuncia él mismo, y con una voz neutra. La voz de una persona la recoge en una dirección secreta que contesta únicamente mientras hay una frase en marcha; la copia que deja se borra al momento.
 - El motor no recibe ninguna llave de JANUS. En Android corre encerrado en un Debian mínimo que solo ve su carpeta.
 - Todos los archivos van fijados por huella. Nada se da por instalado hasta que habla.
-- Clonar exige mayoría de edad, permiso y grabación original. La voz de una menor de la casa se rechaza siempre: la de Kendra sigue en espera.
+- Clonar exige mayoría de edad, permiso y grabación original. La voz de una menor de la casa se rechaza siempre, también si su nombre se pone en la ficha: la de Kendra sigue en espera.
 - El audio de ElevenLabs nunca sirve de muestra: su [política de uso](https://elevenlabs.io/use-policy) no permite desarrollar ni entrenar modelos con él, y la dependencia seguiría.
-- Una voz no se pone en uso sin haberla escuchado entera. Borrarla borra también su grabación y su permiso.
+- Una voz no se pone en uso sin haberla escuchado: cuenta cuando su frase de muestra ha terminado de generarse, y vuelve a pedirse si se retoca. Borrarla borra también su grabación, su permiso y lo aprendido de ella, aunque se esté aprendiendo en ese momento.
+- De una voz propia no se guarda en disco ninguna frase dicha. Si JANUS se cierra de golpe mientras aprende una voz, la grabación que quedara en claro se borra al arrancar.
+- Si cambia la clave de cifrado del aparato, las voces guardadas ya no se abren. JANUS lo dice y no habla con otra en su lugar; se sigue con «vuelve a la voz de siempre», y en la pantalla se puede empezar de nuevo. Para saberlo guarda en claro qué puestos tienen voz propia, sin ningún nombre (`own-voices/en-uso.json`).
 - Una voz sintética no identifica ni autoriza a nadie.
+
+## Cómo habla
+
+- Lo escrito se dice con palabras: horas, fechas, importes, tramos, códigos y siglas, en español y neerlandés. En neerlandés el 1 se escribe «één»: con «een» el motor dice el artículo.
+- El idioma sale de la frase. Si es tan corta que no se sabe («Prima.»), manda el de la pantalla.
+- «Usa la voz Aurora» es una orden de este módulo solo si existe una voz Aurora: la voz de la tele, de un anuncio o de un agente no son cosa suya.
+- Un aparato más lento que la voz espera lo justo antes de empezar, para no cortarse a media frase.
 
 ## Qué falta para retirar ElevenLabs
 

@@ -3,12 +3,11 @@
 // El servidor escucha en 127.0.0.1 con una voz neutra. La voz de una persona la recoge él en una dirección que nadie más conoce, así que ninguna otra aplicación puede hablar con ella.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createDesk, type Server as Desk } from 'node:http';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { BASE_VOICES, POCKET_ENGINE, PocketVoiceEngine, VoiceForgeError, baseFile, type EngineVoice, type VoiceLanguage } from '../../modules/voice-forge/src/index.js';
+import { BASE_VOICES, POCKET_ENGINE, PocketVoiceEngine, VoiceForgeError, baseFile, type EngineVoice, type VoiceEngine, type VoiceLanguage } from '../../modules/voice-forge/src/index.js';
 
 export interface EngineInstall {
   v: 1; version: string; preparedAt: string;
@@ -52,17 +51,23 @@ const TRIAL: Readonly<Record<VoiceLanguage, readonly [string, string]>> = {
 export class OwnVoiceEngine {
   private readonly servers = new Map<VoiceLanguage, Promise<Server>>();
   private readonly preparing = new Map<string, Promise<void>>();
+  /** Por voz que se está aprendiendo: la carpeta donde espera su muestra en claro y cómo dejarlo. */
+  private readonly studies = new Map<string, { box: string; stop(): void }>(); private readonly forgotten = new Set<string>();
   private readonly children = new Set<() => void>();
   private readonly prepared: NonNullable<OwnVoiceEngineOptions['prepared']>;
   /** Por voz ya preparada: su dirección secreta y cuántas peticiones la esperan. */
   private readonly places = new Map<string, { path: string; waiting: number }>();
   private desk: { server: Desk; url: Promise<string> } | null = null;
-  private coldUntil = 0; private why = ''; private tidy = false; private measured: EngineSpeed | null | undefined; private trying: number | undefined;
-  readonly voice: PocketVoiceEngine;
+  /** Frases que suenan ahora, si al callar hay que cerrar el motor, y cuántas veces hubo que esperar a que arrancara o aprendiera. */
+  private phrases = 0; private closing = false; private waits = 0;
+  private coldUntil = 0; private why = ''; private round = 0; private measured: EngineSpeed | null | undefined; private trying: number | undefined;
+  readonly voice: VoiceEngine;
   constructor(private readonly options: OwnVoiceEngineOptions) {
     const kept = new Map<string, Uint8Array>(); this.prepared = options.prepared ?? { get: (name) => kept.get(name) ?? null, put: (name, bytes) => { kept.set(name, bytes); } };
-    this.voice = new PocketVoiceEngine({ languages: () => this.languages(), canClone: () => this.canClone(), voiceUrl: (voice, signal) => this.offer(voice, signal), endpoint: async (language) => (await this.server(language)).url });
+    const pocket = new PocketVoiceEngine({ languages: () => this.languages(), canClone: () => this.canClone(), voiceUrl: (voice, signal) => this.offer(voice, signal), endpoint: async (language) => (await this.server(language)).url });
+    this.voice = { sampleRate: pocket.sampleRate, languages: () => pocket.languages(), canClone: () => pocket.canClone(), speak: (text, voice, signal) => this.phrase(pocket.speak(text, voice, signal)) };
   }
+  private async *phrase(sound: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> { this.phrases += 1; try { yield* sound; } finally { this.phrases -= 1; if (this.closing && !this.phrases) this.stop(); } }
 
   /** Lo instalado y completo, o null. Las huellas se comprobaron al instalar; aquí basta con que esté todo y con su tamaño. */
   installed(): EngineInstall | null {
@@ -78,11 +83,18 @@ export class OwnVoiceEngine {
   /** Arranca ya, para que la primera frase no espere. Nunca lanza. */
   warm(language: VoiceLanguage): void { if (this.languages().includes(language)) void this.server(language).catch(() => undefined); }
   /** Cierra el motor. Lo que estuviera sonando se corta. */
-  stop(): void { for (const stop of [...this.children]) stop(); this.servers.clear(); this.desk?.server.close(); this.desk = null; this.places.clear(); if (existsSync(this.options.dir)) this.sweep(); }
+  stop(): void { this.round += 1; this.closing = false; for (const stop of [...this.children]) stop(); this.servers.clear(); this.desk?.server.close(); this.desk = null; this.places.clear(); if (existsSync(this.options.dir)) this.sweep(); }
   /** Tras instalar o ampliar el motor, lo que hubiera en marcha es viejo. */
   reload(): void { this.stop(); this.coldUntil = 0; this.measured = undefined; }
-  /** El motor recuerda las últimas voces que recogió: para olvidar una hay que cerrarlo. */
-  forget(voiceId: string): void { if ([...this.places.keys()].some((name) => name.startsWith(`${voiceId}@`))) this.stop(); }
+  /** Voz borrada: ni se termina de aprender, ni se guarda, ni vuelve a sonar, y su muestra en claro desaparece ya. El motor recuerda las últimas que recogió: para olvidarla se cierra, en cuanto acabe la frase que otra voz esté diciendo. */
+  forget(voiceId: string): void {
+    const mine = (name: string) => name.startsWith(`${voiceId}@`); this.forgotten.add(voiceId);
+    for (const [name, study] of this.studies) if (mine(name)) { study.stop(); rmSync(study.box, { recursive: true, force: true }); }
+    const known = [...this.places.keys()].filter(mine); if (!known.length) return; for (const name of known) this.places.delete(name);
+    if (this.phrases) this.closing = true; else this.stop();
+  }
+  /** Tras un cierre de golpe puede quedar aquí una grabación o una voz en claro. Lo llama Janus al arrancar; el instalador no, que comparte la carpeta con un motor en marcha. */
+  clean(): void { rmSync(join(this.options.dir, 'tmp'), { recursive: true, force: true }); }
 
   /** Lo que tarda de verdad este aparato; null si aún no se ha medido. */
   get speed(): EngineSpeed | null {
@@ -92,10 +104,10 @@ export class OwnVoiceEngine {
   private get threads(): number | undefined { return this.options.threads ?? this.trying ?? this.speed?.threads; }
   /** Deja pasar el sonido y, si la frase es larga, apunta lo que ha tardado. */
   async *timed(stream: AsyncIterable<Uint8Array>, tell?: (speed: EngineSpeed) => void): AsyncIterable<Uint8Array> {
-    const start = performance.now(); let first = 0, size = 0;
+    const start = performance.now(), { waits } = this; let first = 0, size = 0;
     for await (const part of stream) { first ||= performance.now(); size += part.length; yield part; }
     const heard = size / 48000, spent = (performance.now() - start) / 1000; if (heard < 2 || !spent) return;
-    const { threads } = this, speed = { first: Math.round(first - start) / 1000, ratio: Math.round((heard / spent) * 100) / 100, ...(threads ? { threads } : {}) }; this.note(speed); tell?.(speed);
+    const { threads } = this, speed = { first: Math.round(first - start) / 1000, ratio: Math.round((heard / spent) * 100) / 100, ...(threads ? { threads } : {}) }; tell?.(speed); if (this.trying === undefined && waits === this.waits) this.note(speed); // ni las pruebas ni una frase que esperó al arranque dicen lo que tarda
   }
   private note(speed: EngineSpeed): void { this.measured = speed; try { writeFileSync(join(this.options.dir, ENGINE_SPEED), JSON.stringify(speed), { mode: 0o600 }); } catch { /* solo informativo */ } }
   /** Prueba de verdad: habla en ese idioma con todo el camino que usa Janus, y mide. Falla si no suena. */
@@ -114,42 +126,40 @@ export class OwnVoiceEngine {
 
   /** El motor nunca recibe las llaves de Janus: solo lo imprescindible para arrancar. */
   private environment(): Record<string, string> { const tmp = this.temp(); return { HOME: tmp, TMPDIR: tmp, SSL_CERT_FILE: this.roots(), RAYON_NUM_THREADS: String(this.threads ?? 4), ...this.options.extraEnv }; }
-  private temp(): string {
-    const tmp = join(this.options.dir, 'tmp'); mkdirSync(tmp, { recursive: true, mode: 0o700 });
-    if (!this.tidy) { this.tidy = true; for (const name of readdirSync(tmp)) if (Date.now() - statSync(join(tmp, name)).mtimeMs > 5 * 60_000) rmSync(join(tmp, name), { recursive: true, force: true }); } // restos de un cierre de golpe
-    return tmp;
-  }
+  private temp(): string { const tmp = join(this.options.dir, 'tmp'); mkdirSync(tmp, { recursive: true, mode: 0o700 }); return tmp; }
   /** El Debian mínimo no trae certificados, y sin ninguno el motor no abre ni una dirección de este mismo aparato. */
   private roots(): string { const file = join(this.options.dir, 'certificados.pem'); if (!existsSync(file)) writeFileSync(file, `${rootCertificates.join('\n')}\n`, { mode: 0o600 }); return file; }
   private launch(args: string[], box: string | undefined) {
     const env = this.environment(), line = engineCommand(this.options.dir, args, { ...(box ? { box } : {}), env });
     const child = spawn('sh', ['-c', LEASH, 'sh', ...line], { detached: true, stdio: ['pipe', 'ignore', 'pipe'], env: box ? hostEnvironment() : { PATH: process.env.PATH ?? '', LANG: 'C.UTF-8', ...env } });
-    let said = ''; child.stderr!.setEncoding('utf8').on('data', (text: string) => { said = (said + text).slice(-2000); }); child.stdin!.on('error', () => undefined);
+    let said = '', address = ''; child.stderr!.setEncoding('utf8').on('data', (text: string) => { said = (said + text).replace(/\u001b\[[0-9;]*m/g, '').slice(-2000); address ||= /running on (http:\/\/127\.0\.0\.1:\d+) /.exec(said)?.[1] ?? ''; }); child.stdin!.on('error', () => undefined);
     const stop = () => { child.stdin!.end(); }; this.children.add(stop);
     const ended = new Promise<number>((resolve) => { child.once('error', () => resolve(-1)); child.once('exit', (code) => resolve(code ?? -1)); }).finally(() => { this.children.delete(stop); });
-    return { stop, ended, said: () => said.replace(/\u001b\[[0-9;]*m/g, '').trim().split('\n').pop()?.replaceAll(this.options.dir, '…').replace(/https?:\S+/g, '…').slice(0, 160) ?? '' };
+    return { stop, ended, address: () => address, said: () => said.trim().split('\n').pop()?.replaceAll(this.options.dir, '…').replace(/https?:\S+/g, '…').slice(0, 160) ?? '' };
   }
 
   private server(language: VoiceLanguage): Promise<Server> {
     const found = this.servers.get(language);
-    if (found) { void found.then((server) => this.touch(language, server), () => undefined); return found; }
+    if (found) { void found.then((server) => this.touch(language, server, found), () => undefined); return found; }
     if (Date.now() < this.coldUntil) return Promise.reject(broken(this.why)); // acaba de fallar: no insistir en bucle
-    const started = this.start(language); this.servers.set(language, started);
-    started.then((server) => this.touch(language, server), (error: Error) => { if (this.servers.get(language) === started) this.servers.delete(language); this.why = error.message; this.coldUntil = Date.now() + 5000; });
+    const { round } = this, started = this.start(language); this.servers.set(language, started);
+    started.then((server) => this.touch(language, server, started), (error: Error) => { if (this.servers.get(language) === started) this.servers.delete(language); if (round === this.round) { this.why = error.message; this.coldUntil = Date.now() + 5000; } }); // cerrarlo a propósito no es un fallo
     return started;
   }
-  private touch(language: VoiceLanguage, server: Server): void {
-    clearTimeout(server.idle); server.idle = setTimeout(() => { this.servers.delete(language); server.stop(); }, this.options.idleMs ?? 10 * 60_000); server.idle.unref();
+  private touch(language: VoiceLanguage, server: Server, started: Promise<Server>): void {
+    clearTimeout(server.idle); server.idle = setTimeout(() => { if (this.phrases) { this.touch(language, server, started); return; } if (this.servers.get(language) === started) this.servers.delete(language); server.stop(); }, this.options.idleMs ?? 10 * 60_000); server.idle.unref();
   }
   private async start(language: VoiceLanguage): Promise<Server> {
     const install = this.installed(), item = install?.languages[language]; if (!install || !item) throw broken('Falta preparar el motor de voz en este aparato.');
     const neutral = Object.keys(item.files).find((name) => name.startsWith(`${language}-voz-`)); if (!neutral) throw broken('El motor de voz está incompleto.');
-    const port = await freePort(), url = `http://127.0.0.1:${port}`, job = this.launch(['serve', '--host', '127.0.0.1', '--port', String(port), '--config', join(this.options.dir, engineConfigFile(language)), '--default-voice', join(this.options.dir, neutral), '--quantize'], install.box);
+    const { round } = this; await null; if (round !== this.round) throw broken('Voz detenida.'); // «server» lo apunta antes de seguir
+    const job = this.launch(['serve', '--host', '127.0.0.1', '--port', '0', '--config', join(this.options.dir, engineConfigFile(language)), '--default-voice', join(this.options.dir, neutral), '--quantize'], install.box);
     let gone = false; void job.ended.then(() => { gone = true; if (this.servers.get(language) === mine) this.servers.delete(language); });
     const mine = this.servers.get(language), until = Date.now() + (this.options.startMs ?? 90_000);
     while (!gone && Date.now() < until) {
-      const healthy = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000), redirect: 'error' }).then(async (response) => response.ok && ((await response.json()) as { status?: string }).status === 'healthy').catch(() => false);
-      if (healthy && !gone) return { url, stop: job.stop };
+      const url = job.address(); // el puerto lo elige y lo dice el propio motor: otro programa no puede ponerse en su lugar
+      const healthy = url && await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000), redirect: 'error' }).then(async (response) => response.ok && ((await response.json()) as { status?: string }).status === 'healthy').catch(() => false);
+      if (healthy && !gone) { this.waits += 1; return { url, stop: job.stop }; }
       await new Promise((resolve) => setTimeout(resolve, 60));
     }
     job.stop(); throw broken(gone ? `El motor de voz no arrancó. ${job.said()}`.trim() : 'El motor de voz tarda demasiado en arrancar.');
@@ -157,14 +167,15 @@ export class OwnVoiceEngine {
 
   /** Deja la voz lista y dice dónde recogerla. Cada una se prepara una sola vez. */
   private async offer(voice: EngineVoice, signal?: AbortSignal): Promise<{ url: string; done: (taken: boolean) => void }> {
+    const gone = () => voice.kind === 'sample' && this.forgotten.has(voice.key.split('@')[0]!); if (gone()) throw broken('Esa voz se ha borrado.');
     const name = voice.kind === 'preset' ? baseFile(voice.name, voice.language) : `${voice.key}-${voice.language}-${POCKET_ENGINE.version}.estado`;
     if (!this.places.has(name) && !this.ready(name)) {
       if (voice.kind === 'preset') throw broken('Falta una voz de partida: vuelve a preparar el motor.');
-      let job = this.preparing.get(name); if (!job) { job = this.study(voice.wav, voice.language).then((bytes) => { this.prepared.put(name, bytes); }).finally(() => this.preparing.delete(name)); this.preparing.set(name, job); }
-      await job;
+      let job = this.preparing.get(name); if (!job) { job = this.study(name, voice.wav, voice.language).then((bytes) => { if (!gone()) this.prepared.put(name, bytes); }).finally(() => this.preparing.delete(name)); this.preparing.set(name, job); }
+      await job.catch((error: unknown) => { throw gone() ? broken('Esa voz se ha borrado.') : error; }); this.waits += 1;
     }
-    if (signal?.aborted) throw broken('Voz detenida.');
-    const url = await this.open(), place = this.places.get(name) ?? { path: `/${randomBytes(24).toString('hex')}.safetensors`, waiting: 0 }; this.places.set(name, place); place.waiting += 1;
+    const url = await this.open(); if (gone() || signal?.aborted) throw broken('Voz detenida.');
+    const place = this.places.get(name) ?? { path: `/${randomBytes(24).toString('hex')}.safetensors`, waiting: 0 }; this.places.set(name, place); place.waiting += 1;
     return { url: url + place.path, done: (taken) => { place.waiting -= 1; this.sweep(); if (!taken) setTimeout(() => this.sweep(), 5000).unref(); } }; // si se fue antes de tiempo, el motor aún puede estar escribiéndola
   }
   private ready(name: string): Uint8Array | null { if (name.endsWith('.estado')) return this.prepared.get(name); try { return readFileSync(join(this.options.dir, name)); } catch { return null; } }
@@ -181,20 +192,17 @@ export class OwnVoiceEngine {
   /** El motor deja en su carpeta copia de lo que recoge: fuera en cuanto la tiene en memoria. */
   private sweep(): void { if (![...this.places.values()].some((place) => place.waiting > 0)) rmSync(join(this.options.dir, 'tmp', '.cache'), { recursive: true, force: true }); }
   /** El motor escucha la muestra una sola vez; lo que aprende se reutiliza en cada frase. La muestra en claro dura lo que tarda. */
-  private async study(wav: Uint8Array, language: VoiceLanguage): Promise<Uint8Array> {
+  private async study(name: string, wav: Uint8Array, language: VoiceLanguage): Promise<Uint8Array> {
     const install = this.installed(); if (!install?.languages[language]?.cloning) throw new VoiceForgeError('cloning_unavailable', 'Falta la pieza del motor que permite clonar.');
     const box = mkdtempSync(join(this.temp(), 'voz-')), from = join(box, 'muestra.wav'), to = join(box, 'voz.safetensors');
     try {
       chmodSync(box, 0o700); writeFileSync(from, wav, { mode: 0o600 });
-      const job = this.launch(['export-voice', from, to, '--config', join(this.options.dir, engineConfigFile(language))], install.box), limit = setTimeout(job.stop, 3 * 60_000), code = await job.ended; clearTimeout(limit);
+      const job = this.launch(['export-voice', from, to, '--config', join(this.options.dir, engineConfigFile(language))], install.box); this.studies.set(name, { box, stop: job.stop }); const limit = setTimeout(job.stop, 3 * 60_000), code = await job.ended; clearTimeout(limit);
       if (code !== 0 || !existsSync(to)) throw broken(`El motor de voz no pudo aprender esa voz. ${job.said()}`.trim());
       return readFileSync(to);
-    } finally { rmSync(box, { recursive: true, force: true }); }
+    } finally { this.studies.delete(name); rmSync(box, { recursive: true, force: true }); }
   }
 }
 /** Lo que Termux necesita para abrir el contenedor. Ninguna llave. */
 export const hostEnvironment = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(env).filter(([key]) => /^(?:PATH|HOME|PREFIX|TMPDIR|LANG|SHELL|LD_PRELOAD|LD_LIBRARY_PATH|BOOTCLASSPATH|EXTERNAL_STORAGE|ANDROID_[A-Z_]+|TERMUX[A-Z_]*)$/.test(key)));
 const broken = (message: string) => new VoiceForgeError('engine_failed', message);
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => { const probe = createServer(); probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { const { port } = probe.address() as { port: number }; probe.close(() => resolve(port)); }); });
-}

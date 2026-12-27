@@ -5,14 +5,15 @@ import type { SpeechOutputChunk, TextToSpeechGateway } from '../../gateways/src/
 export const OWN_VOICE_MIME = 'audio/pcm;rate=24000;channels=1;format=s16le';
 export interface OwnVoiceTtsOptions {
   /** La voz propia de ese puesto, o null si sigue la de siempre. */
-  own(voiceId: string): ((text: string) => AsyncIterable<Uint8Array>) | null;
+  own(voiceId: string): ((text: string, usual?: 'es' | 'nl') => AsyncIterable<Uint8Array>) | null;
   next?: TextToSpeechGateway;
 }
 export class OwnVoiceTtsGateway implements TextToSpeechGateway {
   constructor(private readonly options: OwnVoiceTtsOptions) {}
-  async *synthesize(text: string, voiceId: string): AsyncIterable<SpeechOutputChunk> {
+  /** `usual`: idioma de la pantalla. Solo lo usa la voz propia. */
+  async *synthesize(text: string, voiceId: string, usual?: 'es' | 'nl'): AsyncIterable<SpeechOutputChunk> {
     const speak = this.options.own(voiceId);
-    if (speak) { for await (const bytes of speak(text)) yield { bytes, mimeType: OWN_VOICE_MIME }; return; }
+    if (speak) { for await (const bytes of speak(text, usual)) yield { bytes, mimeType: OWN_VOICE_MIME }; return; }
     if (!this.options.next) throw Object.assign(new Error('No hay voz configurada.'), { code: 'not_configured' });
     yield* this.options.next.synthesize(text, voiceId);
   }

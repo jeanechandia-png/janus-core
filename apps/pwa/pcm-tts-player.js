@@ -36,8 +36,8 @@ export function leadSeconds(made, spent, expected) {
   return rate >= 1.1 ? 0.25 : Math.max(0.25, Math.min(expected, 60) * (1 - rate / 1.1));
 }
 /**
- * Hace sonar una respuesta PCM según se genera. Avisa con `onStart` en cuanto empieza a oírse y termina cuando ha llegado todo.
- * `expected`: segundos que se esperan de sonido (unos 14 caracteres por segundo). `now` solo cambia en las pruebas.
+ * Hace sonar una respuesta PCM según se genera. Con el primer trozo aún no se sabe a qué ritmo llegan: empieza, como pronto, con el segundo. Avisa con `onStart` en cuanto empieza a oírse y termina cuando ha llegado todo.
+ * `expected`: segundos que se esperan de sonido (de 12 a 14 caracteres por segundo: mejor de más que de menos). `now` solo cambia en las pruebas.
  */
 export async function playPcmStream(player, response, { expected = 0, signal, onStart = () => {}, now = () => performance.now() } = {}) {
   const mime = response.headers.get('content-type'), format = parsePcmMimeType(mime); if (!format) throw new Error('Formato de voz no compatible.');
@@ -52,7 +52,7 @@ export async function playPcmStream(player, response, { expected = 0, signal, on
     const { done, value } = await reader.read(); if (signal?.aborted) { void reader.cancel().catch(() => {}); return false; }
     if (value?.length) { if (!first) { first = value.length; from = now(); } parts.push(value); waiting += value.length; total += value.length; }
     if (done) { if (waiting >= frame) await push(); return playing; }
-    if (playing ? waiting >= second / 10 : total / second >= leadSeconds((total - first) / second, (now() - from) / 1000, expected)) await push();
+    if (playing ? waiting >= second / 10 : total > first && total / second >= leadSeconds((total - first) / second, (now() - from) / 1000, expected)) await push();
   }
 }
 
@@ -133,8 +133,8 @@ export class PcmTtsPlayer {
     return 0;
   }
 
-  /** Queda sonido por oír, también el que aún no ha empezado. */
-  pending() { return this.sources.size > 0; }
+  /** Queda sonido por oír, también el que aún no ha empezado. En pausa no suena nada: no hace esperar a nadie. */
+  pending() { return this.context?.state === 'running' && this.sources.size > 0; }
 
   interrupt() {
     this.generation += 1;

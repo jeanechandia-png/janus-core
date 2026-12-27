@@ -17,6 +17,8 @@ const isSlot = (value: unknown): value is OwnVoiceSlot => value === 'janus' || v
 /** Cómo suenan los nombres de la casa en español: sin esto el motor dice «Jean» y «Janus» con jota. Van como los dicta el Founder (packages/core/src/transcript-interpretation.ts); en pantalla se escriben igual que siempre. */
 export const HOUSE_NAMES: Readonly<Partial<Record<VoiceLanguage, Readonly<Record<string, string>>>>> = { es: { 'InfinitySeed Group': 'Infíniti Sid Grup', InfinitySeed: 'Infíniti Sid', Janus: 'Yanus', JANUS: 'Yanus', Jean: 'Lleán', Melanie: 'Mélani', RutaGo: 'Ruta Go', IBA: 'i be a' } };
 const MARK = Buffer.from('JVOZ1\n');
+/** Qué puestos tienen voz propia. Va en claro y sin nombres: si un día las voces no se pueden abrir, Janus lo dice en vez de hablar con otra. */
+const IN_USE = 'en-uso.json';
 
 export interface VoiceForgeRuntimeOptions {
   /** Carpeta de las voces (cifradas) y carpeta del motor. */
@@ -36,7 +38,8 @@ export class VoiceForgeRuntime {
   private made: VoiceForge | null = null;
   private preparing: Preparing | null = null; private installer: ChildProcess | null = null; private trouble = '';
   constructor(private readonly options: VoiceForgeRuntimeOptions) {
-    this.engine = options.engine ?? new OwnVoiceEngine({ dir: options.engineDir, prepared: { get: (name) => this.read(name), put: (name, bytes) => { this.write(name, bytes); } } });
+    this.engine = options.engine ?? new OwnVoiceEngine({ dir: options.engineDir, prepared: { get: (name) => this.read(name), put: (name, bytes) => { this.learned(name, bytes); } } });
+    this.engine.clean();
   }
 
   /* ── Archivos: AES-256-GCM con el nombre dentro del sello, para que uno no pueda ocupar el lugar de otro ── */
@@ -51,20 +54,45 @@ export class VoiceForgeRuntime {
     if (!raw.subarray(0, MARK.length).equals(MARK)) return raw; if (!this.options.key) return null;
     try { const at = MARK.length, open = createDecipheriv('aes-256-gcm', this.options.key, raw.subarray(at, at + 12)); open.setAAD(Buffer.from(name)); open.setAuthTag(raw.subarray(at + 12, at + 28)); return Buffer.concat([open.update(raw.subarray(at + 28)), open.final()]); } catch { return null; }
   }
+  /** Lo aprendido se guarda solo si esa voz sigue existiendo. Lo de antes de retocarla se borra al aprender la nueva. */
+  private learned(name: string, bytes: Uint8Array): void {
+    const voice = this.forge.list().find((item) => name.startsWith(`${item.id}@`)); if (!voice) return; this.write(name, bytes);
+    if (name.startsWith(`${voice.id}@${voice.revision}-`)) for (const file of readdirSync(this.options.dir)) if (file.startsWith(`${voice.id}@`) && !file.startsWith(`${voice.id}@${voice.revision}-`)) rmSync(join(this.options.dir, file), { force: true });
+  }
   /** Borra la muestra y todo lo que el motor aprendió de ella. */
   private erase(voiceId: string): void { this.engine.forget(voiceId); if (existsSync(this.options.dir)) for (const file of readdirSync(this.options.dir)) if (file.startsWith(`${voiceId}.`) || file.startsWith(`${voiceId}@`)) rmSync(join(this.options.dir, file), { force: true }); }
 
   get forge(): VoiceForge {
-    const storage: VoiceStorage = { load: this.options.load, save: this.options.save, putFile: (name, bytes) => { this.write(name, bytes); }, getFile: (name) => this.read(name), deleteFile: (name) => { this.erase(name.replace(/\.wav$/, '')); } };
-    if (this.options.load() === '') throw new VoiceForgeError('unreadable', 'No puedo abrir las voces guardadas: la clave de cifrado de este aparato ha cambiado. No he cambiado nada.');
+    const storage: VoiceStorage = { load: this.options.load, save: (value) => { this.options.save(value); this.mark(Object.keys((JSON.parse(value) as { use: Record<string, string> }).use)); }, putFile: (name, bytes) => { this.write(name, bytes); }, getFile: (name) => this.read(name), deleteFile: (name) => { this.erase(name.replace(/\.wav$/, '')); } };
+    if (this.options.load() === '') throw new VoiceForgeError('unreadable', 'No puedo abrir tus voces propias: la clave de cifrado de este aparato ha cambiado. Para seguir con la de siempre, dime «vuelve a la voz de siempre».');
     return this.made ??= new VoiceForge({ storage, engine: this.engine.voice, bases: BASE_VOICES, names: HOUSE_NAMES, ...(this.options.minors ? { minors: this.options.minors } : {}) });
+  }
+
+  private get locked(): boolean { try { return !this.forge; } catch { return true; } }
+  private get marks(): string[] { try { return (JSON.parse(readFileSync(join(this.options.dir, IN_USE), 'utf8')) as unknown[]).filter(isSlot); } catch { return []; } }
+  private mark(slots: readonly string[]): void {
+    const file = join(this.options.dir, IN_USE); if (!slots.length) { rmSync(file, { force: true }); return; }
+    mkdirSync(this.options.dir, { recursive: true, mode: 0o700 }); writeFileSync(file, JSON.stringify([...slots].sort()), { mode: 0o600 });
   }
 
   /** La voz propia que suena en ese puesto; null si sigue la de siempre. */
   active(slot: string): OwnVoice | null { try { return this.forge.active(slot); } catch { return null; } }
-  /** Para guardar audios sin mezclar voces: cambia cuando cambia la voz. */
-  tag(slot: string): string { const voice = this.active(slot); return voice ? `${voice.id}@${voice.revision}` : ''; }
-  speaker(slot: string): ((text: string) => AsyncIterable<Uint8Array>) | null { const voice = this.active(slot); return voice ? (text) => this.engine.timed(this.forge.speak(voice.id, text)) : null; }
+  /** ¿Ese puesto es de una voz propia? También si está puesta y no se puede abrir: entonces no habla otra en su lugar. */
+  taken(slot: string): boolean { return this.locked ? this.marks.includes(slot) : this.active(slot) !== null; }
+  /** `usual`: el idioma de la pantalla, por si la frase es tan corta que no se sabe. */
+  speaker(slot: string): ((text: string, usual?: VoiceLanguage) => AsyncIterable<Uint8Array>) | null {
+    if (!this.taken(slot)) return null; const voice = this.active(slot);
+    return voice ? (text, usual) => this.engine.timed(this.forge.speak(voice.id, text, undefined, usual)) : () => { void this.forge; throw new VoiceForgeError('unreadable', 'No puedo abrir tus voces propias.'); }; // «forge» ya lanza el motivo exacto
+  }
+  names(): string[] { return this.locked ? [] : this.forge.list().map((voice) => voice.name); }
+  /** Vuelve la voz de siempre a ese puesto, aunque la propia ya no se pueda abrir. */
+  private free(slot: string): boolean { if (!this.locked) return this.forge.release(slot); const { marks } = this; this.mark(marks.filter((item) => item !== slot)); return marks.includes(slot); }
+  /** Solo si las voces ya no se pueden abrir: fuera lo ilegible, para poder crear otras. */
+  private reset(): void {
+    if (!this.locked) throw new VoiceForgeError('not_found', 'Tus voces se abren bien: no hay nada que rehacer.'); this.engine.stop(); this.made = null;
+    if (existsSync(this.options.dir)) for (const file of readdirSync(this.options.dir)) if (/\.voz(?:\.nuevo)?$/.test(file) || file === IN_USE) rmSync(join(this.options.dir, file), { force: true });
+    this.options.save(JSON.stringify({ v: 1, voices: [], use: {} }));
+  }
   /** Si una voz propia está en uso, el motor se prepara antes de la primera frase. */
   warm(): void { const voice = this.active('melanie') ?? this.active('janus'); if (voice) this.engine.warm(voice.language); }
   stop(): void { this.installer?.kill(); this.engine.stop(); }
@@ -75,23 +103,27 @@ export class VoiceForgeRuntime {
     return {
       engine: { ready: languages.length > 0, possible, languages, cloning: this.engine.canClone(), preparing: this.preparing, error, speed: this.engine.speed, name: `${POCKET_ENGINE.name} ${install?.version ?? POCKET_ENGINE.version}`, credit: POCKET_ENGINE.credit, size: { design: megas(false), clone: megas(true) }, termsUrl: CLONING_TERMS_URL, tokensUrl: HUB_TOKENS_URL, sealed: Boolean(this.options.key) },
       voices: voices.map((voice) => ({ id: voice.id, name: voice.name, kind: voice.kind, language: voice.language, description: voice.description ?? '', shape: voice.shape ?? null, seconds: Math.round(voice.seconds), credit: BASE_VOICES.find((base) => base.id === voice.base)?.credit ?? '', heard: voice.heard === voice.revision, person: voice.consent?.person ?? '', grantedAt: voice.consent?.grantedAt ?? '', slots: Object.keys(uses).filter((slot) => uses[slot] === voice.id) })),
-      slots: OWN_VOICE_SLOTS, limits: SHAPE_LIMITS, languages: VOICE_LANGUAGES, notice: AI_DISCLOSURE,
+      locked: this.locked, slots: OWN_VOICE_SLOTS, limits: SHAPE_LIMITS, languages: VOICE_LANGUAGES, notice: AI_DISCLOSURE,
     };
   }
 
   /** Órdenes de la pantalla. La sesión del dueño ya está comprobada. */
   async act(body: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const id = String(body.id ?? ''), language = body.language === 'nl' ? 'nl' as const : 'es' as const, forge = this.forge;
+    const id = String(body.id ?? ''), language = body.language === 'nl' ? 'nl' as const : 'es' as const;
+    switch (body.action) { // esto vale también cuando las voces guardadas no se pueden abrir
+      case 'reset': this.reset(); return {};
+      case 'release': if (!isSlot(body.slot)) throw new VoiceForgeError('not_found', 'Ese puesto no existe.'); this.free(body.slot); return {};
+      case 'prepare': this.prepare({ languages: Array.isArray(body.languages) ? body.languages.map(String) : ['es'], token: typeof body.token === 'string' ? body.token.trim() : '' }); return {};
+    }
+    const { forge } = this;
     switch (body.action) {
       case 'design': { this.need(); const voice = await forge.design({ description: String(body.description ?? ''), name: String(body.name ?? ''), language: this.engine.languages().includes(language) ? language : this.engine.languages()[0]! }); return { id: voice.id }; }
       case 'adjust': return { id: forge.adjust(id, body.shape).id };
       case 'another': return { id: forge.another(id).id };
       case 'rename': return { id: forge.rename(id, String(body.name ?? '')).id };
       case 'use': if (!isSlot(body.slot)) throw new VoiceForgeError('not_found', 'Ese puesto no existe.'); forge.use(body.slot, id); this.warm(); return { id };
-      case 'release': if (!isSlot(body.slot)) throw new VoiceForgeError('not_found', 'Ese puesto no existe.'); forge.release(body.slot); return {};
       case 'remove': forge.remove(id); return {};
       case 'script': return { script: readingScript(language, String(body.person ?? '').trim() || 'Jean') };
-      case 'prepare': this.prepare({ languages: Array.isArray(body.languages) ? body.languages.map(String) : ['es'], token: typeof body.token === 'string' ? body.token.trim() : '' }); return {};
       default: throw new VoiceForgeError('not_found', 'No conozco esa orden.');
     }
   }
@@ -131,7 +163,7 @@ export class VoiceForgeRuntime {
         case 'list': { const { voices } = this.view(); this.forge; return voices.length ? `Tus voces propias: ${voices.map((voice) => `«${voice.name}» (${voice.kind === 'clone' ? 'clonada' : 'creada'}${voice.slots.length ? `, suena en ${voice.slots.map((slot) => OWN_VOICE_SLOTS[slot as OwnVoiceSlot]).join(' y ')}` : ''})`).join(', ')}.` : 'Todavía no tienes voces propias. Dime, por ejemplo: «crea una voz de mujer cálida que se llame Aurora».'; }
         case 'design': { this.need(); const voice = await this.forge.design({ description: intent.description, name: intent.name, language: this.engine.languages()[0]! }); return `He creado la voz «${voice.name}». Escúchala y ajústala en ${where}.`; }
         case 'use': { const voice = find(intent.name), slot = intent.slot || 'janus'; this.forge.use(slot, voice.id); this.warm(); return `Hecho: «${voice.name}» suena ahora cuando eliges ${OWN_VOICE_SLOTS[slot]}. ${slot === 'janus' ? 'La voz de Melanie no cambia.' : 'Para volver a la de siempre, dime «vuelve a la voz de siempre».'}`; }
-        case 'release': { const freed = (Object.keys(OWN_VOICE_SLOTS) as OwnVoiceSlot[]).filter((slot) => this.forge.release(slot)); return freed.length ? `Hecho: ${freed.map((slot) => OWN_VOICE_SLOTS[slot]).join(' y ')} ${freed.length > 1 ? 'vuelven' : 'vuelve'} a sonar como siempre.` : 'Ya suenan las voces de siempre.'; }
+        case 'release': { const freed = (Object.keys(OWN_VOICE_SLOTS) as OwnVoiceSlot[]).filter((slot) => this.free(slot)); return freed.length ? `Hecho: ${freed.map((slot) => OWN_VOICE_SLOTS[slot]).join(' y ')} ${freed.length > 1 ? 'vuelven' : 'vuelve'} a sonar como siempre.` : 'Ya suenan las voces de siempre.'; }
         case 'remove': { const voice = find(intent.name), outcome = await approve(`Borrar la voz propia «${voice.name}» y su grabación. No se puede deshacer.`); if (!outcome.approved) return outcome.status === 'expired' ? 'Pasó el tiempo sin tu aprobación: la voz sigue ahí.' : 'De acuerdo, no la borro.'; this.forge.remove(voice.id); return `Borrada: ya no queda nada de «${voice.name}».`; }
       }
     } catch (error) { return message(error); }

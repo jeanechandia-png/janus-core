@@ -16,11 +16,11 @@ if (config && (!existsSync(weights) || !existsSync(/tokenizer_path: "(.+?)"/.exe
 if (command === 'export-voice') {
   const [from, to] = args; if (!clones) { console.error('Error: voice cloning unsupported'); process.exit(1); }
   const wav = readFileSync(from); if (wav.toString('latin1', 0, 4) !== 'RIFF') process.exit(1);
-  writeFileSync(to, `STATE:${tone(wav)}`); note({ export: true, bytes: wav.length }); process.exit(0);
+  await new Promise((next) => setTimeout(next, Number(process.env.FAKE_POCKET_LEARN_MS ?? 0))); writeFileSync(to, `STATE:${tone(wav)}`); note({ export: true, bytes: wav.length }); process.exit(0);
 }
 if (command !== 'serve') { console.error('unknown command'); process.exit(2); }
 const voice = option('--default-voice'); if (!voice || !existsSync(voice)) { console.error('Error: default voice'); process.exit(1); }
-note({ serve: true, pid: process.pid, quantize: args.includes('--quantize'), threads: process.env.RAYON_NUM_THREADS ?? null, env: Object.keys(process.env).filter((key) => /KEY|TOKEN|SECRET|JANUS/.test(key)) });
+note({ serve: true, pid: process.pid, port: option('--port'), quantize: args.includes('--quantize'), threads: process.env.RAYON_NUM_THREADS ?? null, env: Object.keys(process.env).filter((key) => /KEY|TOKEN|SECRET|JANUS/.test(key)) });
 
 const pitchOf = (name, bytes) => { const text = bytes.toString('latin1', 0, 40); if (name.endsWith('.safetensors')) { const state = /^STATE:(\d+)/.exec(text); return state ? Number(state[1]) : null; } return clones && text.startsWith('RIFF') ? tone(bytes) : null; };
 // Como el de verdad: recoge la voz una vez, deja copia en ~/.cache/pocket_tts, recuerda las dos últimas y, sin certificados en el sistema, no abre ni una dirección local.
@@ -61,5 +61,5 @@ const server = http.createServer(async (request, response) => {
   if (response.destroyed) note({ gone: true }); else response.end();
 });
 const late = Number(process.env.FAKE_POCKET_START_MS ?? 0);
-setTimeout(() => server.listen(Number(option('--port')), option('--host'), () => console.error(`Server running on http://127.0.0.1:${server.address().port}`)), late);
+setTimeout(() => server.listen(Number(option('--port')), option('--host'), () => console.error(`\u001b[32mINFO\u001b[0m: Server running on http://127.0.0.1:${server.address().port} (Press CTRL+C to quit)`)), late);
 process.on('SIGTERM', () => { note({ stop: true }); process.exit(0); });

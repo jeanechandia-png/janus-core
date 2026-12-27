@@ -7,7 +7,8 @@
 | `forge.ts` | El taller: crear, clonar, ajustar, escuchar, poner en uso y borrar. |
 | `shape.ts` | Diseño: cambia tono, tamaño de garganta, ritmo, melodía y color de una voz base libre. Sin modelo y sin red, y según llega el sonido. |
 | `consent.ts` | El permiso: solo personas adultas, solo grabaciones originales. |
-| `text.ts` | Lo que se lee: horas, precios, fechas, teléfonos, siglas y marcas dichos como los diría una persona, en español y neerlandés. |
+| `text.ts` | Lo que se lee: abreviaturas, siglas y marcas como suenan, y en qué idioma está la frase. |
+| `figures.ts` | Las cifras en palabras: horas, precios, fechas, tramos, códigos y teléfonos, en español y neerlandés. |
 | `wav.ts` | Audio: leer, medir la grabación y prepararla. |
 | `engine-pocket.ts` | El motor: qué archivos exactos se aceptan (por huella) y cómo se le habla. |
 | `intent.ts` | Las órdenes habladas. |

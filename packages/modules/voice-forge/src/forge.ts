@@ -1,6 +1,6 @@
 /** El taller de voces: crear, clonar, escuchar, poner en uso y borrar. El anfitrión pone el motor, el cifrado y las pantallas. */
 import { randomUUID } from 'node:crypto';
-import { grantConsent, type ConsentInput } from './consent.js';
+import { grantConsent, namesMinor, type ConsentInput } from './consent.js';
 import { cleanShape, describeVoice, LiveShaper, readVoice, shapeSound, variant, type VoiceGender, type VoiceReading } from './shape.js';
 import { languageOf, speakable } from './text.js';
 import { VOICE_LANGUAGES, VoiceForgeError, type EngineVoice, type OwnVoice, type VoiceEngine, type VoiceLanguage, type VoiceShape, type VoiceStorage } from './types.js';
@@ -71,10 +71,10 @@ export class VoiceForge {
   /** Inventa una voz a partir de cómo la describen. No imita a nadie: transforma una voz base con licencia libre. */
   async design(input: { description: string; name?: string; language?: VoiceLanguage; base?: string; shape?: unknown }, signal?: AbortSignal): Promise<OwnVoice> {
     const language = input.language ?? 'es'; if (!VOICE_LANGUAGES.includes(language)) throw new VoiceForgeError('bad_sample', 'Ese idioma no está disponible.');
-    const name = this.name(input.name, language === 'nl' ? 'Nieuwe stem' : 'Voz nueva'), description = String(input.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), wanted = describeVoice(description);
-    const base = this.options.bases.find((item) => item.id === input.base) ?? this.base(language, wanted.gender);
+    const name = () => this.name(input.name, language === 'nl' ? 'Nieuwe stem' : 'Voz nueva'), description = String(input.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), wanted = describeVoice(description);
+    name(); const base = this.options.bases.find((item) => item.id === input.base) ?? this.base(language, wanted.gender);
     const sound = await this.collect(this.options.engine.speak(this.aloud(PREVIEW_TEXT[language], language), { kind: 'preset', name: base.id, language }, signal));
-    return this.add({ name, kind: 'design', language, base: base.id, description, shape: input.shape === undefined ? wanted.shape : cleanShape(input.shape), seconds: sound.samples.length / sound.rate }, sound);
+    return this.add({ name: name(), kind: 'design', language, base: base.id, description, shape: input.shape === undefined ? wanted.shape : cleanShape(input.shape), seconds: sound.samples.length / sound.rate }, sound);
   }
   private base(language: VoiceLanguage, gender: VoiceGender | null): BaseVoice {
     const own = this.options.bases.filter((item) => item.language === language), found = own.find((item) => !gender || item.gender === gender) ?? own[0] ?? this.options.bases[0];
@@ -86,7 +86,7 @@ export class VoiceForge {
   clone(input: { wav: Uint8Array; consent: ConsentInput; name?: string; language?: VoiceLanguage }): { voice: OwnVoice; report: SampleReport } {
     const language = input.language ?? 'es'; if (!VOICE_LANGUAGES.includes(language)) throw new VoiceForgeError('bad_sample', 'Ese idioma no está disponible.');
     if (!this.options.engine.canClone()) throw new VoiceForgeError('cloning_unavailable', 'Para clonar falta un permiso gratuito del motor. Está explicado en Voces propias.');
-    const consent = grantConsent(input.consent, language, input.wav, this.now(), this.options.minors), name = this.name(input.name, consent.person);
+    const consent = grantConsent(input.consent, language, input.wav, this.now(), this.options.minors), name = this.adults(this.name(input.name, consent.person));
     const sound = readWav(input.wav), report = checkSample(sound); if (report.problems.length) throw new VoiceForgeError('bad_sample', report.problems.join(' '));
     const tidy = tidySample(sound, this.options.engine.sampleRate);
     return { voice: this.add({ name, kind: 'clone', language, consent, seconds: tidy.samples.length / tidy.rate }, tidy), report };
@@ -99,7 +99,9 @@ export class VoiceForge {
   }
   /** Otra voz distinta con la misma descripción. */
   another(id: string): OwnVoice { const voice = this.voice(id); return this.adjust(id, variant(describeVoice(voice.description ?? '').shape, voice.revision + 1)); }
-  rename(id: string, name: string): OwnVoice { const voice = this.voice(id); voice.name = this.name(name, voice.name, id); this.save(); return copy(voice); }
+  rename(id: string, name: string): OwnVoice { const voice = this.voice(id), next = this.name(name, voice.name, id); voice.name = voice.kind === 'clone' ? this.adults(next) : next; this.save(); return copy(voice); }
+  /** Una voz clonada tampoco puede llevar el nombre de una persona menor de la casa. */
+  private adults(name: string): string { if (namesMinor(name, this.options.minors)) throw new VoiceForgeError('minor_blocked', `Aquí solo se clonan voces de personas adultas: «${name}» no puede ser su nombre.`); return name; }
 
   /** Muestra inmediata de una voz diseñada mientras se ajusta: no usa el motor. PCM de 16 bits. */
   sketch(id: string, shape?: unknown): Uint8Array {
@@ -140,15 +142,15 @@ export class VoiceForge {
     if (!wav) { wav = writeWav(voice.kind === 'clone' ? this.sample(voice) : shapeSound(this.sample(voice), voice.shape!)); this.seeds.set(key, wav); if (this.seeds.size > 3) this.seeds.delete(this.seeds.keys().next().value!); }
     return { kind: 'sample', key, wav, language };
   }
-  /** Habla con esa voz. Entrega PCM de 16 bits a la frecuencia del motor según se va generando. */
-  async *speak(id: string, text: string, signal?: AbortSignal): AsyncIterable<Uint8Array> {
-    const voice = this.voice(id), engine = this.options.engine, heard = languageOf(text, voice.language), fluent = heard !== voice.language && engine.canClone() && engine.languages().includes(heard);
+  /** Habla con esa voz. Entrega PCM de 16 bits a la frecuencia del motor según se va generando. `usual` es el idioma de la pantalla: decide cuando la frase no basta («Prima.», «Listo.»). */
+  async *speak(id: string, text: string, signal?: AbortSignal, usual?: VoiceLanguage): AsyncIterable<Uint8Array> {
+    const voice = this.voice(id), engine = this.options.engine, heard = languageOf(text, usual ?? voice.language), fluent = heard !== voice.language && engine.canClone() && engine.languages().includes(heard);
     const language = fluent ? heard : voice.language, said = this.aloud(text, language); if (!said) throw new VoiceForgeError('empty_text', 'No hay texto que decir.');
     if (voice.kind === 'clone' && !engine.canClone()) throw new VoiceForgeError('cloning_unavailable', 'Falta la pieza del motor que permite clonar.');
-    const source = this.engineVoice(voice, language);
-    if (source.kind === 'sample') { yield* engine.speak(said, source, signal); return; }
+    const source = this.engineVoice(voice, language), gone = () => !this.state.voices.includes(voice); // si la borran a media frase, se calla
+    if (source.kind === 'sample') { for await (const part of engine.speak(said, source, signal)) { if (gone()) return; yield part; } return; }
     const shaper = new LiveShaper(voice.shape!, this.reading(voice), engine.sampleRate); // sin imitación, la forma se aplica al sonido según sale del motor
-    for await (const part of engine.speak(said, source, signal)) { const ready = shaper.push(fromPcm16(part)); if (ready.length) yield toPcm16(ready); }
+    for await (const part of engine.speak(said, source, signal)) { if (gone()) return; const ready = shaper.push(fromPcm16(part)); if (ready.length) yield toPcm16(ready); }
     const rest = signal?.aborted ? null : shaper.end(); if (rest?.length) yield toPcm16(rest);
   }
   private reading(voice: OwnVoice): VoiceReading {

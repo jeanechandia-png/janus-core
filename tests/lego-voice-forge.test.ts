@@ -63,12 +63,30 @@ test('se dice como lo diría una persona: horas, precios, fechas, teléfonos y g
   const es: Array<[string, string]> = [
     ['Son las 8:45 y tienes 3 citas.', 'Son las ocho y cuarenta y cinco y tienes tres citas.'], ['Cuesta 12,50 € al mes, 1.250 € al año y antes 1 €', 'Cuesta doce euros con cincuenta al mes, mil doscientos cincuenta euros al año y antes un euro'],
     ['El 27/12/2026 bajó un 3,5 % y hace -2 °C', 'El veintisiete de diciembre de dos mil veintiséis bajó un tres coma cinco por ciento y hace menos dos grados'], ['21 personas, 21 días, 1 reunión y 200 mesas', 'veintiuna personas, veintiún días, una reunión y doscientas mesas'],
-    ['Llama al 0612345678', 'Llama al cero seis, uno dos, tres cuatro, cinco seis, siete ocho'], ['**Hola** 👋🏽 [happy] mira https://x.y/z', 'Hola mira'], ['versión 2.50.0 y 3/4 partes', 'versión dos punto cincuenta punto cero y tres de cuatro partes'], ['A la 1:00 y a las 9:15', 'A la una en punto y a las nueve y cuarto'], ['', ''], ['🎉', ''],
+    ['Llama al 0612345678', 'Llama al cero seis, uno dos, tres cuatro, cinco seis, siete ocho'], ['**Hola** 👋🏽 [happy] mira https://x.y/z', 'Hola mira'], ['versión 2.50.0 y 3/4 partes', 'versión dos punto cincuenta punto cero y tres cuartas partes'], ['A la 1:00 y a las 9:15', 'A la una en punto y a las nueve y cuarto'], ['', ''], ['🎉', ''],
   ];
   for (const [written, said] of es) assert.equal(speakable(written, 'es'), said);
   assert.equal(speakable('Het is 8:45, € 12,50 en 22 huizen', 'nl'), 'Het is acht uur vijfenveertig, twaalf euro vijftig en tweeëntwintig huizen');
   assert.equal(numberWords(1_234_567, 'es'), 'un millón doscientos treinta y cuatro mil quinientos sesenta y siete'); assert.equal(numberWords(21_000, 'es'), 'veintiún mil'); assert.equal(numberWords(-5, 'nl'), 'min vijf');
-  assert.equal(languageOf('Goedemorgen, je hebt vandaag een afspraak met de tandarts', 'es'), 'nl'); assert.equal(languageOf('Buenos días, hoy tienes una cita con el dentista', 'nl'), 'es'); assert.equal(languageOf('Ok', 'es'), 'es');
+});
+test('cifras difíciles: céntimos pequeños, dólares, intervalos, fracciones, códigos, listas de horas y el «één» neerlandés', () => {
+  const es: Array<[string, string]> = [
+    ['Un yen vale 0,0055 euros.', 'Un yen vale cero coma cero cero cinco cinco euros.'], ['500 personas y 1.500 visitas en 550 páginas.', 'quinientas personas y mil quinientas visitas en quinientas cincuenta páginas.'], ['$20,00 al mes', 'veinte dólares al mes'],
+    ['$1.234,56', 'mil doscientos treinta y cuatro dólares con cincuenta y seis'], ['$1,234.56', 'mil doscientos treinta y cuatro dólares con cincuenta y seis'], ['Entre las 10:00-11:30.', 'Entre las diez y las once y media.'], ['Reunión de 10:00-11:30.', 'Reunión de diez a once y media.'],
+    ['10-20 €', 'diez a veinte euros'], ['1h30', 'una hora y media'], ['1er día y el 3er piso', 'primer día y el tercer piso'], ['Versión v2.50.0.', 'Versión dos punto cincuenta punto cero.'], ['El 27/12 es domingo.', 'El veintisiete de diciembre es domingo.'], ['24/7', 'veinticuatro siete'],
+    ['2026-12-27', 'veintisiete de diciembre de dos mil veintiséis'], ['100 €/mes', 'cien euros al mes'], ['Tu código es 4821.', 'Tu código es cuatro ocho dos uno.'], ['Llama al 112.', 'Llama al uno uno dos.'], ['1/2 taza y 3/4 de hora', 'media taza y tres cuartos de hora'],
+    ['El sáb. 27 dic. 2026 y el mar, 3 ago.', 'El sábado veintisiete de diciembre de dos mil veintiséis y el martes tres de agosto.'], ['Abre L-V y lun a sáb.', 'Abre lunes a viernes y lunes a sábado.'], ['A 200 metros del mar, 2 veces.', 'A doscientos metros del mar, dos veces.'],
+  ], nl: Array<[string, string]> = [
+    ['€ 10-20.', 'tien tot twintig euro.'], ['Van 10.00 tot 11.30 uur.', 'Van tien uur tot elf uur dertig.'], ['De 1e, 2e en 3e verdieping.', 'De eerste, tweede en derde verdieping.'], ['Op 27-12.', 'Op zevenentwintig december.'], ['€ 25,-', 'vijfentwintig euro'],
+    ['Saldo € -50,00.', 'Saldo min vijftig euro.'], ['Je code is 4821.', 'Je code is vier acht twee één.'], ['Bel 06-12345678.', 'Bel nul zes, één twee, drie vier, vijf zes, zeven acht.'], ['Van 5-1 tot 12-1.', 'Van vijf januari tot twaalf januari.'], ['Ma t/m vr.', 'maandag tot en met vrijdag.'], ['Tot za 27 dec, ma-wo gesloten.', 'Tot zaterdag zevenentwintig december, maandag tot en met woensdag gesloten.'], ['Zo 10 minuten, en ik do het.', 'Zo tien minuten, en ik do het.'],
+  ];
+  for (const [written, said] of es) assert.equal(speakable(written, 'es'), said); for (const [written, said] of nl) assert.equal(speakable(written, 'nl'), said);
+  assert.deepEqual([1, 1001, 1_000_001].map((n) => numberWords(n, 'nl')), ['één', 'duizend één', 'één miljoen één'], 'con «een» el motor diría el artículo');
+});
+test('el idioma sale de la frase; si es tan corta que no se sabe, manda el de siempre', () => {
+  assert.equal(languageOf('Goedemorgen, je hebt vandaag een afspraak met de tandarts', 'es'), 'nl'); assert.equal(languageOf('Buenos días, hoy tienes una cita con el dentista', 'nl'), 'es');
+  for (const text of ['Goedemorgen, Jean.', 'De vergadering is om 10 uur.', 'Ik heb het gedaan.']) assert.equal(languageOf(text, 'es'), 'nl', text); for (const text of ['Buenos días, Jean.', 'La reunión es en Den Haag.', 'Hola, Kendra.', 'He enviado el informe a Van der Berg.']) assert.equal(languageOf(text, 'nl'), 'es', text);
+  for (const text of ['Ok', 'Prima.', 'Melanie.', '12:30']) for (const usual of ['es', 'nl'] as const) assert.equal(languageOf(text, usual), usual, text);
 });
 test('nombres, marcas y siglas suenan como se dicen: el motor leería «PDF» como «paf» y «Jean» con jota', () => {
   const names = { Jean: 'Lleán', 'Casa Luz': 'Casa Lus', 'a.b': 'x' }, es: Array<[string, string]> = [
@@ -103,6 +121,7 @@ test('crear una voz: nace de una base libre, se ajusta al momento y no se usa si
   const other = forge.adjust(made.id, { pitch: 3 }); assert.equal(other.revision, 2); assert.equal(other.shape!.timbre, made.shape!.timbre); assert.throws(() => forge.use('janus', made.id), code('not_approved'), 'cambiada: hay que volver a oírla');
   assert.notDeepEqual(forge.another(made.id).shape, other.shape); await assert.rejects(forge.design({ description: '', name: 'bruno' }), code('name_taken')); await assert.rejects(forge.design({ description: '', name: '<b>' }), code('bad_name'));
   assert.equal((await forge.design({ description: 'warme stem', language: 'nl' })).base, 'hij'); assert.equal((await forge.design({ description: '' })).name, 'Voz nueva'); assert.equal((await forge.design({ description: '' })).name, 'Voz nueva 2');
+  const twins = await Promise.allSettled([forge.design({ description: '', name: 'Gemela' }), forge.design({ description: '', name: 'gemela' }), forge.design({ description: '' }), forge.design({ description: '' })]); assert.deepEqual(twins.map((item) => (item.status === 'fulfilled' ? item.value.name : item.reason.code)), ['Gemela', 'name_taken', 'Voz nueva 3', 'Voz nueva 4'], 'creadas a la vez tampoco comparten nombre');
 });
 test('hablar con una voz diseñada: con un motor que imita usa la muestra; sin él, transforma el sonido según llega', async () => {
   const plain = lab(false), one = await plain.forge.design({ description: 'de mujer aguda', name: 'Aria' }); plain.said.length = 0;
@@ -110,7 +129,7 @@ test('hablar con una voz diseñada: con un motor que imita usa la muestra; sin �
   assert.deepEqual(plain.said.map((item) => [item.text, item.voice.kind]), [['Soy Brúma. Segunda frase.', 'preset']]); near(pitch({ samples: fromPcm16(pcm), rate: RATE }), 120 * 2 ** (one.shape!.pitch / 12), 0.03, 'transformada');
   const smart = lab(true), two = await smart.forge.design({ description: 'de mujer aguda', name: 'Aria' }); smart.said.length = 0; await all(smart.forge.speak(two.id, 'Son las 8:00.'));
   const asked = smart.said[0]!; assert.equal(asked.text, 'Son las ocho en punto.'); assert.ok(asked.voice.kind === 'sample' && asked.voice.key === `${two.id}@1`); near(pitch(readWav((asked.voice as { wav: Uint8Array }).wav)), 120 * 2 ** (two.shape!.pitch / 12), 0.03, 'la muestra ya va transformada');
-  await all(smart.forge.speak(two.id, 'Goedemorgen, je hebt vandaag een afspraak met de tandarts.')); assert.equal(smart.said[1]!.voice.language, 'nl', 'un texto en neerlandés se dice en neerlandés'); await assert.rejects(all(smart.forge.speak(two.id, '🎉')), code('empty_text'));
+  await all(smart.forge.speak(two.id, 'Goedemorgen, je hebt vandaag een afspraak met de tandarts.')); assert.equal(smart.said[1]!.voice.language, 'nl', 'un texto en neerlandés se dice en neerlandés'); await all(smart.forge.speak(two.id, 'Prima. 1', undefined, 'nl')); assert.deepEqual([smart.said[2]!.voice.language, smart.said[2]!.text], ['nl', 'Prima. één'], 'una palabra suelta se lee en el idioma de la pantalla'); await assert.rejects(all(smart.forge.speak(two.id, '🎉')), code('empty_text'));
 });
 test('clonar: solo personas adultas, con su permiso y con una grabación original', async () => {
   const { forge, files, open } = lab(true), wav = writeWav(voice(14)), clone = (extra: object) => () => forge.clone({ wav, consent: { ...YES, ...extra } });
@@ -119,6 +138,8 @@ test('clonar: solo personas adultas, con su permiso y con una grabación origina
   const { voice: made, report } = forge.clone({ wav, consent: YES }); assert.equal(made.name, 'Ana Prueba'); assert.equal(made.consent!.statement, consentStatement('es', 'Ana Prueba')); assert.match(made.consent!.sampleSha256, /^[0-9a-f]{64}$/); assert.deepEqual(report.problems, []);
   assert.throws(() => forge.adjust(made.id, { pitch: 2 }), code('not_found')); assert.throws(() => forge.use('janus', made.id), code('not_approved')); assert.ok((await all(forge.preview(made.id, 'Hola.'))).length > 1000); forge.use('janus', made.id);
   assert.deepEqual(forge.remove(made.id), ['janus']); assert.equal(files.size, 0, 'retirar el permiso borra la grabación'); assert.equal(open().list().length, 0); assert.equal(open().active('janus'), null); assert.throws(() => forge.get(made.id), code('not_found'));
+  assert.throws(() => forge.clone({ wav, consent: YES, name: 'Voz de Lucía' }), code('minor_blocked'), 'ni con su nombre en la ficha'); assert.equal(files.size, 0); const again = forge.clone({ wav, consent: YES }).voice; assert.throws(() => forge.rename(again.id, 'lucia'), code('minor_blocked')); assert.equal(forge.get(again.id).name, 'Ana Prueba'); assert.equal(forge.rename(again.id, 'Luciana').name, 'Luciana', 'otro nombre que se le parece sí vale');
+  let parts = 0; for await (const _ of forge.speak(again.id, 'Una frase cualquiera.')) if ((parts += 1) === 1) forge.remove(again.id); assert.equal(parts, 1, 'si la borran a media frase, se calla');
   assert.throws(() => lab(false).forge.clone({ wav, consent: YES }), code('cloning_unavailable')); assert.match(readingScript('es', 'Ana'), /^Soy Ana, soy mayor de edad y autorizo/); assert.match(readingScript('nl', 'Ana'), /meerderjarig/);
 });
 test('un registro dañado nunca se da por vacío', () => {
@@ -148,13 +169,15 @@ test('cliente del motor: trozos impares, cabecera partida, errores claros y cort
   const never = (async (_url: unknown, init: RequestInit) => new Promise((_ok, no) => { init.signal!.addEventListener('abort', () => no(new Error('abort'))); })) as unknown as typeof fetch; await assert.rejects(all(engine(never, 30).speak('hola', who)), code('engine_failed'), 'un motor mudo no deja a Janus esperando para siempre');
   aborted = false; for await (const _ of engine(reply([])).speak('hola', who)) break; assert.equal(aborted, true, 'al dejar de escuchar se corta la generación');
 });
-test('órdenes habladas: crear, clonar, usar, volver y borrar; las voces de siempre no son cosa suya', () => {
-  const cases: Array<[string, unknown]> = [
+test('órdenes habladas: crear, clonar, usar, volver y borrar; las voces de siempre y las de otros aparatos no son cosa suya', () => {
+  const names = ['Aurora', 'Sofía', 'Sofía Bruna', 'Mi voz'], cases: Array<[string, unknown]> = [
     ['Janus, ¿qué voces propias tengo?', { type: 'list' }], ['mis voces propias', { type: 'list' }], ['Clona mi voz', { type: 'open' }], ['quiero clonar mi voz', { type: 'open' }], ['ábreme mis voces propias', { type: 'open' }], ['prepara el motor de voz propia', { type: 'prepare' }],
     ['Crea una voz de mujer joven y cálida que se llame Aurora', { type: 'design', description: 'de mujer joven y cálida', name: 'Aurora' }], ['Janus, invéntame una voz de hombre grave.', { type: 'design', description: 'de hombre grave', name: '' }], ['diseña una nueva voz elegante, llámala Sofía Bruna', { type: 'design', description: 'elegante', name: 'Sofía Bruna' }],
     ['usa la voz Aurora', { type: 'use', name: 'Aurora', slot: '' }], ['Usa la voz de Aurora en lugar de Melanie', { type: 'use', name: 'Aurora', slot: 'melanie' }], ['pon la voz Aurora como Jean', { type: 'use', name: 'Aurora', slot: 'janus' }],
+    ['usa la voz sofia bruna por favor', { type: 'use', name: 'Sofía Bruna', slot: '' }], ['usa la voz Mi voz', { type: 'use', name: 'Mi voz', slot: '' }], ['usa la voz propia Bruno', { type: 'use', name: 'Bruno', slot: '' }], ['prepara el motor de voz', { type: 'prepare' }],
     ['vuelve a la voz de siempre', { type: 'release' }], ['deja de usar mi voz propia', { type: 'release' }], ['borra la voz Aurora', { type: 'remove', name: 'Aurora' }],
   ];
-  for (const [said, wanted] of cases) assert.deepEqual(parseVoiceForge(said), wanted, said);
-  for (const said of ['pon mi voz', 'pon la voz de Melanie', 'usa la voz de Jean', 'habla con la voz de Melanie', 'cambia de voz', 'sube la voz', 'crea una tarea', 'clona el repositorio', 'manda un mensaje de voz', 'qué hora es', '']) assert.equal(parseVoiceForge(said), null, said);
+  for (const [said, wanted] of cases) assert.deepEqual(parseVoiceForge(said, names), wanted, said);
+  assert.equal(parseVoiceForge('usa la voz Aurora'), null, 'si no existe ninguna Aurora, la orden no es suya'); assert.equal(parseVoiceForge('pon mi voz', ['Aurora']), null);
+  for (const said of ['pon la voz de la tele al 20', 'activa la voz del chat de la web', 'borra la voz del anuncio', 'crea una voz en off para el anuncio', 'clona el agente de voz de la clínica', 'pon la voz más alta', 'usa la voz Aurora en el anuncio', 'prepara una voz para el vídeo', 'borra la voz de Aurora del vídeo', 'pon la voz de Melanie', 'usa la voz de Jean', 'habla con la voz de Melanie', 'cambia de voz', 'sube la voz', 'crea una tarea', 'clona el repositorio', 'manda un mensaje de voz', 'qué hora es', '']) assert.equal(parseVoiceForge(said, names), null, said);
 });

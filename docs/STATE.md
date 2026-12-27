@@ -3,14 +3,16 @@
 **Orden Founder (27-dic):** «poder generar nuestras propias voces, poder clonar voces y eliminar totalmente o casi totalmente nuestra dependencia a 11 Labs»; módulo tipo Lego dentro de JANUS. Decisión, medidas y licencias: [ADR-014](ADR-014-voces-propias.md).
 **(a) Qué se cambió**
 - Pieza nueva `packages/modules/voice-forge`: crear una voz describiéndola, ajustarla de oído, clonar la de una persona adulta que lo autoriza, ponerla en uso y borrarla. Motor Pocket TTS en el propio aparato, sin tarjeta gráfica ni Internet. Español y neerlandés.
-- ☰ → «Voces propias» (`apps/pwa/founder-voces.js`) y hablando: «crea una voz de mujer cálida que se llame Aurora», «usa la voz Aurora», «vuelve a la voz de siempre», «borra la voz Aurora» (pide visto bueno).
+- ☰ → «Voces propias» (`apps/pwa/founder-voces.js`), a pantalla completa: cada tema una sola vista, sin desplazamiento, en oscuro y claro; «Más» y «← Atrás» para moverse. Y hablando: «crea una voz de mujer cálida que se llame Aurora», «usa la voz Aurora», «vuelve a la voz de siempre», «borra la voz Aurora» (pide visto bueno).
 - Una voz propia ocupa el puesto de Jean o el de Melanie. Nada cambia hasta que el Founder elige. Si falla, se dice; nunca se pasa a ElevenLabs a escondidas.
 - Con una voz propia en uso se conversa frase a frase: escucha el navegador y contesta esa voz.
+- Revisión de seguridad independiente antes de integrar: una voz borrada mientras se aprende no vuelve; ninguna grabación queda en claro tras un cierre de golpe; de una voz propia no se guardan frases; el nombre de una menor tampoco vale en la ficha; el puerto lo elige el motor.
+- Revisión de exactitud independiente, también corregida: cifras difíciles, idioma de las frases cortas, órdenes que eran de otros aparatos, cortes en aparatos lentos, micrófono abierto al salir de la pantalla, borrar una voz mientras habla otra y voces que ya no se abren al cambiar la clave.
 - `npm run voice:own:provision` (`scripts/tablet/own-voice-provision.ts`): descarga comprobada por huella; no dice «listo» hasta que habla y mide el aparato. `JANUS_OWN_VOICE_ENGINE_DIR` cambia la carpeta.
 - Ideas aprovechadas de ramas no fusionadas: permiso y espera de menores (PR #50) y puertas de independencia (PR #64).
-**(b) Verificado:** 1.153 pruebas unitarias; servidor; todas las pantallas A/B; `voces-propias-browser.mjs` en teléfono, tablet y ordenador. Con el motor real y sin Internet, JANUS creó una voz en 2,9 s, empezó a hablar en 0,12–0,23 s y siguió con ella tras reiniciar. Intactos: voces de Melanie y Jean, dashboard de Kendra, WhatsApp.
+**(b) Verificado:** 1.159 pruebas unitarias; servidor; sin voz propia, JANUS contesta igual que antes en 34 de 34 comprobaciones; todas las pantallas A/B; `voces-propias-browser.mjs` en teléfono, tablet y ordenador. Con el motor real y sin Internet, JANUS creó una voz en 2,9 s, empezó a hablar en 0,12–0,23 s y siguió con ella tras reiniciar. Intactos: voces de Melanie y Jean, dashboard de Kendra, WhatsApp.
 **No comprobado:** la tablet real (velocidad y Linux mínimo), y clonar con el motor real, que necesita la llave gratuita del Founder. `work-runtime-smoke.mjs` ya fallaba en `main` antes de este cambio (línea 158) y no se ha tocado.
-**(c) Siguiente:** en la tablet, preparar el motor, escuchar y elegir una voz. Para retirar ElevenLabs del todo faltan oído y modelo propios en la charla libre.
+**(c) Siguiente:** en la tablet, preparar el motor, escuchar y elegir una voz. Para retirar ElevenLabs del todo faltan oído y modelo propios en la charla libre. La rama de rediseño `claude/telefono-menos-es-mas-20261227` se integra aparte: al hacerlo, subir la caché a v72 y conservar las dos entradas de este archivo.
 
 ## 26-dic-2026 · Órdenes con hora y cambio de voz hablando
 
