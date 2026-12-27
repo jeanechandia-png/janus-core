@@ -39,6 +39,7 @@ jobs:
           node --check apps/pwa/founder-session.js
           node --check apps/pwa/pcm-capture-worklet.js
           node --check apps/pwa/pcm-tts-player.js
+          node --check apps/pwa/founder-voces.js
           node --check apps/pwa/sw.js
           node --check scripts/start-local-voice.mjs
       - name: Sidecar syntax

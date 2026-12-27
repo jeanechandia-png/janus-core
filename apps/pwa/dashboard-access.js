@@ -10,7 +10,7 @@ import { mountFounderHomeData } from './founder-home-data.js';
 import { mountFounderAgenda } from './founder-agenda.js';
 import { mountFounderCasa } from './founder-casa.js';
 import { mountFounderEcosystem } from './founder-ecosystem.js';
-import { selectedAssistantVoice } from './assistant-voice.js';
+import { openOwnVoices, ownAssistantVoice, selectedAssistantVoice } from './assistant-voice.js';
 import { createJanusLive } from './janus-live.js';
 
 // Core owns the session. This adds approved medallions to the ACTUAL A/B header,
@@ -193,7 +193,7 @@ const status = document.createElement('span');
 status.setAttribute('role', 'status');
 status.className = 'janus-access-status';
 accessList.append(status);
-mountAssistantVoiceControls(accessList);
+mountAssistantVoiceControls(accessList, { ownVoices: true });
 menu.append(accessList);
 controls.append(menu);
 
@@ -283,11 +283,11 @@ async function founderReady(limitMs = 12_000) {
 }
 window.JanusEntry = {
   ready: founderReady, look: lookForFounder,
-  open: (id) => { menu.open = false; if (id === 'approvals') approvals.open(); else ecosystem.open(id); },
+  open: (id) => { menu.open = false; if (id === 'approvals') approvals.open(); else if (id === 'voces') void openOwnVoices(); else ecosystem.open(id); },
 };
 // La conversación en directo: el motor vive aquí, con la sesión; las pantallas lo usan sin conocer ninguna clave.
 window.JanusLive = { create: (options) => createJanusLive({
-  headers: authHeaders, profile: selectedAssistantVoice, language: () => currentLanguage('founder'),
+  headers: authHeaders, profile: selectedAssistantVoice, own: () => Boolean(ownAssistantVoice()), language: () => currentLanguage('founder'),
   renew: async () => { document.dispatchEvent(new CustomEvent('janus:core-restarted')); await founderReady(); }, ...options,
 }) };
 document.dispatchEvent(new CustomEvent('janus:live-ready'));

@@ -1,0 +1,24 @@
+{
+  "id": "voice-forge",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Voces propias sin proveedor: crearlas describiéndolas, ajustarlas de oído, clonar la de una persona adulta que lo autoriza y hablar con ellas en el propio aparato.",
+  "entry": "src/index.ts",
+  "dependencies": [],
+  "externalIo": "one local HTTP server (127.0.0.1) that the host starts; the module opens no file and no other connection",
+  "network": "none while speaking. The list of files to download once, each with its SHA-256, is data for the host's installer.",
+  "secrets": [],
+  "dataClassification": "biometric: recordings and prepared voices of consenting adults. The host encrypts them; the module only hands them over.",
+  "invariants": [
+    "Imports only node:crypto. The host provides the storage, the engine process, the encryption and the screens.",
+    "A voice is cloned only from an original recording of an adult who authorised it; names the host lists as minors are always refused.",
+    "Audio made by another voice service is never accepted as a sample: its terms forbid it and the owner would still depend on it.",
+    "A voice cannot be put to use until its current version has been heard to the end.",
+    "Deleting a voice deletes its recording, its authorisation and everything learnt from it.",
+    "A stored record that cannot be read is an error, never an empty list.",
+    "Every engine file is pinned by SHA-256; nothing without its fingerprint is installed.",
+    "Synthetic voices never identify or authorise anybody."
+  ],
+  "api": "VoiceForge · parseVoiceForge · PocketVoiceEngine · engineFiles · engineConfig · describeVoice · shapeSound · readWav · writeWav · checkSample · speakable · readingScript",
+  "reuseNotes": "Otro cliente: pasar su almacenamiento cifrado (`VoiceStorage`), los nombres de los menores de su casa y, si quiere otro motor, cualquier `VoiceEngine` que hable a partir de una muestra."
+}

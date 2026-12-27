@@ -205,6 +205,34 @@
 .janus-eco-note:empty{display:none}
 .janus-eco-body>.janus-agenda-hint{margin:14px 2px 0;font-size:16px;opacity:1;color:#e9e2d3}
 @media(max-width:520px){.janus-eco-dialog{padding:14px!important}.janus-eco-act{inline-size:100%}.janus-eco-act>*{flex:1 1 auto}}
+/* Voces propias: mismo lenguaje que «Mi ecosistema», con el motor arriba y el texto de lectura grande y claro. */
+.janus-voz-engine{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 2px 14px;padding:12px 14px;border-radius:16px;border:1px solid #6ce1ff66;background:#0b2036}
+.janus-voz-engine[hidden]{display:none}
+.janus-voz-engine .jtp-icon{inline-size:48px;block-size:48px}
+.janus-voz-engine p{flex:1 1 11em;min-inline-size:0;margin:0;overflow-wrap:anywhere}
+.janus-voz-engine strong{display:block;font:800 19px/1.3 Inter,system-ui,sans-serif}
+.janus-voz-engine span{font-size:16px;color:#e9e2d3}.janus-voz-engine span.ok{color:#8df0b4}
+.janus-voz-engine progress{flex:1 1 100%;block-size:14px;accent-color:#2bb9f2}
+.janus-voz-new{display:flex;flex-wrap:wrap;gap:10px;margin:0 2px 14px}
+.janus-voz-new>button{flex:1 1 11em}
+.janus-voz-new>form{padding:14px;border-radius:16px;border:1px solid #ffffff2e;background:#ffffff0d}
+.janus-eco-form small{font-size:16px;color:#e9e2d3;overflow-wrap:anywhere}
+.janus-eco-form select{box-sizing:border-box;inline-size:100%;min-block-size:50px;padding:10px 12px;border-radius:12px;border:1px solid #8f9fca;background:#0c1220;color:#fff;color-scheme:dark;font:600 18px/1.3 Inter,system-ui,sans-serif}
+.janus-voz-axis{display:grid;grid-template-columns:5.6em 1fr 5.6em;align-items:center;gap:10px;inline-size:100%;font-size:16px}
+.janus-voz-axis>:first-child{text-align:end}
+.janus-eco-form .janus-voz-axis input{min-block-size:44px;padding:0;border:0;background:none;accent-color:#2bb9f2;cursor:pointer}
+.janus-voz-script{box-sizing:border-box;inline-size:100%;margin:0;padding:16px;border-radius:14px;background:#fff8e7;color:#1d1a14;font:600 20px/1.6 Inter,system-ui,sans-serif}
+.janus-voz-script:empty{display:none}
+.janus-voz-level{box-sizing:border-box;inline-size:100%;block-size:16px;padding:2px;border-radius:9px;border:1px solid #6ce1ff66;background:#0c1220}
+.janus-voz-level[hidden]{display:none}
+.janus-voz-level i{display:block;inline-size:0;block-size:100%;border-radius:7px;background:linear-gradient(90deg,#1c8f4d,#8df0b4 70%,#ffd98a)}
+.janus-voz-checks{display:grid;gap:10px;inline-size:100%}
+.janus-eco-form .janus-voz-check{display:flex;align-items:center;gap:12px;min-block-size:48px;font-size:17px;cursor:pointer}
+.janus-eco-form .janus-voz-check input{flex:none;inline-size:28px;min-block-size:28px;margin:0;accent-color:#2bb9f2}
+.janus-eco-dialog .janus-voz-who button[aria-pressed=true]{background:radial-gradient(ellipse at 50% -14%,#ffffff9e 0,#b3f5ff40 14%,transparent 32%),linear-gradient(180deg,#2bb9f2,#0b74e0 24%,#0a57cf 55%,#1236b4 79%,#061a76)}
+.janus-voz-steps{display:grid;gap:12px;inline-size:100%;box-sizing:border-box;margin:0;padding-inline-start:1.4em}
+.janus-voz-steps li>span{display:block;margin-block-end:8px}
+.janus-eco-dialog button[hidden]{display:none}
 /* El menú ☰ abierto queda siempre por delante de las tarjetas y entero en pantalla, también con el teléfono tumbado. */
 #dash .a2h:has(.janus-access-menu[open],.janus-approvals[open]){z-index:30}
 @media(max-height:640px){
@@ -234,7 +262,7 @@
   .jh-shell .janus-access-links{display:grid;grid-template-columns:1fr 1fr;inline-size:440px;max-width:none;max-block-size:calc(100dvh - 90px);overflow:hidden auto;overscroll-behavior:contain;box-sizing:border-box}
   .jh-shell .janus-access-links>:not(button,a){grid-column:1/-1}
   .jh-shell .janus-access-menu .janus-voice-pick:not([hidden]){grid-template-columns:repeat(3,1fr)}
-  .jh-shell .janus-access-menu .janus-voice-pick>:not(button){grid-column:1/-1}
+  .jh-shell .janus-access-menu .janus-voice-pick>:is(:not(button),.janus-voice-own){grid-column:1/-1}
 }
 /* Platino: letra oscura sobre claro también en «Mi equipo» del teléfono. */
 .stage.b .janus-team-card{color:#15223c;border-color:#8fa9d2;background:linear-gradient(180deg,#fff,#eaf1fc)}
