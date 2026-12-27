@@ -4,10 +4,11 @@
  * real, o se dice qué falta y se da el botón para resolverlo. Los ejemplos quedan solo para la vista previa sin núcleo. */
 const coreServed = () => !!document.querySelector('meta[name="janus-runtime"][content="core"]');
 const TRUE_NL = () => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } };
-const trueGo = (route, es, nl) => '<button type="button" class="btn" data-go="' + route + '">' + esc(TRUE_NL() ? nl : es) + '</button>';
+/** En el teléfono, una pestaña no enseña botones de otros temas (Jean, 27-12-2026): solo los suyos o «Pedir a Janus». */
+const trueGo = (route, es, nl) => PANT.una() && !/^(trabajo|cuentas)$/.test(route) ? '' : '<button type="button" class="btn" data-go="' + route + '">' + esc(TRUE_NL() ? nl : es) + '</button>';
 const trueOpen = (attr, es, nl) => '<button type="button" class="btn" ' + attr + '>' + esc(TRUE_NL() ? nl : es) + '</button>';
 const trueLinks = () => trueOpen('data-janus-ecosystem="connections"', 'Abrir Conexiones', 'Verbindingen openen');
-const trueCard = (e, es, nl, textEs, textNl, buttons) => panel('', e, TRUE_NL() ? nl : es, '', '<p class="vt-t">' + esc(TRUE_NL() ? textNl : textEs) + '</p><div class="btns">' + buttons + '</div>');
+const trueCard = (e, es, nl, textEs, textNl, buttons) => panel(PANT.una() ? 'pt-vacia' : '', e, TRUE_NL() ? nl : es, '', '<p class="vt-t">' + esc(TRUE_NL() ? textNl : textEs) + '</p><div class="btns">' + (buttons || trueGo('trabajo', 'Pedir a Janus', 'Vraag Janus')) + '</div>');
 /** Lo que el dueño apuntó en este aparato no se esconde nunca. */
 function trueLocal(items, name, done, del) {
   if (!items.length) return '';

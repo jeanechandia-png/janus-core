@@ -63,6 +63,7 @@ function vCorreo(M, X, sub) {
   const inbox = panel('', '✉', rt('Bandeja'), D.accounts.reduce((n, a) => n + (!MAIL.box || a.id === MAIL.box ? a.unread : 0), 0) + ' ' + rt('sin leer'), chips + (list.slice(0, MAIL.shown).map((m) => mailRow(D, m, false)).join('') || '<div class="rdt">' + esc(rt('Ningún correo en los últimos 30 días.')) + '</div>') +
     '<div class="rdb">' + (list.length > MAIL.shown ? '<span class="btn"' + act('mailMore') + '>' + esc(rt('Ver más')) + '</span>' : '') + '<span class="btn"' + act('mailRefresh') + '>↻ ' + esc(rt('Actualizar')) + '</span></div>' + rpSay(MAIL));
   if (MAIL.open) return frame('correo', sub, M, mailReader(D)); // un correo abierto ocupa su propia pantalla
+  if (PANT.una()) return frame('correo', sub, M, inbox + mailBoxes(D)); // en el teléfono, solo el correo: lo prioritario tiene su pestaña
   return frame('correo', sub, M, '<div class="col3">' + mailPriority(D) + mailBoxes(D) + '</div>' + inbox);
 }
 VIEWS.correo = vCorreo;

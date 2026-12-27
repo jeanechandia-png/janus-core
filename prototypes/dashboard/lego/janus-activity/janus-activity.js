@@ -7,7 +7,8 @@
  *   const sig = JanusActivity.mount(el, { kind: 'head' | 'medallion', medalSrc });
  *   sig.set('listo' | 'escuchando' | 'pensando' | 'hablando' | 'saludando' | 'ejecutando' | 'aprobacion');
  *   JanusActivity.head.mood('contento', 3000) · .mouth(0–1) fuerza de la voz · .spin(1) una vuelta completa
- *   Con el dedo o el ratón se gira a cualquier lado; al soltarla vuelve a mirarte.
+ *   Con el dedo o el ratón se gira en cualquier sentido (de lado, arriba, abajo, en diagonal, boca abajo); al soltarla vuelve a mirarte.
+ *   De frente se usan los fotogramas; en cualquier otro ángulo la dibuja al momento cabeza-viva.js (JanusCabeza), con la misma forma y luz.
  * Fotogramas: window.JANUS_GIRO = { '0': 'data:…', …, '180': 'data:…' } (0–30 de grado en grado, después cada 3; el otro lado es el espejo).
  */
 (function (root) {
@@ -39,7 +40,7 @@
     cansado: face({ lid: .50, tilt: -.20, h: .21, y: -.03, low: 0 }, { w: .11, smile: .02, open: .03, up: .02 }, { yaw: -8, nod: 8, tilt: -6, glow: .7 }),
   };
   const DE_ESTADO = { listo: 'atento', escuchando: 'atento', pensando: 'pensativo', hablando: 'atento', saludando: 'contento', ejecutando: 'serio', aprobacion: 'curioso' };
-  const H = { mood: '', until: 0, mouth: 0, heard: 0, blink: 0, next: 2400, timer: 0, yaw: 13, vel: 0, turn: 0, drag: null, free: 0, look: { x: 0, y: 0, next: 1500 }, last: null, busy: null, seen: new WeakMap() };
+  const H = { mood: '', until: 0, mouth: 0, heard: 0, blink: 0, next: 2400, timer: 0, raf: 0, vel: [0, 0], turn: 0, eje: [0, 0, 1], sale: 0, drag: null, q: [1, 0, 0, 0], look: { x: 0, y: 0, next: 1500 }, last: null, busy: null, seen: new WeakMap() };
   /** Fuerza de la boca al hablar. Sin medida de la voz lleva su propio ritmo de sílabas. */
   const habla = (t, h) => (t - h.heard < 400 ? h.mouth : Math.max(0, Math.sin(t / 74) * .5 + Math.sin(t / 211) * .4));
   /** Qué gesto toca ahora. Pura, para poder probarla. */
@@ -65,11 +66,21 @@
   /* ---- Geometría: las mismas medidas que tools/cabeza3d/cabeza.py ---- */
   const A = 1, B = .93, C = .925, P = 2.3, VID = .968, INC = 12 * Math.PI / 180, ANCHO = 2.72, MIRA = .335, VISOR = { w: .885, h: .60, z: -.035, n: 2.9 };
   const sinP = Math.sin(INC), cosP = Math.cos(INC);
-  /** Punto (x, z) del cristal → píxel de una imagen de lado S con la cabeza girada `a` radianes; v dice si mira hacia nosotros. */
-  function proyecta(x, z, a, S) {
-    const q = Math.max(0, 1 - Math.pow(Math.abs(x / (VID * A)), P) - Math.pow(Math.abs(z / (VID * C)), P)), y = -VID * B * Math.pow(q, 1 / P), c = Math.cos(a), s = Math.sin(a);
-    const X = x * c - y * s, Y = x * s + y * c, g = (v, k) => Math.sign(v) * Math.pow(Math.abs(v) / k, P - 1) / k, nx = g(x, A), ny = g(y, B), nz = g(z, C), NY = nx * s + ny * c;
-    return { x: (.5 + X / ANCHO) * S, y: (.5 - (Y * sinP + (z - MIRA) * cosP) / ANCHO) * S, v: (-NY * cosP + nz * sinP) / Math.hypot(nx, ny, nz) };
+  /* Orientación: un cuaternio (sin ejes que se atasquen), así gira en cualquier sentido. M = matriz 3×3 por filas. */
+  const por = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+  const gira = (eje, g) => { const l = Math.hypot(...eje) || 1, s = Math.sin(g * Math.PI / 360) / l; return [Math.cos(g * Math.PI / 360), eje[0] * s, eje[1] * s, eje[2] * s]; };
+  const matriz = ([w, x, y, z]) => [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y), 2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x), 2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)];
+  const abierto = (q) => 2 * Math.acos(Math.min(1, Math.abs(q[0]))) * 180 / Math.PI;                            // grados que le faltan para mirarte
+  const ARRIBA = [0, Math.sin(INC), Math.cos(INC)], DERECHA = [1, 0, 0];
+  /** Los sentidos de sus volteretas: cada saludo o alegría estrena uno. */
+  const SENTIDOS = [[0, 0, 1], [1, 0, 0], [.7, 0, 1], [0, 0, -1], [-1, 0, 0], [0, 1, 0], [-.7, 0, 1], [.6, -.6, .8]];
+  const voltea = (n) => { H.eje = viva() ? SENTIDOS[H.sale++ % SENTIDOS.length] : SENTIDOS[0]; H.turn = 360 * (n || 1); };
+  const viva = () => !!(root.JanusCabeza && root.JanusCabeza.dibuja(matriz([1, 0, 0, 0]), 64));
+  /** Punto (x, z) del cristal → píxel de una imagen de lado S con la cabeza orientada por M; v dice si mira hacia nosotros. */
+  function proyecta(x, z, M, S) {
+    const q = Math.max(0, 1 - Math.pow(Math.abs(x / (VID * A)), P) - Math.pow(Math.abs(z / (VID * C)), P)), y = -VID * B * Math.pow(q, 1 / P), h = z - MIRA;
+    const g = (v, k) => Math.sign(v) * Math.pow(Math.abs(v) / k, P - 1) / k, nx = g(x, A), ny = g(y, B), nz = g(z, C), f = (i, a, b, c) => M[i] * a + M[i + 1] * b + M[i + 2] * c;
+    return { x: (.5 + f(0, x, y, h) / ANCHO) * S, y: (.5 - (f(3, x, y, h) * sinP + f(6, x, y, h) * cosP) / ANCHO) * S, v: (-f(3, nx, ny, nz) * cosP + f(6, nx, ny, nz) * sinP) / Math.hypot(nx, ny, nz) };
   }
   const BOCA_VISOR = Array.from({ length: 72 }, (_, i) => { const t = i / 72 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), f = (v, k) => k * Math.sign(v) * Math.pow(Math.abs(v), 2 / VISOR.n); let x = f(c, VISOR.w); const z = f(s, VISOR.h); if (z < 0) x *= 1 - .05 * (z / VISOR.h) ** 2; return [x * .985, VISOR.z + z * .985]; });
   /** Dibuja un contorno del cristal; lo que queda detrás del horizonte no se ve. */
@@ -167,52 +178,64 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
     if (!IMGS[g]) { const im = IMGS[g] = new root.Image(); im.src = src; im.decode?.().catch(() => {}); }
     return IMGS[g].complete && IMGS[g].naturalWidth ? IMGS[g] : null;
   }
+  /** Hacia dónde mira, de lado: 0 de frente, ±180 de espaldas. */
+  const rumbo = (M) => Math.atan2(-M[1], M[4]) * 180 / Math.PI;
   const vuelta = (a) => ((a + 180) % 360 + 360) % 360 - 180;
-  function pinta(el, st, f, yaw) {
+  function pinta(el, st, f, yaw, Q) {
     const cv = el.firstElementChild, css = el.clientWidth; if (!cv || !css) return;
-    const S = Math.min(512, Math.max(64, Math.round(css * Math.min(3, root.devicePixelRatio || 1)))), a = vuelta(yaw), g = grado(a), im = foto(g) || base; if (!im) return;
-    if (foto(g)) { base = im; baseG = g; } // mientras carga el ángulo exacto se enseña el último, con su gesto
-    const firma = [S, g * Math.sign(a || 1), f.glow, f.furia, f.furia > .02 ? Math.sin(now() / 40) : 0, ...Object.values(f.l), ...Object.values(f.r), ...Object.values(f.m)].map((v) => Math.round(v * 400)).join(); if (st.firma === firma && st.im === im) return;
+    const S = Math.min(512, Math.max(64, Math.round(css * Math.min(3, root.devicePixelRatio || 1)))), libre = abierto(Q) > .4, M = libre ? matriz(por(Q, gira([0, 0, 1], yaw))) : null, a = vuelta(libre && !viva() ? rumbo(M) : yaw), g = grado(a), vivo = libre && root.JanusCabeza ? root.JanusCabeza.dibuja(M, S) : null, im = vivo || foto(g) || base; if (!im) return;
+    if (!vivo && foto(g)) { base = im; baseG = g; } // mientras carga el ángulo exacto se enseña el último, con su gesto
+    const firma = [S, ...(vivo ? M : [g * Math.sign(a || 1)]), f.glow, f.furia, f.furia > .02 ? Math.sin(now() / 40) : 0, ...Object.values(f.l), ...Object.values(f.r), ...Object.values(f.m)].map((v) => Math.round(v * 400)).join(); if (st.firma === firma && (vivo || st.im === im)) return;
     st.firma = firma; st.im = im; if (cv.width !== S) cv.width = cv.height = S; const c = cv.getContext('2d');
-    c.clearRect(0, 0, S, S); c.imageSmoothingQuality = 'high'; c.save(); if (a < 0) { c.translate(S, 0); c.scale(-1, 1); } c.drawImage(im, 0, 0, S, S); c.restore();
+    c.clearRect(0, 0, S, S); c.imageSmoothingQuality = 'high'; c.save(); if (a < 0 && !vivo) { c.translate(S, 0); c.scale(-1, 1); } c.drawImage(im, 0, 0, S, S); c.restore();
     if (f.furia > .02) { // el fuego ilumina el oro desde los bordes, con parpadeo
       const w = c.createRadialGradient(S * .5, S * .6, S * .16, S * .5, S * .58, S * .52), l = f.furia * (.42 + .12 * Math.sin(now() / 47) * Math.sin(now() / 131)); w.addColorStop(0, 'rgba(255,120,20,0)'); w.addColorStop(1, 'rgba(255,150,40,' + l.toFixed(3) + ')');
       c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = w; c.fillRect(0, 0, S, S); c.restore();
     }
-    pintaCara(c, f, Math.sign(a) * baseG * Math.PI / 180, S);
+    pintaCara(c, f, vivo ? M : matriz(gira([0, 0, 1], Math.sign(a) * baseG)), S);
   }
   const mezcla = (p, q, k, km) => { const o = { l: {}, r: {}, m: {} }; for (const s of ['l', 'r']) for (const n in q[s]) o[s][n] = mix(p[s][n], q[s][n], k); for (const n in q.m) o.m[n] = mix(p.m[n], q.m[n], n === 'open' || n === 'up' ? km : k); for (const n of ['yaw', 'nod', 'tilt', 'glow', 'furia']) o[n] = mix(p[n], q[n], k * .55); return o; };
   const quieto = () => { try { return root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
-  function paintHeads() {
+  /** Lo que gira al arrastrar (dx, dy): la bola sigue al dedo. */
+  const empuja = (dx, dy, k) => gira([DERECHA[0] * dy + ARRIBA[0] * dx, ARRIBA[1] * dx, ARRIBA[2] * dx], Math.hypot(dx, dy) * k);
+  function paintHeads(suave) {
+    if (H.raf && suave !== true) return; // mientras se mueve, va al ritmo de la pantalla
     const heads = root.document.querySelectorAll('.jh3'), t = now(); if (!heads.length) { root.clearInterval(H.timer); H.timer = 0; return; }
     if (root.document.hidden) return;
     const falta = t - (H.at || t), dt = Math.min(120, falta) || 40, pasado = Math.min(1500, falta) || 40; H.at = t; // con `pasado` la vuelta tarda lo mismo en un equipo lento; `falta`: lo que ha pasado de verdad desde la imagen anterior
     if (falta > 200) { H.blink = 0; H.next = t + 2200; } // con imágenes tan espaciadas un parpadeo se quedaría congelado
     if (t > H.next) { H.blink = t + 130; H.next = t + 2200 + Math.random() * 3200; if (Math.random() < .18) H.next = t + 330; }
     if (t > H.look.next) { const mira = Math.random() < .55; H.look = { x: mira ? 0 : (Math.random() - .5) * .11, y: mira ? 0 : (Math.random() - .5) * .07, next: t + 900 + Math.random() * 2600 }; }
-    // Giro: el dedo manda; al soltar sigue con su impulso y vuelve por el camino corto a mirarte.
-    if (H.turn) { const paso = Math.sign(H.turn) * Math.min(Math.abs(H.turn), dt * .30 * clamp(Math.abs(H.turn) / 70, .22, 1)); H.free += paso; H.turn -= paso; if (Math.abs(H.turn) < .4) { H.turn = 0; H.free = vuelta(H.free); } }
-    else if (!H.drag) { if (Math.abs(H.vel) > .02) { const roce = Math.exp(-pasado / 420); H.free += H.vel * 420 * (1 - roce); H.vel *= roce; H.back = t + 900; } else { H.vel = 0; if (t > (H.back || 0)) { H.free = vuelta(H.free); H.free *= Math.exp(-pasado / 260); if (Math.abs(H.free) < .3) H.free = 0; } } }
+    // Giro: el dedo manda, en cualquier sentido; al soltar sigue con su impulso y vuelve por el camino corto a mirarte.
+    if (H.turn) { const paso = Math.sign(H.turn) * Math.min(Math.abs(H.turn), dt * .30 * clamp(Math.abs(H.turn) / 70, .22, 1)); H.q = por(gira(H.eje, paso), H.q); H.turn -= paso; if (Math.abs(H.turn) < .4) H.turn = 0; }
+    else if (!H.drag) {
+      const v = Math.hypot(...H.vel);
+      if (v > .02) { const roce = Math.exp(-pasado / 420); H.q = por(empuja(H.vel[0], H.vel[1], 420 * (1 - roce)), H.q); H.vel = H.vel.map((x) => x * roce); H.back = t + 900; }
+      else { H.vel = [0, 0]; if (t > (H.back || 0) && H.q[0] !== 1) { const g = abierto(H.q), s = H.q[0] < 0 ? -1 : 1; H.q = g < .4 ? [1, 0, 0, 0] : gira([H.q[1] * s, H.q[2] * s, H.q[3] * s], g * Math.exp(-pasado / 260)); } }
+    }
+    const l = Math.hypot(...H.q); H.q = H.q.map((x) => x / l);
     heads.forEach((el) => {
       if (!el.clientWidth || el.checkVisibility?.({ visibilityProperty: true }) === false) return;
       const state = el.closest('[data-js]')?.getAttribute('data-js') || 'listo', g = gesto(state, t, H), f = cara(state, t, H); let st = H.seen.get(el);
       if (!st) { st = { p: H.last || f }; H.seen.set(el, st); if (!el.dataset.giro) { el.dataset.giro = '1'; agarra(el); } }
-      if (state === 'saludando' && st.state !== state && !H.turn && !quieto()) H.turn = 360;                        // saluda con una vuelta entera
+      if (state === 'saludando' && st.state !== state && !H.turn && !quieto()) voltea();                        // saluda con una vuelta entera
       st.state = state; st.p = falta > 350 ? f : mezcla(st.p, f, 1 - Math.exp(-dt / 95), 1 - Math.exp(-dt / 38)); H.last = st.p; // un equipo lento llega al gesto a tiempo en vez de arrastrarlo
       const v = { ...st.p, l: { ...st.p.l }, r: { ...st.p.r } }; if (t < H.blink) [v.l, v.r].forEach((e) => { if (e.joy < .5) { const k = Math.sin((1 - (H.blink - t) / 130) * Math.PI) ** .5; e.lid = mix(e.lid, .56, k); e.low = mix(e.low, .44, k); } });
-      pinta(el, st, v, st.p.yaw + H.free); if (st.p.furia < .02) pintaAura(el, 0, t); else if (!arde) arde = root.requestAnimationFrame(quema); el.style.setProperty('--nod', (st.p.nod * .32 + (st.p.furia > .5 && !quieto() ? Math.sin(t / 19) * .9 : 0)).toFixed(1) + '%'); el.style.setProperty('--lado', st.p.tilt.toFixed(1) + 'deg');
+      pinta(el, st, v, st.p.yaw, H.q); if (st.p.furia < .02) pintaAura(el, 0, t); else if (!arde) arde = root.requestAnimationFrame(quema); el.style.setProperty('--nod', (st.p.nod * .32 + (st.p.furia > .5 && !quieto() ? Math.sin(t / 19) * .9 : 0)).toFixed(1) + '%'); el.style.setProperty('--lado', st.p.tilt.toFixed(1) + 'deg');
       if (el.dataset.g !== g) el.dataset.g = g;
     });
+    if (H.drag?.moved || H.turn || H.q[0] !== 1) H.raf = root.requestAnimationFrame(() => { H.raf = 0; paintHeads(true); });
   }
-  /** Se gira con el dedo hacia los lados. Un toque sin arrastrar sigue haciendo lo de siempre. */
+  /** Se gira con el dedo hacia cualquier lado. Un toque sin arrastrar sigue haciendo lo de siempre. */
   function agarra(el) {
-    el.addEventListener('pointerdown', (ev) => { if (ev.button) return; H.drag = { id: ev.pointerId, x: ev.clientX, x0: ev.clientX, t: now(), moved: false }; H.vel = 0; H.turn = 0; });
+    el.addEventListener('pointerdown', (ev) => { if (ev.button) return; H.drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, x0: ev.clientX, y0: ev.clientY, t: now(), moved: false }; H.vel = [0, 0]; H.turn = 0; });
     el.addEventListener('pointermove', (ev) => {
-      const d = H.drag; if (!d || d.id !== ev.pointerId) return; const dx = ev.clientX - d.x, t = now();
-      if (!d.moved && Math.abs(ev.clientX - d.x0) < 7) return; if (!d.moved) { d.moved = true; try { el.setPointerCapture(ev.pointerId); } catch (e) { } }
-      const paso = dx * 200 / Math.max(60, el.clientWidth); H.free += paso; H.vel = mix(H.vel, paso / Math.max(8, t - d.t), .5); d.x = ev.clientX; d.t = t; ev.preventDefault();
+      const d = H.drag; if (!d || d.id !== ev.pointerId) return; const t = now();
+      if (!d.moved && Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < 7) return; if (!d.moved) { d.moved = true; try { el.setPointerCapture(ev.pointerId); } catch (e) { } }
+      const k = 200 / Math.max(60, el.clientWidth), dx = (ev.clientX - d.x) * k, dy = viva() ? (ev.clientY - d.y) * k : 0, dt = Math.max(8, t - d.t); H.q = por(empuja(dx, dy, 1), H.q);
+      H.vel = [mix(H.vel[0], dx / dt, .5), mix(H.vel[1], dy / dt, .5)]; d.x = ev.clientX; d.y = ev.clientY; d.t = t; ev.preventDefault();
     });
-    const fin = (ev) => { const d = H.drag; if (!d || d.id !== ev.pointerId) return; H.drag = null; if (now() - d.t > 90) H.vel = 0; H.back = now() + 900; if (d.moved) { const no = (e) => { e.stopPropagation(); e.preventDefault(); }; root.addEventListener('click', no, { capture: true, once: true }); setTimeout(() => root.removeEventListener('click', no, { capture: true }), 60); } };
+    const fin = (ev) => { const d = H.drag; if (!d || d.id !== ev.pointerId) return; H.drag = null; if (now() - d.t > 90) H.vel = [0, 0]; H.back = now() + 900; if (d.moved) { const no = (e) => { e.stopPropagation(); e.preventDefault(); }; root.addEventListener('click', no, { capture: true, once: true }); setTimeout(() => root.removeEventListener('click', no, { capture: true }), 60); } };
     el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin); el.addEventListener('dragstart', (ev) => ev.preventDefault());
   }
   function headHtml(cls) {
@@ -221,8 +244,9 @@ void main(){vec2 p=v;p.y+=.16;float d=length(vec2(p.x,p.y>0.?p.y*.72:p.y))-.45;
   }
   const head = {
     gesto, cara, MOODS: Object.keys(SENTIR),
-    mood(name, ms) { if (!SENTIR[name]) return; H.mood = name; H.until = now() + (ms || 3000); if ((name === 'alegre' || name === 'explosion') && !H.turn && !quieto()) H.turn = 360; },
-    mouth(v) { H.mouth = v; H.heard = now(); }, spin(n) { H.turn = 360 * (n || 1); }, yaw: () => vuelta((H.last ? H.last.yaw : 13) + H.free),
+    mood(name, ms) { if (!SENTIR[name]) return; H.mood = name; H.until = now() + (ms || 3000); if ((name === 'alegre' || name === 'explosion') && !H.turn && !quieto()) voltea(); },
+    mouth(v) { H.mouth = v; H.heard = now(); }, spin(n, eje) { voltea(n); if (eje) H.eje = eje; }, yaw: () => rumbo(matriz(por(H.q, gira([0, 0, 1], H.last ? H.last.yaw : 13)))),
+    pose: () => { const M = matriz(por(H.q, gira([0, 0, 1], H.last ? H.last.yaw : 13))); return { yaw: rumbo(M), cabeceo: Math.asin(clamp(-M[7], -1, 1)) * 180 / Math.PI, libre: abierto(H.q), M }; },
   };
   /* Medallón bifronte (moneda de Jano) con aro de actividad. */
   function medallionHtml(src, cls) { return '<div class="mdl ' + (cls || '') + '"><div class="mdl-c"><img src="' + src + '" alt=""><img src="' + src + '" alt=""></div></div>'; }

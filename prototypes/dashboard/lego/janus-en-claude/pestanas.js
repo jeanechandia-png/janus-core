@@ -9,21 +9,31 @@ const ecBack = (id, label) => '<div class="rdb"><span class="btn" data-go="' + i
 const ecFail = (S) => (S.err ? '<div class="rdw" role="alert">⚠ ' + esc(ecErr(S)) + '.</div>' : S.data ? '' : '<div class="rdt">' + ecT('Leyendo…', 'Lezen…') + '</div>');
 const ecCap = (t) => t[0].toUpperCase() + t.slice(1), ecAll1 = () => '<div class="rdb">' + ecBtn('ecAll', '↻ ' + ecT('Actualizar', 'Vernieuwen')) + '</div>';
 const ecEventRows = (list) => list.map((e) => ecLine(e.primary ? '🗓' : '🌟', e.t, ecHour(e), 'dia/' + encodeURIComponent(e.id + '~' + e.day))).join('');
-function ecAgenda(list, S) {
+function ecAgenda(list, S, e = '🗓', t = 'Mi día') {
   const days = [...new Set(list.map((e) => e.day))];
+  if (isPhone()) return panel('rp-wide', e, ft(t), '', (days.map((d) => ecDia(ecCap(ecDayName(d))) + ecEventRows(list.filter((x) => x.day === d))).join('') || ecFail(S) || '<div class="rdt">' + ecT('Libre', 'Vrij') + '</div>') + ecAll1());
   return days.map((d) => panel('', '🗓', esc(ecCap(ecDayName(d))), '', ecEventRows(list.filter((e) => e.day === d)))).join('') || panel('', '🗓', 'Agenda', '', ecFail(S) || '<div class="rdt">' + ecT('Libre', 'Vrij') + '</div>');
 }
+/** En el teléfono, una pestaña es una sola tarjeta a pantalla completa: los apartados son rótulos dentro de ella. */
+const ecDia = (t) => '<h3 class="pt-r">' + esc(t) + '</h3>';
+const ecTaskRows = () => ecTasks().map((t) => '<div class="li2"><span>📌 ' + esc(t.x) + '</span><span class="btn"' + act('fdone', t.id, 'Hecho') + '>✔</span></div>').join('');
 const ecTaskPanel = () => panel('', '📌', ecT('Tareas', 'Taken'), String(ecTasks().length), ecTasks().map((t) => '<div class="li2"><span>' + esc(t.x) + '</span><span class="btn"' + act('fdone', t.id, 'Hecho') + '>✔</span></div>').join('') + '<div class="note mono">' + ecT('Dile a Janus «apunta que…». Se guardan en este aparato.', 'Zeg tegen Janus “noteer dat…”. Ze blijven op dit apparaat.') + '</div>');
 const ecWindText = (wind) => wind.gust + ' km/h · ' + wind.when;
+/** Prioridad en el teléfono: todo lo urgente en una sola tarjeta, de más a menos, y las facturas a un toque. */
+const ecPrioridad = (wind, t) => {
+  const mail = MAIL.data ? mailPriority(MAIL.data).replace(/^<section[\s\S]*?<div class="pb">/, '').replace(/<\/div><\/section>$/, '') : ecFail(EC.mail), n = (EC.fac.data || []).length;
+  return panel('rp-wide', '🎯', ft('Prioridad'), '', (wind ? ecLine('⛺', ecT(ecTent(wind), wind.gust > 40 ? 'Tent opruimen' : 'Tent vastzetten') + ' · ' + ecWindText(wind), '', 'clima', 'r') : '') + ecLine('🧾', ft('Facturas'), n ? String(n) : EC.fac.data ? '✔' : '…', 'pagos') +
+    (t.length ? ecDia(ecT('Hoy', 'Vandaag')) + ecEventRows(t) : '') + ecDia(ft('Correos')) + mail + (ecTasks().length ? ecDia(ecT('Tareas', 'Taken')) + ecTaskRows() : ''));
+};
 const ecBodies = {
   resumen: () => {
     const B = ecBriefDay();
-    return panel('rp-wide', '📌', ecT('Hoy', 'Vandaag'), EC.brief.at && B ? ecRead(EC.brief) : '', (B ? '<p class="vt-t">' + esc(B.text) + '</p>' + B.todo.map((x, i) => ecLine({ correo: '✉', dia: '🗓', clima: '☀', resumen: '📌' }[x.go] || '🎯', x.t, '', x.go === 'resumen' ? '' : x.go)).join('') : '<div class="rdt">' + esc(EC.brief.err ? ecErr(EC.brief) : ecT('Leyendo…', 'Lezen…')) + '</div>') + ecAll1()) + ecTaskPanel();
+    return panel('rp-wide', '📌', ecT('Hoy', 'Vandaag'), EC.brief.at && B ? ecRead(EC.brief) : '', (B ? '<p class="vt-t">' + esc(B.text) + '</p>' + B.todo.map((x, i) => ecLine({ correo: '✉', dia: '🗓', clima: '☀', resumen: '📌' }[x.go] || '🎯', x.t, '', x.go === 'resumen' ? '' : x.go)).join('') : '<div class="rdt">' + esc(EC.brief.err ? ecErr(EC.brief) : ecT('Leyendo…', 'Lezen…')) + '</div>') + (isPhone() && ecTasks().length ? ecDia(ecT('Tareas', 'Taken')) + ecTaskRows() : '') + ecAll1()) + (isPhone() ? '' : ecTaskPanel());
   },
   estado: () => panel('rp-wide', '🚀', ft('Estado'), EC.git.data ? ecRead(EC.git) : '', ecFail(EC.git) + ecProjects().map(({ p, g }) => ecLine(p.e || '📁', p.n, g ? (g.failed ? '⚠ ' + g.failed : '✔ ' + g.n) : '—', 'estado/' + p.id, g && g.failed ? 'r' : '')).join('')),
-  dia: () => ecAgenda((EC.cal.data || []).filter((e) => !ecOver(e)), EC.cal) + ecTaskPanel() + ecAll1(),
-  familia: () => ecAgenda((EC.cal.data || []).filter((e) => /famil/i.test(e.cal)), EC.cal),
-  prioridades: () => { if (MAIL.data && MAIL.open) return mailReader(MAIL.data); const wind = ecWind(), t = ecToday().filter((e) => !ecOver(e)); return (wind ? panel('', '⛺', ecT(ecTent(wind), wind.gust > 40 ? 'Tent opruimen' : 'Tent vastzetten'), '', ecLine('💨', ecWindText(wind), '', 'clima')) : '') + (t.length ? panel('', '🗓', ecT('Hoy', 'Vandaag'), String(t.length), ecEventRows(t)) : '') + (MAIL.data ? mailPriority(MAIL.data) : panel('', '✉', ft('Correos'), '', ecFail(EC.mail))) + ecTaskPanel(); },
+  dia: () => ecAgenda((EC.cal.data || []).filter((e) => !ecOver(e)), EC.cal) + (isPhone() ? '' : ecTaskPanel() + ecAll1()),
+  familia: () => ecAgenda((EC.cal.data || []).filter((e) => /famil/i.test(e.cal)), EC.cal, '🌟', 'Familia'),
+  prioridades: () => { if (MAIL.data && MAIL.open) return mailReader(MAIL.data); const wind = ecWind(), t = ecToday().filter((e) => !ecOver(e)); if (isPhone()) return ecPrioridad(wind, t); return (wind ? panel('', '⛺', ecT(ecTent(wind), wind.gust > 40 ? 'Tent opruimen' : 'Tent vastzetten'), '', ecLine('💨', ecWindText(wind), '', 'clima')) : '') + (t.length ? panel('', '🗓', ecT('Hoy', 'Vandaag'), String(t.length), ecEventRows(t)) : '') + (MAIL.data ? mailPriority(MAIL.data) : panel('', '✉', ft('Correos'), '', ecFail(EC.mail))) + ecTaskPanel(); },
   clima: () => {
     const w = EC.wx.data, S = EC.wx, wind = ecWind(), hole = w && [w.gust, ...w.days.map((d) => d.gust)].some((n) => n == null);
     return (w ? panel('rp-wide', '☀', esc(w.place), ecRead(S), ecTiles([['🌡', ecT('Ahora', 'Nu'), ecDeg(w.temp)], ['☀', ecT('Hoy', 'Vandaag'), ecDeg(w.min) + ' / ' + ecDeg(w.max)], ['💨', ecT('Viento', 'Wind'), ecKmh(w.wind)], ['⚡', ecT('Rachas', 'Windstoten'), ecKmh(w.gust)], ['💧', ecT('Lluvia', 'Regen'), w.rain == null ? '—' : w.rain + '%'], ['⛺', ecT('Carpa', 'Tent'), wind ? '⚠ ' + wind.gust : hole ? '?' : '✔']]) +
@@ -52,5 +62,5 @@ VIEWS.pagos = (M, X, sub) => frame('pagos', sub, M, MAIL.data && MAIL.open ? mai
 for (const [id, es, nl] of [
   ['casa'], ['cuentas'], ['redes'], ['archivos'], ['casos'], ['solicitudes'], ['janus'],
   ['planes', 'Aquí: «busca planes para el fin de semana».', 'Hier: “zoek uitjes voor het weekend”.'], ['radar', 'Aquí: pídeme qué buscar en Internet.', 'Hier: vraag me wat ik moet opzoeken.'], ['offline', 'Esta página necesita Internet.', 'Deze pagina heeft internet nodig.'], ['datos'],
-]) if (VIEWS[id]) VIEWS[id] = (M, X, sub) => { const t = TABS.find((x) => x[0] === id); return frame(id, sub, M, panel('', t[1], ft(t[2]), '', (id === 'datos' ? ecLine('✉', 'Gmail', EC.mail.err ? '⚠' : EC.mail.data ? '✔' : '…', 'correo') + ecLine('🗓', 'Google Calendar', EC.cal.err ? '⚠' : EC.cal.data ? '✔' : '…', 'dia') + ecLine('🌐', 'Internet', EC.wx.data || EC.web ? '✔' : '…') + '<div class="note mono">' + ecT('Leo tu Gmail y tu Google Calendar con tu permiso, y busco en Internet con Claude. Lo leído se guarda solo en este aparato.', 'Ik lees je Gmail en Google Calendar met jouw toestemming en zoek op internet met Claude. Wat ik lees blijft op dit apparaat.') + '</div>'
+]) if (VIEWS[id]) VIEWS[id] = (M, X, sub) => { return frame(id, sub, M, panel(id === 'datos' ? '' : 'pt-vacia', ...PANT.titulo(id, sub).slice(1, 2), ft(PANT.titulo(id, sub)[2]), '', (id === 'datos' ? ecLine('✉', 'Gmail', EC.mail.err ? '⚠' : EC.mail.data ? '✔' : '…', 'correo') + ecLine('🗓', 'Google Calendar', EC.cal.err ? '⚠' : EC.cal.data ? '✔' : '…', 'dia') + ecLine('🌐', 'Internet', EC.wx.data || EC.web ? '✔' : '…') + '<div class="note mono">' + ecT('Leo tu Gmail y tu Google Calendar con tu permiso, y busco en Internet con Claude. Lo leído se guarda solo en este aparato.', 'Ik lees je Gmail en Google Calendar met jouw toestemming en zoek op internet met Claude. Wat ik lees blijft op dit apparaat.') + '</div>'
   : '<p class="vt-t">📱 ' + ecT('Solo en tu tablet', 'Alleen op je tablet') + '</p>' + (es ? '<p class="rdt">' + ecT(es, nl) + '</p>' : '')) + '<div class="btns">' + trueGo('trabajo', 'Pedir a Janus', 'Vraag Janus') + '</div>')); };

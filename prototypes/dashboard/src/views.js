@@ -378,7 +378,7 @@ const FOUNDER_NL = Object.freeze({"Redes":"Socials","Pagos":"Betalingen",
   "Ejemplo 07:45": "Voorbeeld 07:45",
   "A · Obsidiana (oro)": "A · Obsidiaan (goud)",
   "B · Platino (claro)": "B · Platina (licht)",
-  "Sin datos.": "Geen gegevens.", "Prioridad": "Prioriteit", "Facturas": "Facturen", "Por aprobar": "Goedkeuren", "Siguiente": "Volgende", "Investigar": "Onderzoeken", "Resumen": "Overzicht",
+  "Sin datos.": "Geen gegevens.", "Prioridad": "Prioriteit", "Facturas": "Facturen", "Por aprobar": "Goedkeuren", "Aprobar": "Goedkeuren", "Siguiente": "Volgende", "Investigar": "Onderzoeken", "Resumen": "Overzicht",
   "Sin datos verificados": "Geen geverifieerde gegevens"
 });
 /* Singular y plural correctos: «1 evento», «2 eventos». */
@@ -442,8 +442,8 @@ function verifiedDetail(id, body) {
 function frame(id, sub, M, body) {
   const real = trueBody(id, M), onlyReal = real !== null; if (onlyReal) body = real;
   body=verifiedDetail(id,body);
-  if (id === 'prioridades' && !(typeof MAIL !== 'undefined' && MAIL.data && MAIL.open)) body += facturasAnexo();
-  const t = TABS.find((x) => x[0] === id), live = id === 'clima' ? M.src === 'vivo' : (id === 'dia' || id === 'janus');
+  if (id === 'prioridades' && !(typeof MAIL !== 'undefined' && MAIL.data && MAIL.open) && !(PANT.una() && onlyReal && EN_CLAUDE())) body += PANT.una() ? facturasFila() : facturasAnexo();
+  const t = PANT.titulo(id, sub), live = id === 'clima' ? M.src === 'vivo' : (id === 'dia' || id === 'janus');
   return '<div class="vh"' + (id === 'trabajo' ? ' data-js="' + UI.js + '"' : '') + '>' + (id === 'pagos' ? '<span class="back mono" data-go="prioridades" role="link" tabindex="0">← ' + esc(ft('Prioridad')) + '</span>' : '<span class="back mono" data-go="" role="link" tabindex="0" aria-label="' + esc(ft('Volver al dashboard')) + '">← Dashboard</span>') + (id === 'trabajo' ? medallion('logo') : '<span class="bb m">' + t[1] + '</span>') + '<h1 class="vt" data-jg="' + esc(ft(t[2])) + '" data-jg-depth="10">' + esc(ft(t[2])) + '</h1>' + ((id === 'datos' || id === 'oraciones') ? '' : (onlyReal || (id === 'janus' && coreServed()) || id === 'casos' || id === 'correo' || id === 'archivos' || (id === 'prioridades' && mailLive()) || id === 'redes' || id === 'pagos' || id === 'planes' || ((id === 'ofertas' || id === 'trabajo') && OF_CORE) || id === 'solicitudes' || id === 'cuentas' || id === 'offline') ? '<span class="src live mono">' + esc(ft("🔒 PRIVADO")) + '</span>' : id === 'radar' ? '<span class="src ' + (RADAR.src === 'vivo' ? 'live' : 'ex') + ' mono">' + (RADAR.src === 'vivo' ? '● REAL' : 'REGISTRO INICIAL') + '</span>' : (id === 'dia' || id === 'janus') ? '<span class="src ex mono">' + esc(snapshotStatus()) + '</span>' : srcBadge(live)) +
     '<nav class="tabs">' + TABS.filter((x) => !x[3] || x[0] === id).map((x) => '<span class="tb2' + (x[0] === id ? ' on' : '') + '" data-go="' + x[0] + '" role="link" tabindex="0" title="'  + esc(ft(x[2])) +  '"><i>' + x[1] + '</i><em class="mono">'  + esc(ft(x[2])) +  '</em></span>').join('') + '</nav>' +
     '<a class="nt mono" href="#' + id + (sub ? '/' + esc(sub) : '') + '" target="_blank" rel="noopener" title="' + esc(ft('Abrir en pestaña nueva')) + '">↗</a></div><div class="vb vb-' + id + '">' + body + '</div>';

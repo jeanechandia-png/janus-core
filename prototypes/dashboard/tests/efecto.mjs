@@ -71,9 +71,9 @@ try {
   await q.goto(`${origin}/dashboard/${skin}`); await q.waitForFunction(() => sessionStorage.getItem('janus.founder.session')); await q.waitForTimeout(1500);
   for (const t of TABS) { await q.evaluate((t) => { location.hash = '#' + t; }, t); await q.waitForTimeout(350); const x = await q.evaluate(() => (document.querySelector('#view:not([hidden])') || document.querySelector('#dash')).innerText); const f = x.match(FALSO); if (f) mal.push((t || 'portada') + ': ' + f[0]); if (process.env.FOTOS && ['ingresos', 'chatbots', 'janus', 'dia'].includes(t)) await q.screenshot({ path: process.env.FOTOS + '-' + t + '.png' }); }
   await q.close(); out.push({ tab: 'todas', name: 'sin datos inventados ' + mal.join(' | '), r: mal.length ? 'FALLO' : 'efecto' }); console.log((mal.length ? 'FALLO ' : 'ok ') + 'sin datos inventados ' + mal.join(' | '));
-  // «Por aprobar» tiene que preguntar a la cola real y contestar, no solo abrir un panel con un error.
+  // «Aprobar» tiene que preguntar a la cola real y contestar, no solo abrir un panel con un error.
   const v = await ctx.newPage(); let cola = 0; v.on('response', (r) => { if (new URL(r.url()).pathname === '/api/approvals') cola = r.status(); });
-  await v.goto(`${origin}/dashboard/${skin}`); await v.waitForFunction(() => sessionStorage.getItem('janus.founder.session')); await v.waitForTimeout(800); await v.getByText('Por aprobar').first().click(); await v.waitForTimeout(800);
+  await v.goto(`${origin}/dashboard/${skin}`); await v.waitForFunction(() => sessionStorage.getItem('janus.founder.session')); await v.waitForTimeout(800); await v.getByText('Aprobar').first().click(); await v.waitForTimeout(800);
   const dice = await v.evaluate(() => document.querySelector('.janus-approvals-panel')?.textContent || ''), bien = cola === 200 && !/No pude/.test(dice); await v.close();
   out.push({ tab: '', name: 'por aprobar consulta la cola', r: bien ? 'efecto' : 'FALLO' }); console.log((bien ? 'ok ' : 'FALLO ') + 'por aprobar consulta la cola: ' + cola + ' · ' + dice.slice(0, 120));
   // Portada: idioma, estabilidad al hablar, dictar y repintar, y núcleo apagado.

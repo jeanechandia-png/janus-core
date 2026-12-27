@@ -37,6 +37,8 @@ let facturasAnexo = () => {
   const list = D ? D.items.filter((p) => p.active && p.next).slice(0, 4) : [], rows = list.map((p) => '<div class="rp-row go"' + open + '><span class="bb s">🧾</span><div class="rp-tx"><b>' + esc(p.name) + '</b><small>' + esc(rpDay(p.next) + ' · ' + pagAmount(p)) + '</small></div>' + pill(esc(pagWhen(p)), p.state === 'late' || p.state === 'today' ? 'r' : p.state === 'soon' ? 'a' : 'g') + '</div>').join('');
   return panel('', '🧾', ft('Facturas'), D ? D.totals.map((t) => pagMoney(t.minor, t.currency)).join(' + ') : '', (rows || '<div class="rdt">' + esc(rt(D ? 'sin fecha' : 'Los pagos son privados: entra con «Identificarme» para verlos.')) + '</div>') + '<div class="rdb"><span class="btn go2"' + open + '>' + ecoAll() + '</span></div>');
 };
+/** Teléfono: las facturas son una fila de Prioridad que abre su pantalla. */
+const facturasFila = () => panel('pt-fila', '🧾', ft('Facturas'), PAGOS.data ? PAGOS.data.totals.map((t) => pagMoney(t.minor, t.currency)).join(' + ') : '', '<div class="rdb"><span class="btn go2"' + goAttr('pagos', ft('Facturas')) + '>' + ecoAll() + '</span></div>');
 const ecoAll = () => (ft('Hoy') === 'Vandaag' ? 'Alles bekijken' : 'Ver todo');
 const PAGOS_ACTS = {
   pagRefresh: () => PAGOS.load('live'),

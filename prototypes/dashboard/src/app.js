@@ -119,7 +119,7 @@ function go(r) {
   location.hash = target;
   return true;
 }
-function onRoute() { ROUTE = parseHash(); if (!ROUTE.v || !VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' }; render(); }
+function onRoute() { UI.mas = false; ROUTE = parseHash(); if (!ROUTE.v || !VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' }; render(); }
 window.addEventListener('hashchange', onRoute);
 document.addEventListener('janus:founder-session-changed', rerender);
 document.addEventListener('janus:voice-ready', rerender);
@@ -152,7 +152,8 @@ const ACTS = {
   upd: (a) => { ST.upd[a] = !ST.upd[a]; saveState(); },
   cSort: (a) => { UI.cSort = a; }, cSel: (a) => { UI.cSel = a; ROUTE.sub = ''; },
   clCat: (a) => { UI.clCat = a; UI.clSel = 0; ROUTE.sub = ''; }, clSel: (a) => { UI.clSel = +a; },
-  skin: (a) => { ST.settings.skin = a === 'b' ? 'b' : 'a'; saveState(); },
+  masCerrar: () => { PANT.cierra(); },
+  skin: (a) => { ST.settings.skin = a === 'b' ? 'b' : 'a'; saveState(); PANT.cierra(); },
   mode: (a) => { ST.settings.mode = a; saveState(); if (a === 'vivo') refreshWeather(); },
   wxReload: () => { refreshWeather(); },
   geoSearch: async () => { const q = field('geoQ'); if (!q) return; UI.geoMsg = 'Buscando…'; rerender(); try { UI.geo = await geocode(q); UI.geoMsg = UI.geo.length ? 'Toca un resultado' : 'Sin resultados'; } catch (e) { UI.geo = []; UI.geoMsg = 'No se pudo buscar (sin conexión)'; } rerender(); },

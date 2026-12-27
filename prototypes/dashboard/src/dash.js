@@ -121,6 +121,16 @@ const navUso = (list) => { const n = (t) => USO_ORDEN[t[0].split('/')[0]] || 0; 
 /* 24-nov · Opción 2 aprobada: misma portada A/B, conversación arriba, el clima y los botones debajo.
  * El servidor sigue sirviendo las mismas rutas. Datos de muestra no se elevan a datos reales. */
 const HOME_ASK = [['🗓', 'Hoy', '¿Qué tengo hoy?'], ['🧾', 'Facturas', '¿Qué tengo que pagar?'], ['✉', 'Prioridad', '¿Qué correos son importantes?'], ['✅', 'Por aprobar', '¿Qué espera mi visto bueno?']];
+/* Punto de conexión de las pestañas del teléfono. Sin la pieza lego/janus-pantalla (la app de Kendra), todo queda como siempre. */
+const PANT = {
+  una: () => false, aprobar: 'Por aprobar',
+  titulo: (id) => TABS.find((x) => x[0] === id),
+  ruta: (r) => r,
+  cabecera: () => '',
+  pieles: (isB, nl, tr) => '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB ? 'a' : 'b') + '">' + tr(isB ? 'Obsidiana' : 'Platino') + '</button>',
+  cierra() {}, ajusta() {},
+};
+const EN_CLAUDE = () => typeof EC !== 'undefined';
 /** Botones azules de la portada: «Prioridad» fijo (lleva dentro las facturas), los seis que más se abren y «Más», con toda la lista. */
 const HOME_KEYS = [['prioridades','Prioridad','🎯'],['clientes','Clientes','🤝'],['trabajo/janus','Proyectos','📁'],['chatbots','Chatbots','🤖'],['casa','Casa','🏠'],['familia','Familia','🌟'],['archivos','Archivos','📄'],['planes','Planes','🤸'],['ofertas','Ofertas','🏷'],['contenido','Contenido','🎬']];
 const HOME_ASK_NL = { '¿Qué tengo hoy?': 'Wat heb ik vandaag?', '¿Qué tengo que pagar?': 'Wat moet ik betalen?', '¿Qué correos son importantes?': 'Welke e-mails zijn belangrijk?', '¿Qué espera mi visto bueno?': 'Wat wacht op mijn goedkeuring?', 'Resume el estado del proyecto': 'Vat de status van het project samen', 'Prepara el siguiente paso': 'Bereid de volgende stap voor', 'Investiga con fuentes: ¿cómo verificas una respuesta?': 'Onderzoek met bronnen: hoe controleer je een antwoord?' };
@@ -133,7 +143,7 @@ function renderApprovedTabletHome(M, X) {
     'Identificación necesaria':'Inloggen vereist', 'Vista previa':'Voorbeeld', 'Conversación con Janus':'Gesprek met Janus',
     'Hola. ¿En qué trabajamos hoy?':'Hallo. Waar werken we vandaag aan?', 'Janus está preparando la respuesta…':'Janus bereidt het antwoord voor…',
     'Identificarme':'Inloggen', 'Vincular este dispositivo':'Dit apparaat koppelen', 'Mensaje para Janus':'Bericht voor Janus',
-    'Hoy':'Vandaag', 'Facturas':'Facturen', 'Prioridad':'Prioriteit', 'Por aprobar':'Goedkeuren', 'Escribe…':'Typ…', 'Escribe a Janus…':'Schrijf Janus…',
+    'Hoy':'Vandaag', 'Facturas':'Facturen', 'Prioridad':'Prioriteit', 'Por aprobar':'Goedkeuren', 'Aprobar':'Goedkeuren', 'Escribe…':'Typ…', 'Escribe a Janus…':'Schrijf Janus…',
     'Enviar':'Versturen',
     'Mañana':'Ochtend', 'Tarde':'Middag', 'Noche':'Avond', 'Leyendo el tiempo…':'Weer ophalen…', 'Falta internet para leer el tiempo.':'Internet nodig om het weer te halen.',
     'Agenda local de este dispositivo':'Lokale agenda van dit apparaat', 'Sin citas locales registradas.':'Geen lokale afspraken geregistreerd.',
@@ -181,13 +191,13 @@ function renderApprovedTabletHome(M, X) {
   const date = fmt({ weekday: 'short', day: 'numeric' }) + ' · ' + fmt({ hour: '2-digit', minute: '2-digit' });
   const wx = wxHome(M);
   const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-founder-robot data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div>' +
-    '<div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob','Por aprobar','✅','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
+    '<div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob',PANT.aprobar,'✅','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
   // La Sala va arriba, junto a Janus. Abajo, lo de la empresa y lo personal que Jean más abre; el resto, en «Más».
   const nav = [HOME_KEYS[0], ...navUso(HOME_KEYS.slice(1)).slice(0,6)];
-  const more = '<details class="jh-more"><summary class="b3d jh-cta">' + icon('⚙') + '<span>' + tr('Más') + '</span></summary><div class="jh-more-list">' +
+  const more = '<details class="jh-more"' + (UI.mas ? ' open' : '') + '><summary class="b3d jh-cta">' + icon('⚙') + '<span>' + tr('Más') + '</span></summary><div class="jh-more-list">' + PANT.cabecera(tr) +
     TABS.filter(t => !['inicio','trabajo'].includes(t[0]) && t[3] !== 'anexo').map(t => link(t[0],t[2],t[1])).join('') +
     '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
-    '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';
+    PANT.pieles(isB, nl, tr) + '</div></details>';
   // En el teléfono se conversa a pantalla completa (src/chat.js): aquí, lo último que dijo Janus y la barra del chat, siempre a la vista.
   const phone = isPhone(), last = phone && msgs.filter((m) => m.who === 'ja').at(-1);
   const lastText = last ? (() => { const d = document.createElement('div'); d.innerHTML = jaMsg(last); return (d.querySelector('.bub') || d).textContent.trim().slice(0, 180); })() : '';
@@ -195,5 +205,5 @@ function renderApprovedTabletHome(M, X) {
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +
     '<section class="jh-hero" data-js="' + (ESC.mode && ESC_JS[ESC.state] || UI.js || 'listo') + '" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-act="despierta" data-esc="' + esc(ESC.state) + '" aria-label="' + esc(wakeLabel()) + '">' + miniJano() + '</button><div class="jh-who"><h1>Janus</h1><p data-founder-welcome hidden></p><p class="jh-state' + (/apagado/.test(status) ? ' off' : status === 'Núcleo conectado' ? ' ok' : '') + '" role="status">' + esc(tr(status)) + '</p>' + voiceChip() + '</div>' + (auth ? '<div class="jh-auth">' + auth + '</div>' : phone ? '' : '<div class="jh-go">' + talkButton('corto') + link('trabajo','Sala','💬','jh-sala') + '</div>') + '</div><div class="jh-chat">' + (phone ? escStrip() + (lastText ? '<button type="button" class="jh-last" data-act="chatOpen">' + esc(lastText) + '</button>' : '') + quick : thread + quick + composer) + (!phone && (readReply || voiceStatus) ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
     '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + '</main>' +
-    '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(t[0],t[1],t[2],t[3])).join('') + more + '</nav>' + (phone ? bar : '') + '</div>';
+    '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(PANT.ruta(t[0]),t[1],t[2],t[3])).join('') + more + '</nav>' + (phone ? bar : '') + '</div>';
 }
