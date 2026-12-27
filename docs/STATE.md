@@ -1,11 +1,13 @@
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 
 **Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.
-**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.1.0)
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.2.0)
 - `paginas.js`: cada pestaña se reparte en pantallas completas, midiendo de verdad. Ninguna fila ni cuadro se parte. «Más» avanza; «← Atrás», el de la pantalla o el del aparato, vuelve. Vale para teléfono, teléfono tumbado, tablet y computador. Solo la conversación con Janus se mueve por dentro.
 - Teléfono tumbado: la portada cabe entera.
 - Chat: párrafos juntos, letra contenida, hora al lado del globo y globos de cristal con brillo, canto y sombra, en oscuro y claro.
-**(b) Verificado:** `una-vista` en nueve tamaños (con 22 correos y un correo de 40 párrafos), `tableta`, `una-pestana`, `letra-grande`, `e2e-en-claude`. La app de Kendra, igual que antes.
+- Defectos encontrados y corregidos en la revisión: pantallas a medio llenar; correo abierto sin asunto; resultado de un botón en otra pantalla sin verse; portada sin internet sin decir de cuándo es la lectura; una tarjeta invisible al entrar (animación parada); «Añadir productos por foto» ilegible en la Opción B.
+- **Plantilla de asistente personalizado:** `lego/janus-asistente`. `node build.cjs --asistente cliente.json` crea el asistente de un cliente con las piezas de Janus y sin nada del titular. Ejemplo: `ejemplo.json`; prueba: `tests/asistente.cjs`.
+**(b) Verificado:** `una-vista` en nueve tamaños (con 22 correos y un correo de 40 párrafos), `tableta`, `una-pestana`, `letra-grande`, `contraste`, `skin`, `e2e-en-claude`, `redes-pagos` (seis tamaños), `sin-red`, `clicks`, `asistente`, `e2e-avatar`, tipos y 1124 pruebas del núcleo. La app de Kendra, igual que antes.
 **No comprobado:** Samsung y iPhone reales.
 **Incidencias y diseños rechazados:** en la biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md`. Leerlo antes de diseñar; añadir ahí cada rechazo nuevo.
 **(c) Siguiente:** unir a `main` con el visto bueno del Founder.

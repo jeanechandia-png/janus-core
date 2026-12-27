@@ -24,6 +24,7 @@ const mira = () => {
     await p.route('**/*', (r) => { const u = r.request().url(); return u === 'https://pagina.example/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : /^(data|blob):/.test(u) ? r.continue() : r.abort(); }); await p.goto('https://pagina.example/'); await p.waitForTimeout(1500); if (h % 40 === 0) await p.evaluate(() => document.querySelector('[data-act="skin"][data-arg="b"]').click());
     ok(await p.evaluate(() => document.querySelector('.stage').scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth), id + 'la portada cabe en una vista');
     const recorre = async (r) => {
+      ok(await p.evaluate(() => !document.getAnimations().some((x) => x.playState === 'paused' && /^(rise3d|hdr3d)$/.test(x.animationName))), id + r + ': ninguna tarjeta se queda parada e invisible al entrar');
       const vistos = new Set(), tramos = []; let m, pag = 0; for (; pag < 60; pag++) {
         await p.locator('#view .pt-sig').waitFor({ state: 'attached' }); m = await p.evaluate(mira); ok(!m.mueve && !m.sale.length, id + r + ' · pantalla ' + (pag + 1) + ': una vista, sin partir nada ' + JSON.stringify([m.mueve, m.sale])); ok(m.col <= 1 && m.txt > 0 && m.dentro, id + r + ' · pantalla ' + (pag + 1) + ': un solo cuadro, con contenido ' + JSON.stringify([m.col, m.txt, m.dentro]));
         for (const x of m.ve) typeof x === 'string' ? tramos.push(x) : vistos.add(x); if (!m.mas) break; await p.evaluate(() => document.querySelector('.pt-mas-b').click()); await p.waitForTimeout(40);

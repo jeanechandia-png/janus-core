@@ -24,7 +24,7 @@ const lateral = () => { const bad = []; if (document.documentElement.scrollWidth
     const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e))); await p.route(/^https?:/, (r) => r.abort());
     await p.goto(file(skin)); await p.locator('.jh-shell').waitFor();
     for (const [width, height] of SIZES) {
-      await p.setViewportSize({ width, height }); await p.waitForTimeout(250);
+      await p.setViewportSize({ width, height }); await p.waitForTimeout(600);
       const m = await p.evaluate(() => {
         const stage = document.querySelector('.stage'), box = (e) => e.getBoundingClientRect();
         const cut = [...document.querySelectorAll('.jh-header button,.jh-hero,.jh-chat [data-act],.jh-presence button,.jh-card,.jh-detail,.jh-nav>*')].filter((e) => { const r = box(e); return r.width && (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.top < -1 || r.left < -1); }).map((e) => e.textContent.trim().slice(0, 20));

@@ -1,7 +1,7 @@
 {
   "piece": "janus-pantalla",
   "name": "Una pestaña, una pantalla: teléfono, tablet y computador",
-  "moduleVersion": "1.1.0",
+  "moduleVersion": "1.2.0",
   "origin": "27 dic 2026, órdenes de Jean: cada pestaña a pantalla completa y solo con su tema; «Más» como pantalla de botones flotantes con Opción A y Opción B; portada de la tablet aprobada en oscuro y en claro.",
   "files": {
     "janus-pantalla.js": "PANT: qué enseña cada pestaña, «Más», opciones de piel y letra que no se sale aunque el aparato la agrande",
@@ -10,7 +10,8 @@
     "toque.js": "un toque, una acción, con señal inmediata; el teclado no encoge ni rehace la pantalla",
     "paginas.js": "PANT.pagina: reparte cada pestaña en pantallas completas midiendo de verdad; nunca parte una fila ni un cuadro; los textos largos, por renglones enteros"
   },
-  "dependencies": [
+  "dependencies": [],
+  "requires": [
     "src/dash.js (enchufe PANT; sin la pieza, cada función devuelve lo de siempre)",
     "src/portada.css (medidas --u y metales)",
     "janus-gold (esmalte e iconos)"
@@ -40,5 +41,5 @@
   "knownLimits": [
     "Probada en Chromium con toque, teclado y CPU frenada simulados; en la Samsung y el iPhone reales, por confirmar."
   ],
-  "changes": "1.1.0 (27 dic 2026): «una sola vista»: nada se desplaza, lo que no cabe pasa a otra pantalla con «Más» y se vuelve con «← Atrás»; teléfono tumbado en una vista; chat compacto en láminas de cristal flotantes."
+  "changes": "1.2.0 (27 dic 2026): páginas llenas, el resultado de un botón siempre a la vista, asunto del correo abierto, hora de la última lectura sin internet y corrección de una tarjeta que se quedaba invisible al entrar. 1.1.0 (27 dic 2026): «una sola vista»: nada se desplaza, lo que no cabe pasa a otra pantalla con «Más» y se vuelve con «← Atrás»; teléfono tumbado en una vista; chat compacto en láminas de cristal flotantes."
 }

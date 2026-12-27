@@ -37,6 +37,7 @@ async function contrast(page, size) {
     while ((n = w.nextNode())) {
       const t = n.textContent.trim(); if (!t) continue;
       const el = n.parentElement; if (!el || /SCRIPT|STYLE|TEXTAREA|OPTION/.test(el.tagName)) continue;
+      if (el.checkVisibility && !el.checkVisibility()) continue;                    // dentro de «Más» cerrado: tiene caja, pero no se pinta
       const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
       if (/rgba\(0, 0, 0, 0\)/.test(cs.webkitTextFillColor || '')) continue;      // texto con degradado: se revisa a ojo
       if (/^[\p{Extended_Pictographic}\s‍️]+$/u.test(t)) continue;       // emoji
@@ -71,9 +72,12 @@ async function contrast(page, size) {
   return { n: lista.length, bajo3: lista.filter((x) => x.r < 3 && !x.av), bajo45: lista.filter((x) => x.r < x.need && !x.av), av: lista.filter((x) => x.av && x.r < x.need).length };
 }
 
+const PARTE = process.env.PARTE || '', toca = (x) => !PARTE || PARTE === x; // portadas · vistas · iconos · contraste: independientes, se pueden pasar a la vez
+
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] });
 
+  if (toca('portadas')) {
   console.log('\n[1] Selector A/B y persistencia');
   { const { ctx, page, errs } = await open(br, FA, '', TABLET);
     check('A por defecto: raíz .stage.a y título «Obsidiana»', await page.evaluate(() => !!document.querySelector('.stage.a') && /Obsidiana/.test(document.title)));
@@ -129,6 +133,8 @@ async function contrast(page, size) {
     check('…y de nuevo a B', await page.evaluate(() => !!document.querySelector('.stage.b')));
     check('sin errores JS', errs.length === 0, errs.slice(0, 2).join(' | ')); await ctx.close(); }
 
+  }
+  if (toca('vistas')) {
   console.log('\n[5] Todas las vistas de detalle abren en B (tablet y móvil) sin errores');
   for (const [nom, size] of [['tablet', TABLET], ['móvil', PHONE]]) {
     const { ctx, page, errs } = await open(br, FA, '?skin=b', size); const ko = [];
@@ -141,6 +147,8 @@ async function contrast(page, size) {
     check(nom + ': sin errores JS', errs.length === 0, errs.slice(0, 2).join(' | ')); await ctx.close();
   }
 
+  }
+  if (toca('iconos')) {
   console.log('\n[5b] Iconos de B = los MISMOS que los de A (norma operativa: se reutilizan, no se inventan otros)');
   // Huella de cada icono visible: objeto 3D (archivo de lego/janus-gold) o trazo vectorial; se compara el conjunto de B con el de A en cada vista.
   const iconos = () => {
@@ -166,6 +174,8 @@ async function contrast(page, size) {
     await A.ctx.close(); await B.ctx.close();
   }
 
+  }
+  if (toca('contraste')) {
   console.log('\n[6] Contraste de texto en B (WCAG: ≥ 4,5:1; ≥ 3:1 en texto grande y símbolos)');
   if (!sharp) console.log('  – omitido (falta «sharp»; SHARP_MODULE)');
   else {
@@ -192,6 +202,7 @@ async function contrast(page, size) {
     console.log('  · bajo 4,5:1 → ' + reporte.join(' · '));
   }
 
+  }
   await br.close();
   console.log('\n' + (bad ? 'FALLAN ' + bad + ' de ' + (ok + bad) + ': ' + fail.join(' | ') : ok + '/' + ok + ' comprobaciones correctas'));
   process.exit(bad ? 1 : 0);

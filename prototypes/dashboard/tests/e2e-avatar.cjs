@@ -38,6 +38,7 @@ const mide = (p, sel) => p.evaluate((s) => {
     for (let i = 1; i <= 12; i++) { await p.mouse.move(box.x + 8 + (box.width - 16) * i / 12, y); await p.waitForTimeout(50); giros.push(Math.round((await mide(p, '.av-win')).yaw)); }
     const lejos = giros.at(-1); await p.mouse.up(); ok(Math.max(...giros.map(Math.abs)) > 120, t('se gira con el dedo hasta verla por detrás ' + giros.join()));
     if (await p.evaluate(() => !!JanusActivity.head.pose())) for (const [n, dx, dy] of [['arriba', 0, -70], ['abajo', 0, 70], ['en diagonal', 55, -55]]) {
+      await p.waitForFunction(() => JanusActivity.head.pose().libre < 8); // cada giro se mide desde el frente, no a mitad de la vuelta del anterior
       await p.evaluate(() => { document.querySelector('.av-win .jh3').scrollIntoView({ block: 'center' }); }); const c = await p.locator('.av-win .jh3').boundingBox(), x0 = c.x + c.width / 2, y0 = c.y + c.height * .6, antes = await p.evaluate(() => JanusActivity.head.pose()); await p.mouse.move(x0, y0); await p.mouse.down(); let lib = 0, cab = 0;
       for (let i = 1; i <= 6; i++) { await p.mouse.move(x0 + dx * i / 6, y0 + dy * i / 6); await p.waitForTimeout(60); const q = await p.evaluate(() => JanusActivity.head.pose()); lib = Math.max(lib, q.libre); cab = Math.max(cab, Math.abs(q.cabeceo - antes.cabeceo)); }
       await p.mouse.up(); ok(lib > 40 && cab > 25, t('gira también hacia ' + n + ': ' + Math.round(lib) + '°, cabeceo ' + Math.round(cab) + '°'));

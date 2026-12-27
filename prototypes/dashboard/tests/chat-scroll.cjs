@@ -13,7 +13,7 @@ let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '
   await p.goto(F); await p.waitForSelector('#thr', { state: 'attached' });
   const look = () => p.evaluate(() => { const t = document.getElementById('thr'); return { top: Math.round(t.scrollTop), gap: Math.round(t.scrollHeight - t.scrollTop - t.clientHeight), room: t.scrollHeight - t.clientHeight }; });
   const redraw = async () => { await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:founder-session-changed'))); await p.waitForTimeout(120); return look(); };
-  for (let i = 0; i < 6; i++) { await p.fill('textarea[data-f="msg"]', 'Mensaje de prueba ' + i + ' ' + 'texto '.repeat(12)); await p.click('[data-act="send"]'); await p.waitForTimeout(150); }
+  for (let i = 0; i < 10; i++) { await p.fill('textarea[data-f="msg"]', 'Mensaje de prueba ' + i + ' ' + 'texto '.repeat(12)); await p.click('[data-act="send"]'); await p.waitForTimeout(150); }
   await p.waitForTimeout(5000); // respuestas simuladas de la vista previa
   let s = await redraw();
   ok(s.room > 200, 'hay conversación suficiente para desplazarse (' + s.room + ' px)');

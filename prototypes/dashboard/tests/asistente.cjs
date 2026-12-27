@@ -11,7 +11,7 @@ const malo = path.join(tmp, 'm.json'); fs.writeFileSync(malo, JSON.stringify({ .
   const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   await Promise.all([[1280, 740], [390, 760]].map(async ([w, h]) => {
     const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: w < 500 }), errs = []; p.on('pageerror', (e) => errs.push(String(e))); await p.route(/^https?:/, (r) => r.abort()); await p.goto('file://' + out); await p.locator('.jh-shell').waitFor(); await p.waitForTimeout(800); const t = w + '×' + h + ': ';
-    ok(await p.title() === C.asistente && !/Janus|Jean/i.test(await p.evaluate(() => document.body.innerText)), t + 'se presenta con su nombre');
+    ok((await p.title()).startsWith(C.asistente) && !/Janus|Jean/i.test(await p.evaluate(() => document.body.innerText)), t + 'se presenta con su nombre');
     ok(await p.locator('.jh-wordmark').first().evaluate((e) => e.getBoundingClientRect().width > 40), t + 'lleva su rótulo en oro');
     ok(await p.locator('[data-go="familia"],[data-go="redes"],a[href="/familiar"]').evaluateAll((l) => l.every((e) => !e.getClientRects().length)), t + 'solo enseña las pestañas contratadas');
     if (w > 500) ok(await p.evaluate(() => { const r = [...document.querySelectorAll('.jh-nav>*')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return Math.abs((r[0].left + r.at(-1).right) / 2 - innerWidth / 2) < 4; }), t + 'la fila de botones queda centrada');

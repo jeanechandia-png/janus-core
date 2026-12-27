@@ -106,6 +106,7 @@ jobs:
           node tests/una-pestana.cjs
           node tests/letra-grande.cjs
           node tests/contraste.cjs
+          node tests/asistente.cjs
       - name: Regresión de maquetación A/B
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright

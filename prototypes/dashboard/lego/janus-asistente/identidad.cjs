@@ -20,11 +20,11 @@ function lee(ruta) {
 }
 function nombra(codigo, c) {
   const src = ts.createSourceFile('x.js', codigo, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS), cambios = [], simple = c.asistente.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
-  const texto = (t) => t.replace(/\bInfinitySeed(?: Group)?\b/g, () => c.empresa).replace(/\bJanus\b/g, () => c.asistente).replace(/\bJANUS\b/g, () => c.asistente.toUpperCase()).replace(/\bJean\b/g, () => c.titular).replace(/ \(Patrón\)/g, '').replace(/App (de|van) Kendra/g, '').replace(/\bKendra\b/g, 'Familia').replace(/\bkendra\b/g, 'familiar').replace(/, Patrón\b\.?/g, '.').replace(/https:\/\/github\.com\/jeanechandia-png\/[^"']*/g, '#sin-enlace').replace(/<a class="b3d jh-cta" href="\/kendra">Kendra<\/a>/g, '');
+  const texto = (t) => t.replace(/\bInfinitySeed(?: Group)?\b/g, () => c.empresa).replace(/\bJanus\b/g, () => c.asistente).replace(/\bJANUS\b/g, () => c.asistente.toUpperCase()).replace(/\bJean\b/g, () => c.titular).replace(/ \(Patrón\)/g, '').replace(/App (de|van) Kendra/g, '').replace(/\bKendra\b/g, 'Familia').replace(/\bkendra\b/g, 'familiar').replace(/, Patrón\b\.?/g, '.').replace(/https:\/\/github\.com\/jeanechandia-png\/[^"']*/g, '#sin-enlace');
   const visita = (n) => {
     const k = n.kind, S = ts.SyntaxKind;
     if (k === S.StringLiteral || k === S.NoSubstitutionTemplateLiteral || k === S.TemplateHead || k === S.TemplateMiddle || k === S.TemplateTail || k === S.RegularExpressionLiteral) {
-      const a = n.getStart(src), b = n.end, t = codigo.slice(a, b), x = k === S.RegularExpressionLiteral ? t.replace(/(^|[^\w.-])janus(?![\w.-])/g, (m, p) => p + simple) : k === S.StringLiteral ? t[0] + texto(t.slice(1, -1)).replace(new RegExp('(?<!\\\\)' + t[0], 'g'), '\\' + t[0]) + t[0] : texto(t);
+      const a = n.getStart(src), b = n.end, t = codigo.slice(a, b), x = k === S.RegularExpressionLiteral ? t.replace(/(^|[^\w.-])janus(?![\w.-])/g, (m, p) => p + simple).replace(/\bkendra\b/g, 'familiar') : k === S.StringLiteral ? t[0] + texto(t.slice(1, -1)).replace(new RegExp('(?<!\\\\)' + t[0], 'g'), '\\' + t[0]) + t[0] : texto(t);
       if (x !== t) cambios.push([a, b, x]);
     }
     ts.forEachChild(n, visita);
@@ -34,7 +34,7 @@ function nombra(codigo, c) {
 const ajustes = (c) => "'use strict';\n{\n  const A = " + JSON.stringify({ asistente: c.asistente, pestanas: c.pestanas }) + ", deja = new Set([...A.pestanas, 'trabajo', 'inicio', 'proyectos', 'janus']);\n" +
   "  for (const t of TABS) if (!deja.has(t[0])) { delete VIEWS[t[0]]; t[3] = 'anexo'; }\n" +
   "  HOME_KEYS.splice(0, HOME_KEYS.length, ...HOME_KEYS.filter((k) => deja.has(k[0].split('/')[0])));\n" +
-  "  const fuera = TABS.map((t) => t[0]).filter((x) => !deja.has(x)); const e = document.createElement('style'); e.textContent = fuera.map((x) => '.jh-shell [data-go=\"' + x + '\"]').concat('.jh-shell a[href=\"/kendra\"]').join() + '{display:none!important}@media (min-width:47.51em) and (min-aspect-ratio:1/1){.jh-shell.jh-shell>.jh-nav.jh-nav.jh-nav{grid-template-columns:repeat(' + (Math.min(HOME_KEYS.length, 7) + 1) + ',var(--bw))!important}}'; document.head.append(e);\n" +
+  "  const fuera = TABS.map((t) => t[0]).filter((x) => !deja.has(x)); const e = document.createElement('style'); e.textContent = fuera.map((x) => '.jh-shell [data-go=\"' + x + '\"]').concat('a[href=\"/familiar\"]', 'a[href=\"#sin-enlace\"]').join() + '{display:none!important}@media (min-width:47.51em) and (min-aspect-ratio:1/1){.jh-shell.jh-shell>.jh-nav.jh-nav.jh-nav{grid-template-columns:repeat(' + (Math.min(HOME_KEYS.length, 7) + 1) + ',var(--bw))!important}}'; document.head.append(e);\n" +
   "  PANT.marca = () => '<span class=\"jh-wordmark\" data-jg=\"' + esc(A.asistente) + '\" role=\"img\" aria-label=\"' + esc(A.asistente) + '\"></span>';\n}\n";
 /** Los proyectos del cliente ocupan el sitio de los del titular; el primero es siempre su asistente. */
 const proyectos = (codigo, c) => { const a = codigo.indexOf('const PROJECTS = ['), b = codigo.indexOf('\n];', a); if (a < 0 || b < 0) throw new Error('ASISTENTE: no encuentro PROJECTS'); const base = { e: '📁', amb: 'e', grp: 'activo', decl: null, repo: null, next: 'Por definir' }; return codigo.slice(0, a) + 'const PROJECTS = ' + JSON.stringify([{ ...base, id: 'janus', e: '⚙', n: c.asistente, s: c.asistente, amb: 'p' }, ...c.proyectos.map((p) => ({ ...base, ...p }))]) + codigo.slice(b + 2); };
