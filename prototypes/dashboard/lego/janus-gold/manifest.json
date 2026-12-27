@@ -1,7 +1,7 @@
 {
   "piece": "janus-gold",
   "name": "Oro Janus 3D hiperrealista: letras, botones de oro, iconos acuñados y cantos",
-  "moduleVersion": "1.0.0",
+  "moduleVersion": "1.1.0",
   "origin": "Wordmark y CTA aprobados de la PWA (rama janus/dashboard-20261014: apps/pwa/janus-gold.js y styles.css)",
   "dependencies": [],
   "requires": ["Tipografía Cinzel 900 (OFL) para las letras"],
