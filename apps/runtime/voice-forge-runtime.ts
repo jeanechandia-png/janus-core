@@ -14,6 +14,8 @@ import {
 export const OWN_VOICE_SLOTS = { janus: 'Jean', melanie: 'Melanie' } as const;
 export type OwnVoiceSlot = keyof typeof OWN_VOICE_SLOTS;
 const isSlot = (value: unknown): value is OwnVoiceSlot => value === 'janus' || value === 'melanie';
+/** Cómo suenan los nombres de la casa en español: sin esto el motor dice «Jean» y «Janus» con jota. Van como los dicta el Founder (packages/core/src/transcript-interpretation.ts); en pantalla se escriben igual que siempre. */
+export const HOUSE_NAMES: Readonly<Partial<Record<VoiceLanguage, Readonly<Record<string, string>>>>> = { es: { 'InfinitySeed Group': 'Infíniti Sid Grup', InfinitySeed: 'Infíniti Sid', Janus: 'Yanus', JANUS: 'Yanus', Jean: 'Lleán', Melanie: 'Mélani', RutaGo: 'Ruta Go', IBA: 'i be a' } };
 const MARK = Buffer.from('JVOZ1\n');
 
 export interface VoiceForgeRuntimeOptions {
@@ -28,17 +30,14 @@ export interface VoiceForgeRuntimeOptions {
   installer?: string[];
 }
 interface Preparing { text: string; percent: number | null }
-interface Speed { first: number; ratio: number }
 
 export class VoiceForgeRuntime {
   readonly engine: OwnVoiceEngine;
   private made: VoiceForge | null = null;
-  private preparing: Preparing | null = null; private installer: ChildProcess | null = null; private trouble = ''; private speed: Speed | null = null;
+  private preparing: Preparing | null = null; private installer: ChildProcess | null = null; private trouble = '';
   constructor(private readonly options: VoiceForgeRuntimeOptions) {
     this.engine = options.engine ?? new OwnVoiceEngine({ dir: options.engineDir, prepared: { get: (name) => this.read(name), put: (name, bytes) => { this.write(name, bytes); } } });
-    try { const saved = JSON.parse(readFileSync(this.speedFile, 'utf8')) as Speed; if (saved.first >= 0 && saved.ratio > 0) this.speed = saved; } catch { /* aún sin medir */ }
   }
-  private get speedFile(): string { return join(this.options.engineDir, 'velocidad.json'); }
 
   /* ── Archivos: AES-256-GCM con el nombre dentro del sello, para que uno no pueda ocupar el lugar de otro ── */
   private path(name: string): string { if (!/^[A-Za-z0-9_@.-]{1,120}$/.test(name) || name.startsWith('.')) throw new VoiceForgeError('unreadable', 'Nombre de archivo no válido.'); return join(this.options.dir, `${name}.voz`); }
@@ -58,32 +57,23 @@ export class VoiceForgeRuntime {
   get forge(): VoiceForge {
     const storage: VoiceStorage = { load: this.options.load, save: this.options.save, putFile: (name, bytes) => { this.write(name, bytes); }, getFile: (name) => this.read(name), deleteFile: (name) => { this.erase(name.replace(/\.wav$/, '')); } };
     if (this.options.load() === '') throw new VoiceForgeError('unreadable', 'No puedo abrir las voces guardadas: la clave de cifrado de este aparato ha cambiado. No he cambiado nada.');
-    return this.made ??= new VoiceForge({ storage, engine: this.engine.voice, bases: BASE_VOICES, ...(this.options.minors ? { minors: this.options.minors } : {}) });
+    return this.made ??= new VoiceForge({ storage, engine: this.engine.voice, bases: BASE_VOICES, names: HOUSE_NAMES, ...(this.options.minors ? { minors: this.options.minors } : {}) });
   }
 
   /** La voz propia que suena en ese puesto; null si sigue la de siempre. */
   active(slot: string): OwnVoice | null { try { return this.forge.active(slot); } catch { return null; } }
   /** Para guardar audios sin mezclar voces: cambia cuando cambia la voz. */
   tag(slot: string): string { const voice = this.active(slot); return voice ? `${voice.id}@${voice.revision}` : ''; }
-  speaker(slot: string): ((text: string) => AsyncIterable<Uint8Array>) | null { const voice = this.active(slot); return voice ? (text) => this.timed(this.forge.speak(voice.id, text)) : null; }
+  speaker(slot: string): ((text: string) => AsyncIterable<Uint8Array>) | null { const voice = this.active(slot); return voice ? (text) => this.engine.timed(this.forge.speak(voice.id, text)) : null; }
   /** Si una voz propia está en uso, el motor se prepara antes de la primera frase. */
   warm(): void { const voice = this.active('melanie') ?? this.active('janus'); if (voice) this.engine.warm(voice.language); }
   stop(): void { this.installer?.kill(); this.engine.stop(); }
-
-  /** Lo que tarda de verdad este aparato, medido en cada frase larga. */
-  private async *timed(stream: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
-    const start = performance.now(); let first = 0, size = 0;
-    for await (const part of stream) { first ||= performance.now(); size += part.length; yield part; }
-    const heard = size / 48000, spent = (performance.now() - start) / 1000; if (heard < 2 || !spent) return;
-    this.speed = { first: Math.round(first - start) / 1000, ratio: Math.round((heard / spent) * 100) / 100 };
-    try { writeFileSync(this.speedFile, JSON.stringify(this.speed), { mode: 0o600 }); } catch { /* solo informativo */ }
-  }
 
   view() {
     const install = this.engine.installed(), languages = this.engine.languages(), possible = buildFor(process.platform, process.arch) !== null, megas = (cloning: boolean) => Math.round(engineFiles('es', cloning).reduce((sum, file) => sum + file.bytes, (buildFor(process.platform, process.arch)?.bytes ?? 0)) / 1e6);
     let voices: OwnVoice[] = [], uses: Record<string, string> = {}, error = this.trouble; try { voices = this.forge.list(); uses = this.forge.uses(); } catch (problem) { error = message(problem); }
     return {
-      engine: { ready: languages.length > 0, possible, languages, cloning: this.engine.canClone(), preparing: this.preparing, error, speed: this.speed, name: `${POCKET_ENGINE.name} ${install?.version ?? POCKET_ENGINE.version}`, credit: POCKET_ENGINE.credit, size: { design: megas(false), clone: megas(true) }, termsUrl: CLONING_TERMS_URL, tokensUrl: HUB_TOKENS_URL, sealed: Boolean(this.options.key) },
+      engine: { ready: languages.length > 0, possible, languages, cloning: this.engine.canClone(), preparing: this.preparing, error, speed: this.engine.speed, name: `${POCKET_ENGINE.name} ${install?.version ?? POCKET_ENGINE.version}`, credit: POCKET_ENGINE.credit, size: { design: megas(false), clone: megas(true) }, termsUrl: CLONING_TERMS_URL, tokensUrl: HUB_TOKENS_URL, sealed: Boolean(this.options.key) },
       voices: voices.map((voice) => ({ id: voice.id, name: voice.name, kind: voice.kind, language: voice.language, description: voice.description ?? '', shape: voice.shape ?? null, seconds: Math.round(voice.seconds), credit: BASE_VOICES.find((base) => base.id === voice.base)?.credit ?? '', heard: voice.heard === voice.revision, person: voice.consent?.person ?? '', grantedAt: voice.consent?.grantedAt ?? '', slots: Object.keys(uses).filter((slot) => uses[slot] === voice.id) })),
       slots: OWN_VOICE_SLOTS, limits: SHAPE_LIMITS, languages: VOICE_LANGUAGES, notice: AI_DISCLOSURE,
     };
@@ -113,7 +103,7 @@ export class VoiceForgeRuntime {
   /** Oír una voz: con matices en prueba, al instante; sin ellos, con el motor y tal como hablará. */
   async *listen(body: Record<string, unknown>, signal: AbortSignal): AsyncIterable<Uint8Array> {
     const id = String(body.id ?? ''); if (body.shape !== undefined) { yield this.forge.sketch(id, body.shape); return; }
-    this.need(); yield* this.timed(this.forge.preview(id, typeof body.text === 'string' ? body.text.slice(0, 300) : undefined, signal));
+    this.need(); yield* this.engine.timed(this.forge.preview(id, typeof body.text === 'string' ? body.text.slice(0, 300) : undefined, signal));
   }
   private need(): void { if (!this.engine.languages().length) throw new VoiceForgeError('engine_failed', this.preparing ? 'El motor de voz todavía se está preparando.' : 'Antes hay que preparar el motor de voz: menú ☰ → Voces propias.'); }
 
@@ -125,18 +115,11 @@ export class VoiceForgeRuntime {
     const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/KEY|TOKEN|SECRET|PASSWORD|PEM/i.test(name)));
     this.preparing = { text: 'Preparando el motor…', percent: null }; this.trouble = ''; let line = '', wrong = '';
     const child = this.installer = spawn(program!, [...base, '--dir', this.options.engineDir, '--languages', languages.length ? languages.join(',') : 'es', ...(token ? ['--cloning'] : [])], { cwd: fileURLToPath(new URL('../../', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'], env: { ...clean, ...(token ? { HF_TOKEN: token } : {}) } });
-    child.stdout!.setEncoding('utf8').on('data', (text: string) => { const lines = (line + text).split('\n'); line = lines.pop() ?? ''; for (const item of lines) try { const step = JSON.parse(item) as { text?: string; percent?: number }; if (step.text) this.preparing = { text: `${step.text}…`, percent: step.percent ?? null }; } catch { /* otra salida */ } });
+    child.stdout!.setEncoding('utf8').on('data', (text: string) => { const lines = (line + text).split('\n'); line = lines.pop() ?? ''; for (const item of lines) try { const step = JSON.parse(item) as { step?: string; text?: string; percent?: number }; if (step.step === 'probar') this.engine.stop(); if (step.text) this.preparing = { text: `${step.text}…`, percent: step.percent ?? null }; } catch { /* otra salida */ } });
     child.stderr!.setEncoding('utf8').on('data', (text: string) => { wrong = (wrong + text).slice(-1000); });
-    const done = (code: number | null) => { if (this.installer !== child) return; this.installer = null; if (code !== 0) { this.preparing = null; this.trouble = wrong.trim().split('\n').pop()?.slice(0, 300) || 'No se pudo preparar el motor. Vuelve a intentarlo.'; return; } this.engine.reload(); void this.tryOut(); };
+    const done = (code: number | null) => { if (this.installer !== child) return; this.installer = null; if (code !== 0) { this.preparing = null; this.trouble = wrong.trim().split('\n').pop()?.slice(0, 300) || 'No se pudo preparar el motor. Vuelve a intentarlo.'; return; } this.engine.reload(); this.preparing = null; this.engine.warm(this.engine.languages()[0] ?? 'es'); };
     child.once('error', () => { done(-1); }); child.once('exit', (code) => { done(code); });
   }
-  /** Primera frase de prueba: confirma que el motor habla en este aparato y mide su velocidad. */
-  private async tryOut(): Promise<void> {
-    this.preparing = { text: 'Probando la voz…', percent: null }; const language = this.engine.languages()[0], base = BASE_VOICES.find((item) => item.language === language);
-    try { if (!language || !base) throw new VoiceForgeError('engine_failed', 'El motor de voz quedó incompleto.'); for await (const _ of this.timed(this.engine.voice.speak('Hola. El motor de voz ya funciona en este aparato, y esta frase sirve para medir su velocidad.', { kind: 'preset', name: base.id, language }))) { /* solo se mide */ } } catch (error) { this.trouble = message(error); }
-    this.preparing = null;
-  }
-
   /** Respuesta a una orden hablada o escrita del dueño. */
   async answer(intent: VoiceForgeIntent, approve: (label: string) => Promise<{ approved: boolean; status: string }>): Promise<string> {
     const where = 'menú ☰ → Voces propias';

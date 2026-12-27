@@ -61,7 +61,7 @@ export interface VoiceEngine {
   languages(): readonly VoiceLanguage[];
   /** ¿Puede imitar una muestra? Sin ello solo hay voces diseñadas. */
   canClone(): boolean;
-  /** Audio PCM de 16 bits, un canal, a trozos según se genera. */
+  /** Audio PCM de 16 bits, un canal, a trozos de muestras enteras según se genera. */
   speak(text: string, voice: EngineVoice, signal?: AbortSignal): AsyncIterable<Uint8Array>;
 }
 

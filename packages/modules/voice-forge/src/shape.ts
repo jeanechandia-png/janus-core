@@ -3,7 +3,7 @@
  * la melodía y el color. Método de solapamiento por periodos (TD-PSOLA), en puro TypeScript: sin red, sin GPU y sin modelo.
  */
 import type { VoiceShape } from './types.js';
-import { level, type Sound } from './wav.js';
+import { gainFor, level, strength, type Sound } from './wav.js';
 
 export const NEUTRAL_SHAPE: Readonly<VoiceShape> = Object.freeze({ pitch: 0, timbre: 1, pace: 1, melody: 1, brightness: 0, warmth: 0 });
 /** Fuera de estos márgenes deja de sonar a persona. */
@@ -24,16 +24,17 @@ export function cleanShape(input: unknown): VoiceShape {
 export const isNeutral = (shape: VoiceShape): boolean => (Object.keys(NEUTRAL_SHAPE) as Array<keyof VoiceShape>).every((key) => Math.abs(shape[key] - NEUTRAL_SHAPE[key]) < 1e-3);
 
 const HOP = 0.01;
-/** Tono de la voz cada 10 ms; 0 donde no hay cuerda vocal (eses, efes, silencios). */
-export function trackPitch(sound: Sound): Float32Array {
+/** Tono de la voz cada 10 ms; 0 donde no hay cuerda vocal (eses, efes, silencios). Con una voz ya medida se busca directamente en su zona. */
+export function trackPitch(sound: Sound, known?: { middle: number; loud: number }): Float32Array {
   const by = Math.max(1, Math.floor(sound.rate / 8000)), rate = sound.rate / by, low = new Float32Array(Math.floor(sound.samples.length / by));
   for (let i = 0; i < low.length; i += 1) { let sum = 0; for (let k = 0; k < by; k += 1) sum += sound.samples[i * by + k]!; low[i] = sum / by; }
   const frames = Math.floor(low.length / (rate * HOP)), size = Math.round(rate * 0.028), energy = new Float32Array(frames); let top = 0;
   for (let f = 0; f < frames; f += 1) { const at = Math.round(f * rate * HOP); let sum = 0; for (let k = 0; k < size && at + k < low.length; k += 1) sum += low[at + k]! ** 2; energy[f] = sum; top = Math.max(top, sum); }
+  const least = Math.max(top * 1e-4, known ? (known.loud * 0.02) ** 2 * size : 0);
   const pass = (from: number, to: number): Float32Array => {
     const out = new Float32Array(frames), shortest = Math.max(2, Math.floor(rate / to)), longest = Math.ceil(rate / from), score = new Float32Array(longest + 2);
     for (let f = 0; f < frames; f += 1) {
-      const at = Math.round(f * rate * HOP); if (energy[f]! < top * 1e-4 || at + size + longest + 1 >= low.length) continue;
+      const at = Math.round(f * rate * HOP); if (energy[f]! < least || at + size + longest + 1 >= low.length) continue;
       let best = 0; score.fill(0);
       let tail = 0; for (let k = 0; k < size; k += 1) tail += low[at + shortest - 1 + k]! ** 2;
       for (let lag = shortest - 1; lag <= longest + 1; lag += 1) {
@@ -49,8 +50,9 @@ export function trackPitch(sound: Sound): Float32Array {
     }
     return out;
   };
-  const wide = pass(60, 420), voiced = wide.filter((value) => value > 0).sort(); if (voiced.length < 5) return wide;
-  const middle = voiced[voiced.length >> 1]!, f0 = pass(Math.max(55, middle * 0.55), Math.min(480, middle * 1.9)), smooth = new Float32Array(frames);
+  let middle = known?.middle ?? 0;
+  if (!middle) { const wide = pass(60, 420), voiced = wide.filter((value) => value > 0).sort(); if (voiced.length < 5) return wide; middle = voiced[voiced.length >> 1]!; }
+  const f0 = pass(Math.max(55, middle * 0.55), Math.min(480, middle * 1.9)), smooth = new Float32Array(frames);
   for (let f = 0; f < frames; f += 1) { // mediana de cinco: quita lecturas sueltas
     if (!f0[f]) { if (f0[f - 1] && f0[f + 1]) smooth[f] = (f0[f - 1]! + f0[f + 1]!) / 2; continue; }
     const near = [-2, -1, 0, 1, 2].map((d) => f0[f + d] ?? 0).filter((value) => value > 0).sort((a, b) => a - b); smooth[f] = near.length < 2 ? 0 : near[near.length >> 1]!;
@@ -60,11 +62,11 @@ export function trackPitch(sound: Sound): Float32Array {
 
 interface Mark { at: number; period: number; voiced: boolean }
 /** Una marca por golpe de voz, siempre en el mismo punto de la onda; en lo que no tiene tono, una cada 5 ms. */
-function marks(sound: Sound, f0: Float32Array): Mark[] {
+function marks(sound: Sound, f0: Float32Array, known?: { sign: number }): Mark[] {
   const x = sound.samples, rate = sound.rate, plain = Math.round(rate * 0.005), out: Mark[] = [];
   const pitchAt = (i: number) => f0[Math.min(f0.length - 1, Math.max(0, Math.round(i / rate / HOP)))] ?? 0;
   let up = 0, down = 0; for (const value of x) { if (value > up) up = value; if (-value > down) down = -value; }
-  const sign = down > up ? -1 : 1; let at = 0, inside = false;
+  const sign = known?.sign ?? (down > up ? -1 : 1); let at = 0, inside = false;
   while (at < x.length) {
     const f = pitchAt(at);
     if (!f) { inside = false; out.push({ at, period: plain, voiced: false }); at += plain; continue; }
@@ -85,33 +87,68 @@ function marks(sound: Sound, f0: Float32Array): Mark[] {
   return out;
 }
 
-/** Filtro de estante: sube o baja los agudos o los graves. */
-function shelf(samples: Float32Array, rate: number, hertz: number, gain: number, high: boolean): Float32Array {
-  if (Math.abs(gain) < 0.05) return samples;
+/** Filtro de estante: sube o baja los agudos o los graves. Recuerda por dónde iba: sirve igual para una frase entera que a trozos. */
+function shelf(rate: number, hertz: number, gain: number, high: boolean): (samples: Float32Array) => Float32Array {
+  if (Math.abs(gain) < 0.05) return (samples) => samples;
   const a = 10 ** (gain / 40), w = (2 * Math.PI * hertz) / rate, cos = Math.cos(w), root = 2 * Math.sqrt(a) * (Math.sin(w) / 2) * Math.SQRT2, s = high ? 1 : -1;
   const b0 = a * (a + 1 + s * (a - 1) * cos + root), b1 = -s * 2 * a * (a - 1 + s * (a + 1) * cos), b2 = a * (a + 1 + s * (a - 1) * cos - root);
-  const a0 = a + 1 - s * (a - 1) * cos + root, a1 = s * 2 * (a - 1 - s * (a + 1) * cos), a2 = a + 1 - s * (a - 1) * cos - root, out = new Float32Array(samples.length);
+  const a0 = a + 1 - s * (a - 1) * cos + root, a1 = s * 2 * (a - 1 - s * (a + 1) * cos), a2 = a + 1 - s * (a - 1) * cos - root;
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for (let i = 0; i < samples.length; i += 1) { const x = samples[i]!, y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; out[i] = y; }
-  return out;
+  return (samples) => { const out = new Float32Array(samples.length); for (let i = 0; i < samples.length; i += 1) { const x = samples[i]!, y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; out[i] = y; } return out; };
 }
+const moves = (shape: VoiceShape): boolean => (['pitch', 'timbre', 'pace', 'melody'] as const).some((key) => Math.abs(shape[key] - NEUTRAL_SHAPE[key]) > 1e-3);
+function color(rate: number, shape: VoiceShape): (samples: Float32Array) => Float32Array { const bright = shelf(rate, 3200, shape.brightness, true), warm = shelf(rate, 260, shape.warmth, false); return (samples) => warm(bright(samples)); }
 
 /** Aplica la forma a una frase o a una muestra entera. */
 export function shapeSound(sound: Sound, wanted: VoiceShape): Sound {
   const shape = cleanShape(wanted); if (isNeutral(shape) || sound.samples.length < sound.rate / 20) return sound;
-  const moved = Math.abs(shape.pitch) > 1e-3 || Math.abs(shape.timbre - 1) > 1e-3 || Math.abs(shape.pace - 1) > 1e-3 || Math.abs(shape.melody - 1) > 1e-3;
-  let samples = moved ? overlap(sound, shape) : sound.samples;
-  samples = shelf(shelf(samples, sound.rate, 3200, shape.brightness, true), sound.rate, 260, shape.warmth, false);
-  return level({ samples, rate: sound.rate });
+  return level({ samples: color(sound.rate, shape)(moves(shape) ? overlap(sound, shape) : sound.samples), rate: sound.rate });
 }
 
-function overlap(sound: Sound, shape: VoiceShape): Float32Array {
-  const x = sound.samples, f0 = trackPitch(sound), list = marks(sound, f0); if (!list.length) return x;
-  let logs = 0, count = 0; for (const value of f0) if (value > 0) { logs += Math.log(value); count += 1; }
-  const mean = count ? Math.exp(logs / count) : 150, lift = 2 ** (shape.pitch / 12), total = Math.ceil(x.length / shape.pace) + 1;
-  const out = new Float32Array(total), weight = new Float32Array(total); let at = 0, index = 0, before = -1, flip = false;
-  while (at < total) {
-    const source = at * shape.pace;
+/** Lo que no cambia de una voz: su zona de tono, su media, hacia dónde va la onda, su fuerza y el volumen que le toca ya transformada. */
+export interface VoiceReading { middle: number; mean: number; sign: number; loud: number; gain: number }
+const average = (f0: Float32Array): number => { let logs = 0, count = 0; for (const value of f0) if (value > 0) { logs += Math.log(value); count += 1; } return count ? Math.exp(logs / count) : 150; };
+export function readVoice(sample: Sound, wanted: VoiceShape): VoiceReading {
+  const shape = cleanShape(wanted), f0 = trackPitch(sample), voiced = f0.filter((value) => value > 0).sort(); let up = 0, down = 0; for (const value of sample.samples) { if (value > up) up = value; if (-value > down) down = -value; }
+  const reading = { middle: voiced[voiced.length >> 1] ?? 150, mean: average(f0), sign: down > up ? -1 : 1, loud: strength(sample), gain: 1 };
+  return { ...reading, gain: gainFor({ samples: color(sample.rate, shape)(moves(shape) ? overlap(sample, shape, reading) : sample.samples), rate: sample.rate }) };
+}
+/** La misma forma, según va llegando el sonido: corta en los huecos entre palabras, sin esperar a que termine la frase. */
+export class LiveShaper {
+  private readonly shape: VoiceShape; private readonly color: (samples: Float32Array) => Float32Array;
+  private wait: Float32Array = new Float32Array(0); private from = 0; private tail: Float32Array = new Float32Array(0);
+  constructor(wanted: VoiceShape, private readonly voice: VoiceReading, private readonly rate: number) { this.shape = cleanShape(wanted); this.color = color(rate, this.shape); }
+  push(samples: Float32Array): Float32Array {
+    if (!moves(this.shape)) return this.finish(samples);
+    this.wait = join([this.wait, samples]); const ready: Float32Array[] = []; for (let cut = this.gap(); cut; cut = this.gap()) ready.push(this.piece(cut, false)); return join(ready);
+  }
+  end(): Float32Array { return this.wait.length > this.from ? this.piece(this.wait.length, true) : new Float32Array(0); }
+  /** El punto más callado de lo que ha llegado, dejando algo de margen detrás para medir bien el tono; 0 si aún no conviene cortar. */
+  private gap(): number {
+    const step = Math.round(this.rate / 50), first = this.from + Math.round(this.rate * 0.3), last = this.wait.length - Math.round(this.rate * 0.09); let cut = 0, calm = Infinity;
+    for (let i = first; i + step <= last; i += step >> 1) { let sum = 0; for (let k = i; k < i + step; k += 1) sum += this.wait[k]! ** 2; if (sum < calm) { calm = sum; cut = i + (step >> 1); } }
+    return Math.sqrt(calm / step) < this.voice.loud * 0.12 || last - this.from > this.rate * 1.5 ? cut : 0;
+  }
+  private piece(cut: number, over: boolean): Float32Array {
+    const made = overlap({ samples: this.wait, rate: this.rate }, this.shape, this.voice, this.from, cut), size = Math.round((cut - this.from) / this.shape.pace), blend = Math.min(this.tail.length, size);
+    for (let i = 0; i < blend; i += 1) { const share = (i + 1) / (blend + 1); made[i] = made[i]! * share + this.tail[i]! * (1 - share); }
+    this.tail = over ? new Float32Array(0) : made.slice(size, size + Math.round(this.rate * 0.005)); const keep = Math.max(0, cut - Math.round(this.rate * 0.06)); this.wait = this.wait.slice(keep); this.from = cut - keep;
+    return this.finish(made.subarray(0, size));
+  }
+  /** Color, volumen fijo de esa voz y un tope suave: nada sale roto. */
+  private finish(samples: Float32Array): Float32Array {
+    const out = this.color(samples).slice(); for (let i = 0; i < out.length; i += 1) { const value = out[i]! * this.voice.gain, over = Math.abs(value) - 0.8; out[i] = over > 0 ? Math.sign(value) * (0.8 + 0.16 * Math.tanh(over / 0.16)) : value; } return out;
+  }
+}
+const join = (list: Float32Array[]): Float32Array => { const all = new Float32Array(list.reduce((sum, item) => sum + item.length, 0)); let at = 0; for (const item of list) { all.set(item, at); at += item.length; } return all; };
+
+/** Sin `from` y `to`, el sonido entero. Con ellos, solo ese tramo y 5 ms más para fundirlo con el siguiente; lo de alrededor ayuda a medir. */
+function overlap(sound: Sound, shape: VoiceShape, known?: Omit<VoiceReading, 'gain'>, from = 0, to = sound.samples.length): Float32Array {
+  const x = sound.samples, f0 = trackPitch(sound, known), list = marks(sound, f0, known); if (!list.length) return x.slice(from, to);
+  const mean = known?.mean ?? average(f0), lift = 2 ** (shape.pitch / 12), total = Math.ceil((to - from) / shape.pace) + 1 + (to < x.length ? Math.round(sound.rate * 0.005) : 0), lead = from ? Math.round(sound.rate * 0.02) : 0;
+  const out = new Float32Array(total), weight = new Float32Array(total); let at = -lead, index = 0, before = -1, flip = false;
+  while (at < total + lead) {
+    const source = from + at * shape.pace;
     while (index + 1 < list.length && Math.abs(list[index + 1]!.at - source) <= Math.abs(list[index]!.at - source)) index += 1;
     const mark = list[index]!, reach = Math.max(2, Math.round((mark.voiced ? mark.period : mark.period * 2) / shape.timbre));
     // Al alargar una ese se repite el mismo trozo: del revés una vez sí y otra no, para que no zumbe.

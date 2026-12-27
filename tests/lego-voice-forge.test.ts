@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AI_NOTICE, BASE_VOICES, NEUTRAL_SHAPE, POCKET_ENGINE, PREVIEW_TEXT, PocketVoiceEngine, SHAPE_LIMITS, VoiceForge, VoiceForgeError, buildFor, checkSample, cleanShape, consentStatement,
-  describeVoice, engineConfig, engineFiles, fromPcm16, languageOf, numberWords, parseVoiceForge, readWav, readingScript, resample, sentences, shapeSound, speakable, tidySample, toPcm16, trackPitch,
-  variant, writeWav, type BaseVoice, type EngineVoice, type Sound, type VoiceEngine, type VoiceStorage,
+  AI_NOTICE, BASE_VOICES, LiveShaper, NEUTRAL_SHAPE, POCKET_ENGINE, PREVIEW_TEXT, PocketVoiceEngine, SHAPE_LIMITS, VoiceForge, VoiceForgeError, buildFor, checkSample, cleanShape, consentStatement,
+  describeVoice, engineConfig, engineFiles, fromPcm16, isPinned, languageOf, numberWords, parseVoiceForge, pointerOf, readVoice, readWav, readingScript, resample, shapeSound, speakable, strength, tidySample, toPcm16, trackPitch,
+  variant, writeWav, type BaseVoice, type EngineFile, type EngineVoice, type Sound, type VoiceEngine, type VoiceStorage,
 } from '../packages/modules/voice-forge/src/index.js';
 import { labVoice as voice } from './fixtures/own-voice-lab.js';
 
@@ -42,6 +42,17 @@ test('diseñar: tono, ritmo y garganta cambian por separado y sin salirse de lo 
   assert.deepEqual(cleanShape({ pitch: 99, timbre: -3, pace: Number.NaN, melody: '2', extra: 1 }), { ...NEUTRAL_SHAPE, pitch: SHAPE_LIMITS.pitch[1], timbre: SHAPE_LIMITS.timbre[0] }); assert.deepEqual(cleanShape(null), { ...NEUTRAL_SHAPE });
   assert.ok(change({ pitch: 5, brightness: 8, warmth: 6 }).samples.every((x) => Math.abs(x) <= 1));
 });
+test('la voz se transforma según llega el sonido, igual que la frase entera: mismo tono, misma duración y sin saltos', () => {
+  const base = voice(9), sample = voice(5), jump = (x: Float32Array) => x.reduce((top, value, i) => Math.max(top, Math.abs(value - (x[i - 1] ?? value))), 0);
+  for (const change of [{ pitch: 3, timbre: 1.08, pace: 0.9 }, { pitch: -3, timbre: 0.93, melody: 0.8, brightness: -3, warmth: 3 }, { brightness: 5 }, {}]) for (const size of [480, 1920, 24001]) {
+    const shape = cleanShape(change), whole = shapeSound(base, shape), live = new LiveShaper(shape, readVoice(sample, shape), RATE), parts: Float32Array[] = []; let first = 0;
+    for (let at = 0; at < base.samples.length; at += size) { const ready = live.push(base.samples.slice(at, at + size)); if (ready.length) { first ||= (at + size) / RATE; parts.push(ready); } } parts.push(live.end());
+    const made: Sound = { samples: Float32Array.from(parts.flatMap((part) => [...part])), rate: RATE }, what = `${JSON.stringify(change)} de ${size} en ${size}`;
+    near(made.samples.length, base.samples.length / shape.pace, 0.002, `${what}, duración`); near(pitch(made), pitch(whole), 0.01, `${what}, tono`); near(strength(made), 0.09, 0.15, `${what}, volumen`); assert.ok(first <= 1.8 + size / RATE, `${what}: empieza a sonar con ${first} s`);
+    assert.ok(jump(made.samples) < jump(whole.samples) * Math.max(1, strength(made) / strength(whole)) * 1.25, `${what}: sin chasquidos`); assert.ok(made.samples.every((x) => Math.abs(x) < 0.97)); assert.equal(live.end().length, 0);
+  }
+  assert.equal(new LiveShaper(cleanShape({ pitch: 2 }), readVoice(sample, NEUTRAL_SHAPE), RATE).push(new Float32Array(RATE * 0.2)).length, 0, 'con muy poco sonido espera'); assert.equal(readVoice({ samples: new Float32Array(RATE), rate: RATE }, NEUTRAL_SHAPE).gain, 1, 'un silencio no se amplifica');
+});
 test('la descripción se entiende en español y neerlandés, con matices y negaciones', () => {
   const warm = describeVoice('de mujer joven, muy cálida y un poco pausada'); assert.equal(warm.gender, 'female'); assert.ok(warm.shape.warmth > 3 && warm.shape.pace < 1 && warm.shape.pace > 0.85);
   const deep = describeVoice('Voz de hombre grave y segura'); assert.equal(deep.gender, 'male'); assert.ok(deep.shape.pitch < -2); assert.ok(describeVoice('muy grave').shape.pitch < describeVoice('grave').shape.pitch); assert.ok(describeVoice('no muy grave').shape.pitch > 0);
@@ -58,8 +69,15 @@ test('se dice como lo diría una persona: horas, precios, fechas, teléfonos y g
   assert.equal(speakable('Het is 8:45, € 12,50 en 22 huizen', 'nl'), 'Het is acht uur vijfenveertig, twaalf euro vijftig en tweeëntwintig huizen');
   assert.equal(numberWords(1_234_567, 'es'), 'un millón doscientos treinta y cuatro mil quinientos sesenta y siete'); assert.equal(numberWords(21_000, 'es'), 'veintiún mil'); assert.equal(numberWords(-5, 'nl'), 'min vijf');
   assert.equal(languageOf('Goedemorgen, je hebt vandaag een afspraak met de tandarts', 'es'), 'nl'); assert.equal(languageOf('Buenos días, hoy tienes una cita con el dentista', 'nl'), 'es'); assert.equal(languageOf('Ok', 'es'), 'es');
-  assert.deepEqual(sentences('Hola. ¿Qué tal? Muy bien. Esta es una frase bastante más larga que las anteriores y termina aquí.'), ['Hola. ¿Qué tal? Muy bien.', 'Esta es una frase bastante más larga que las anteriores y termina aquí.']);
-  assert.ok(sentences('palabra '.repeat(200)).every((part) => part.length <= 240)); assert.equal(sentences('a'.repeat(1000)).join('').length, 1000);
+});
+test('nombres, marcas y siglas suenan como se dicen: el motor leería «PDF» como «paf» y «Jean» con jota', () => {
+  const names = { Jean: 'Lleán', 'Casa Luz': 'Casa Lus', 'a.b': 'x' }, es: Array<[string, string]> = [
+    ['Jean, te envié el PDF por e-mail y 2 emails más.', 'Lleán, te envié el pe de efe por imeil y dos imeils más.'], ['«Jeans» y Casa Luz; a.b', 'Jeans y Casa Lus; x'], ['ChatGPT, GitHub y el dashboard', 'Chat ge pe te, Guit Jab y el dáshbord'],
+    ['El DNI, la TV, el USB-C y la IA', 'El de ene i, la te uve, el u ese be ce y la IA'], ['El siglo XX, Juan XXIII y MUY IMPORTANTE', 'El siglo XX, Juan XXIII y MUY IMPORTANTE'], ['Red 5G y portal 5B', 'Red cinco ge y portal cinco be'],
+    ['Escribe a jean@correo.es o mira ejemplo.com/ayuda.', 'Escribe a jean arroba correo punto es o mira ejemplo punto com ayuda.'], ['A las 8:30 a.m. y 5 p. m. en foto.jpg', 'A las ocho y media a eme y cinco pe eme en foto punto jota pe ge'],
+    ['Son 120 m2, 1 m2, 1 h y 21 GB; del 1 al 5, 1 o 2', 'Son ciento veinte metros cuadrados, un metro cuadrado, una hora y veintiún gigas; del uno al cinco, uno o dos'],
+  ];
+  for (const [written, said] of es) assert.equal(speakable(written, 'es', names), said); assert.equal(speakable('Jean heeft de PDF van de KvK', 'nl'), 'Jean heeft de pee dee ef van de kaa vee kaa');
 });
 
 /** Motor de laboratorio: cada voz suena a un tono distinto. */
@@ -69,7 +87,7 @@ function lab(cloning: boolean) {
   const files = new Map<string, Uint8Array>(); let saved: string | null = null, n = 0;
   const storage: VoiceStorage = { load: () => saved, save: (text) => { saved = text; }, putFile: (name, bytes) => { files.set(name, bytes); }, getFile: (name) => files.get(name) ?? null, deleteFile: (name) => { files.delete(name); } };
   const bases: BaseVoice[] = [{ id: 'ella', gender: 'female', language: 'es', credit: 'x' }, { id: 'el', gender: 'male', language: 'es', credit: 'x' }, { id: 'hij', gender: 'male', language: 'nl', credit: 'x' }];
-  const open = () => new VoiceForge({ storage, engine, bases, minors: ['Lucía'], newId: () => `n${n += 1}`, now: () => new Date('2026-12-27T10:00:00Z') });
+  const open = () => new VoiceForge({ storage, engine, bases, minors: ['Lucía'], names: { es: { Bruma: 'Brúma' } }, newId: () => `n${n += 1}`, now: () => new Date('2026-12-27T10:00:00Z') });
   return { forge: open(), open, said, files, state: () => saved, corrupt: (text: string) => { saved = text; } };
 }
 const YES = { subject: 'self' as const, person: 'Ana Prueba', adult: true, agreed: true, original: true };
@@ -86,10 +104,10 @@ test('crear una voz: nace de una base libre, se ajusta al momento y no se usa si
   assert.notDeepEqual(forge.another(made.id).shape, other.shape); await assert.rejects(forge.design({ description: '', name: 'bruno' }), code('name_taken')); await assert.rejects(forge.design({ description: '', name: '<b>' }), code('bad_name'));
   assert.equal((await forge.design({ description: 'warme stem', language: 'nl' })).base, 'hij'); assert.equal((await forge.design({ description: '' })).name, 'Voz nueva'); assert.equal((await forge.design({ description: '' })).name, 'Voz nueva 2');
 });
-test('hablar con una voz diseñada: con un motor que imita usa la muestra; sin él, transforma cada frase', async () => {
+test('hablar con una voz diseñada: con un motor que imita usa la muestra; sin él, transforma el sonido según llega', async () => {
   const plain = lab(false), one = await plain.forge.design({ description: 'de mujer aguda', name: 'Aria' }); plain.said.length = 0;
-  const pcm = await all(plain.forge.speak(one.id, 'Primera frase bastante larga para ir sola, claro que sí, en su propio turno. Segunda frase, también larga, que llega después de la primera.'));
-  assert.deepEqual(plain.said.map((item) => item.voice.kind), ['preset', 'preset']); near(pitch({ samples: fromPcm16(pcm), rate: RATE }), 120 * 2 ** (one.shape!.pitch / 12), 0.03, 'transformada');
+  const pcm = await all(plain.forge.speak(one.id, 'Soy Bruma. Segunda frase.'));
+  assert.deepEqual(plain.said.map((item) => [item.text, item.voice.kind]), [['Soy Brúma. Segunda frase.', 'preset']]); near(pitch({ samples: fromPcm16(pcm), rate: RATE }), 120 * 2 ** (one.shape!.pitch / 12), 0.03, 'transformada');
   const smart = lab(true), two = await smart.forge.design({ description: 'de mujer aguda', name: 'Aria' }); smart.said.length = 0; await all(smart.forge.speak(two.id, 'Son las 8:00.'));
   const asked = smart.said[0]!; assert.equal(asked.text, 'Son las ocho en punto.'); assert.ok(asked.voice.kind === 'sample' && asked.voice.key === `${two.id}@1`); near(pitch(readWav((asked.voice as { wav: Uint8Array }).wav)), 120 * 2 ** (two.shape!.pitch / 12), 0.03, 'la muestra ya va transformada');
   await all(smart.forge.speak(two.id, 'Goedemorgen, je hebt vandaag een afspraak met de tandarts.')); assert.equal(smart.said[1]!.voice.language, 'nl', 'un texto en neerlandés se dice en neerlandés'); await assert.rejects(all(smart.forge.speak(two.id, '🎉')), code('empty_text'));
@@ -112,18 +130,21 @@ test('motor: solo versiones fijadas por huella, y configuración sin red', () =>
   for (const build of Object.values(POCKET_ENGINE.builds)) { assert.match(build.sha256, /^[0-9a-f]{64}$/); assert.match(build.file, /^https:\/\/github\.com\/kyutai-labs\/pocket-tts\/releases\/download\/v4\.0\.1\//); }
   for (const language of ['es', 'nl'] as const) for (const cloning of [true, false]) {
     const files = engineFiles(language, cloning); assert.ok(files.length >= 3); assert.equal(files.some((file) => file.gated), cloning);
-    for (const file of files) { assert.match(file.sha256, /^[0-9a-f]{64}$/, file.name); assert.ok(file.bytes > 0); assert.match(file.url, /^https:\/\/huggingface\.co\/kyutai\/pocket-tts(-without-voice-cloning)?\/resolve\/[0-9a-f]{40}\//); }
+    for (const file of files) { assert.match(file.sha256 ?? file.pointer ?? '', file.gated ? /^[0-9a-f]{40}$/ : /^[0-9a-f]{64}$/, file.name); assert.ok(file.bytes > 0); assert.match(file.url, /^https:\/\/huggingface\.co\/kyutai\/pocket-tts(-without-voice-cloning)?\/resolve\/[0-9a-f]{40}\//); }
   }
+  // El identificador público se calcula igual que en Hugging Face: modelo abierto en español y neerlandés, leídos allí el 27-12-2026.
+  const [spanish, dutch] = (['es', 'nl'] as const).map((language) => engineFiles(language, false)[0]!); assert.equal(pointerOf(spanish!.sha256!, spanish!.bytes), 'b2514c6b4be67a51de503c508d51b4a913cb6306'); assert.equal(pointerOf(dutch!.sha256!, dutch!.bytes), 'a9707578d8bc614352ebfa1ada4a2ac9911ebf28');
+  const gated: EngineFile = { name: 'x', url: '', bytes: 219029196, pointer: 'b2514c6b4be67a51de503c508d51b4a913cb6306', gated: true }, other = 'f'.repeat(64); assert.equal(isPinned(gated, spanish!.sha256!, gated.bytes), true); assert.equal(isPinned(gated, other, gated.bytes), false); assert.equal(isPinned(gated, spanish!.sha256!, 5), false); assert.equal(isPinned(spanish!, other, spanish!.bytes), false); assert.equal(isPinned({ name: 'x', url: '', bytes: 5 }, other, 5), false, 'sin huella con que comparar, no');
   assert.ok(BASE_VOICES.some((item) => item.language === 'es' && item.gender === 'female') && BASE_VOICES.some((item) => item.language === 'es' && item.gender === 'male')); assert.ok(BASE_VOICES.every((item) => item.credit.length > 8));
   const config = engineConfig('es', { weights: '/voz/es.safetensors', tokenizer: '/voz/es-palabras.json' }); assert.match(config, /weights_path: "\/voz\/es\.safetensors"/); assert.doesNotMatch(config, /hf:|https?:/);
 });
 test('cliente del motor: trozos impares, cabecera partida, errores claros y corte al irse quien escucha', async () => {
-  const pcm = toPcm16(voice(1).samples), wav = Buffer.from(writeWav({ samples: fromPcm16(pcm), rate: RATE })); let aborted = false, sent: FormData | null = null;
-  const reply = (cuts: number[], body = wav, status = 200): typeof fetch => (async (_url: unknown, init: RequestInit) => { sent = init.body as FormData; init.signal!.addEventListener('abort', () => { aborted = true; }); let at = 0; return new Response(new ReadableStream({ pull(control) { const cut = cuts.shift() ?? 9001; if (at >= body.length) control.close(); else { control.enqueue(new Uint8Array(body.subarray(at, at + cut))); at += cut; } } }), { status }); }) as typeof fetch;
-  const engine = (fetchImpl: typeof fetch, patienceMs?: number) => new PocketVoiceEngine({ endpoint: async () => 'http://127.0.0.1:9', languages: () => ['es'], canClone: () => true, voiceFile: async () => ({ bytes: new Uint8Array(4), kind: 'state' }), fetchImpl, ...(patienceMs ? { patienceMs } : {}) }), who: EngineVoice = { kind: 'preset', name: 'x', language: 'es' };
-  assert.deepEqual(await all(engine(reply([7, 13, 25, 3, 1001])).speak('hola', who)), Buffer.from(pcm)); assert.equal((sent!.get('voice_wav') as File).name, 'voz.safetensors'); assert.equal(sent!.get('text'), 'hola');
+  const pcm = toPcm16(voice(1).samples), wav = Buffer.from(writeWav({ samples: fromPcm16(pcm), rate: RATE })); let aborted = false, sent: URLSearchParams | null = null; const done: boolean[] = [];
+  const reply = (cuts: number[], body = wav, status = 200): typeof fetch => (async (_url: unknown, init: RequestInit) => { sent = init.body as URLSearchParams; init.signal!.addEventListener('abort', () => { aborted = true; }); let at = 0; return new Response(new ReadableStream({ pull(control) { const cut = cuts.shift() ?? 9001; if (at >= body.length) control.close(); else { control.enqueue(new Uint8Array(body.subarray(at, at + cut))); at += cut; } } }), { status }); }) as typeof fetch;
+  const engine = (fetchImpl: typeof fetch, patienceMs?: number) => new PocketVoiceEngine({ endpoint: async () => 'http://127.0.0.1:9', languages: () => ['es'], canClone: () => true, voiceUrl: async () => ({ url: 'http://127.0.0.1:8/x.safetensors', done: (taken) => { done.push(taken); } }), fetchImpl, ...(patienceMs ? { patienceMs } : {}) }), who: EngineVoice = { kind: 'preset', name: 'x', language: 'es' };
+  assert.deepEqual(await all(engine(reply([7, 13, 25, 3, 1001])).speak('hola', who)), Buffer.from(pcm)); assert.deepEqual([...sent!], [['text', 'hola'], ['voice_url', 'http://127.0.0.1:8/x.safetensors']]); assert.deepEqual(done, [true]);
   await assert.rejects(all(engine(reply([], Buffer.from('Internal Server Error'), 500)).speak('hola', who)), code('engine_failed')); await assert.rejects(all(engine(reply([], Buffer.from('<html>no es sonido</html>'))).speak('hola', who)), code('engine_failed')); await assert.rejects(all(engine(reply([], Buffer.alloc(0))).speak('hola', who)), code('engine_failed'));
-  await assert.rejects(all(engine((async () => { throw new TypeError('fetch failed'); }) as typeof fetch).speak('hola', who)), code('engine_failed'));
+  await assert.rejects(all(engine((async () => { throw new TypeError('fetch failed'); }) as typeof fetch).speak('hola', who)), code('engine_failed')); assert.deepEqual(done, [true, false, true, true, false], 'siempre avisa de si el motor llegó a recoger la voz');
   const never = (async (_url: unknown, init: RequestInit) => new Promise((_ok, no) => { init.signal!.addEventListener('abort', () => no(new Error('abort'))); })) as unknown as typeof fetch; await assert.rejects(all(engine(never, 30).speak('hola', who)), code('engine_failed'), 'un motor mudo no deja a Janus esperando para siempre');
   aborted = false; for await (const _ of engine(reply([])).speak('hola', who)) break; assert.equal(aborted, true, 'al dejar de escuchar se corta la generación');
 });

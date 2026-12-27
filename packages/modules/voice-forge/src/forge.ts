@@ -1,8 +1,8 @@
 /** El taller de voces: crear, clonar, escuchar, poner en uso y borrar. El anfitrión pone el motor, el cifrado y las pantallas. */
 import { randomUUID } from 'node:crypto';
 import { grantConsent, type ConsentInput } from './consent.js';
-import { cleanShape, describeVoice, shapeSound, variant, type VoiceGender } from './shape.js';
-import { languageOf, sentences, speakable } from './text.js';
+import { cleanShape, describeVoice, LiveShaper, readVoice, shapeSound, variant, type VoiceGender, type VoiceReading } from './shape.js';
+import { languageOf, speakable } from './text.js';
 import { VOICE_LANGUAGES, VoiceForgeError, type EngineVoice, type OwnVoice, type VoiceEngine, type VoiceLanguage, type VoiceShape, type VoiceStorage } from './types.js';
 import { AI_NOTICE, checkSample, fromPcm16, readWav, tidySample, toPcm16, writeWav, type SampleReport, type Sound } from './wav.js';
 
@@ -14,6 +14,8 @@ export interface VoiceForgeOptions {
   bases: readonly BaseVoice[];
   /** Personas menores de la casa: su voz no se clona aquí aunque alguien marque la casilla. */
   minors?: readonly string[];
+  /** Nombres que el motor leería mal, por idioma, escritos como suenan. */
+  names?: Readonly<Partial<Record<VoiceLanguage, Readonly<Record<string, string>>>>>;
   now?: () => Date;
   newId?: () => string;
 }
@@ -30,7 +32,7 @@ const copy = (voice: OwnVoice): OwnVoice => structuredClone(voice);
 
 export class VoiceForge {
   private readonly state: State;
-  private readonly seeds = new Map<string, Uint8Array>();
+  private readonly seeds = new Map<string, Uint8Array>(); private readonly readings = new Map<string, VoiceReading>();
   constructor(private readonly options: VoiceForgeOptions) { this.state = this.read(); }
 
   private read(): State {
@@ -71,7 +73,7 @@ export class VoiceForge {
     const language = input.language ?? 'es'; if (!VOICE_LANGUAGES.includes(language)) throw new VoiceForgeError('bad_sample', 'Ese idioma no está disponible.');
     const name = this.name(input.name, language === 'nl' ? 'Nieuwe stem' : 'Voz nueva'), description = String(input.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), wanted = describeVoice(description);
     const base = this.options.bases.find((item) => item.id === input.base) ?? this.base(language, wanted.gender);
-    const sound = await this.collect(this.options.engine.speak(PREVIEW_TEXT[language], { kind: 'preset', name: base.id, language }, signal));
+    const sound = await this.collect(this.options.engine.speak(this.aloud(PREVIEW_TEXT[language], language), { kind: 'preset', name: base.id, language }, signal));
     return this.add({ name, kind: 'design', language, base: base.id, description, shape: input.shape === undefined ? wanted.shape : cleanShape(input.shape), seconds: sound.samples.length / sound.rate }, sound);
   }
   private base(language: VoiceLanguage, gender: VoiceGender | null): BaseVoice {
@@ -122,10 +124,11 @@ export class VoiceForge {
   /** Borra la voz, su muestra y su autorización, y la quita de donde sonara. Retirar el permiso es esto. */
   remove(id: string): string[] {
     const voice = this.voice(id), freed = Object.keys(this.state.use).filter((slot) => this.state.use[slot] === id);
-    this.options.storage.deleteFile(voice.sample); this.seeds.clear(); for (const slot of freed) delete this.state.use[slot];
+    this.options.storage.deleteFile(voice.sample); this.seeds.clear(); this.readings.clear(); for (const slot of freed) delete this.state.use[slot];
     this.state.voices = this.state.voices.filter((item) => item.id !== id); this.save(); return freed;
   }
 
+  private aloud(text: string, language: VoiceLanguage): string { return speakable(text, language, this.options.names?.[language]); }
   private sample(voice: OwnVoice): Sound {
     const bytes = this.options.storage.getFile(voice.sample); if (!bytes) throw new VoiceForgeError('unreadable', `Falta la muestra de «${voice.name}». Créala de nuevo.`);
     return readWav(bytes);
@@ -140,14 +143,18 @@ export class VoiceForge {
   /** Habla con esa voz. Entrega PCM de 16 bits a la frecuencia del motor según se va generando. */
   async *speak(id: string, text: string, signal?: AbortSignal): AsyncIterable<Uint8Array> {
     const voice = this.voice(id), engine = this.options.engine, heard = languageOf(text, voice.language), fluent = heard !== voice.language && engine.canClone() && engine.languages().includes(heard);
-    const language = fluent ? heard : voice.language, said = speakable(text, language); if (!said) throw new VoiceForgeError('empty_text', 'No hay texto que decir.');
+    const language = fluent ? heard : voice.language, said = this.aloud(text, language); if (!said) throw new VoiceForgeError('empty_text', 'No hay texto que decir.');
     if (voice.kind === 'clone' && !engine.canClone()) throw new VoiceForgeError('cloning_unavailable', 'Falta la pieza del motor que permite clonar.');
     const source = this.engineVoice(voice, language);
     if (source.kind === 'sample') { yield* engine.speak(said, source, signal); return; }
-    for (const sentence of sentences(said)) { // sin imitación, la forma se aplica a cada frase que sale del motor
-      const sound = await this.collect(engine.speak(sentence, source, signal)); if (signal?.aborted) return;
-      yield toPcm16(shapeSound(sound, voice.shape!).samples);
-    }
+    const shaper = new LiveShaper(voice.shape!, this.reading(voice), engine.sampleRate); // sin imitación, la forma se aplica al sonido según sale del motor
+    for await (const part of engine.speak(said, source, signal)) { const ready = shaper.push(fromPcm16(part)); if (ready.length) yield toPcm16(ready); }
+    const rest = signal?.aborted ? null : shaper.end(); if (rest?.length) yield toPcm16(rest);
+  }
+  private reading(voice: OwnVoice): VoiceReading {
+    const key = `${voice.id}@${voice.revision}`; let found = this.readings.get(key);
+    if (!found) { found = readVoice(this.sample(voice), voice.shape!); this.readings.set(key, found); if (this.readings.size > 3) this.readings.delete(this.readings.keys().next().value!); }
+    return found;
   }
   private async collect(stream: AsyncIterable<Uint8Array>): Promise<Sound> {
     const parts: Uint8Array[] = []; let size = 0; for await (const part of stream) { parts.push(part); size += part.length; }

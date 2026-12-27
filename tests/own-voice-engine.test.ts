@@ -26,12 +26,13 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catc
 const lola: EngineVoice = { kind: 'preset', name: 'lola', language: 'es' }, code = (wanted: string, text = /./) => (error: unknown) => error instanceof VoiceForgeError && error.code === wanted && text.test(error.message);
 
 test('arranca solo cuando hace falta, habla con la voz pedida y no recibe ninguna llave de Janus', async () => {
-  process.env.JANUS_CREDENTIAL_VAULT_KEY = 'no-debe-salir'; const { engine, notes } = install('sencillo', false);
+  process.env.JANUS_CREDENTIAL_VAULT_KEY = 'no-debe-salir'; const { engine, notes, dir } = install('sencillo', false);
   try {
     assert.equal(engine.running(), false); assert.deepEqual(engine.languages(), ['es']); assert.equal(engine.canClone(), false);
     const pcm = await all(engine.voice.speak('Hola, ¿cómo estás hoy?', lola)); assert.equal(pitch(pcm) > 130 && pitch(pcm) < 150, true, `${pitch(pcm)} Hz`);
     await all(engine.voice.speak('Otra frase.', lola)); const log = notes(); assert.equal(log.filter((item) => item.serve).length, 1, 'un solo motor para todo'); assert.deepEqual(log[0]!.env, []); assert.equal(log[0]!.quantize, true);
-    assert.deepEqual(log.filter((item) => item.tts).map((item) => item.voice), ['voz.safetensors', 'voz.safetensors'], 'la voz viaja en cada petición: el servidor solo tiene una neutra');
+    const places = log.filter((item) => item.tts).map((item) => String(item.voice)); assert.match(places[0]!, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{48}\.safetensors$/); assert.equal(places[0], places[1]); assert.equal(log.filter((item) => item.collected).length, 1, 'la voz se recoge una vez y el motor la recuerda');
+    assert.equal((await fetch(places[0]!)).status, 404, 'fuera de una petición en marcha, su dirección no contesta a nadie'); assert.equal((await fetch(new URL('/es-voz-lola.safetensors', places[0]))).status, 404); assert.deepEqual(readdirSync(join(dir, 'tmp')), [], 'el motor no deja copia en claro');
     await assert.rejects(all(engine.voice.speak('Hola', { kind: 'sample', key: 'x@1', wav: writeWav({ samples: new Float32Array(100), rate: 24000 }), language: 'es' })), code('cloning_unavailable'));
   } finally { delete process.env.JANUS_CREDENTIAL_VAULT_KEY; }
 });
@@ -39,7 +40,22 @@ test('aprende una muestra una sola vez, la recuerda tras reiniciar y no deja la 
   const { engine, make, notes, kept, dir } = install('clon', true), sample: EngineVoice = { kind: 'sample', key: 'voz_1@1', wav: writeWav({ samples: new Float32Array(24000).fill(0.1), rate: 24000 }), language: 'es' };
   const [one, two] = await Promise.all([all(engine.voice.speak('Una frase para probar.', sample)), all(engine.voice.speak('Otra frase para probar.', sample))]); assert.ok(one.length && two.length);
   assert.equal(notes().filter((item) => item.export).length, 1); assert.deepEqual([...kept.keys()], ['voz_1@1-es-3.3.0.estado']); assert.deepEqual(readdirSync(join(dir, 'tmp')), [], 'ni rastro de la muestra');
-  engine.stop(); await all(make().voice.speak('Tras reiniciar.', sample)); assert.equal(notes().filter((item) => item.export).length, 1, 'no se vuelve a aprender'); const f0 = notes().filter((item) => item.tts).map((item) => item.f0); assert.equal(new Set(f0).size, 1); assert.notEqual(f0[0], 140);
+  engine.stop(); await all(make().voice.speak('Tras reiniciar.', sample)); assert.equal(notes().filter((item) => item.export).length, 1, 'no se vuelve a aprender'); const f0 = notes().filter((item) => item.tts).map((item) => item.f0); assert.equal(new Set(f0).size, 1); assert.notEqual(f0[0], 140); assert.deepEqual(readdirSync(join(dir, 'tmp')), []);
+});
+test('olvidar una voz cierra el motor que la recuerda; las demás no lo tocan, e irse a media entrega no deja copia', async () => {
+  const { engine, notes, dir } = install('olvido', true), sample = (key: string): EngineVoice => ({ kind: 'sample', key, wav: writeWav({ samples: new Float32Array(24000).fill(0.1), rate: 24000 }), language: 'es' });
+  await all(engine.voice.speak('Una frase.', sample('voz_1@1'))); engine.forget('voz_9'); assert.equal(engine.running(), true); const pid = Number(notes().find((item) => item.serve)!.pid); engine.forget('voz_1'); assert.equal(engine.running(), false); await wait(() => !alive(pid), 'que el motor suelte la voz');
+  await all(engine.voice.speak('Otra vez.', sample('voz_2@1'))); const quit = new AbortController(), heard = all(engine.voice.speak('Me voy.', sample('voz_2@2'), quit.signal)); quit.abort(); await assert.rejects(heard, code('engine_failed', /detenida/)); engine.stop(); assert.deepEqual(readdirSync(join(dir, 'tmp')), []);
+});
+test('prueba de verdad: solo vale si suena; mide el aparato y la medida se recuerda', async () => {
+  const { engine, make, dir } = install('medida', false); assert.equal(engine.speed, null); const speed = await engine.tryOut('es'); assert.ok(speed.first >= 0 && speed.ratio > 0); assert.deepEqual(make().speed, speed); await assert.rejects(engine.tryOut('nl'), code('engine_failed'));
+  writeFileSync(join(dir, 'certificados.pem'), 'vacío'); await assert.rejects(make().tryOut('es'), code('engine_failed', /no pudo decirlo/), 'como en un Linux mínimo sin certificados: no se da por bueno');
+});
+test('cada aparato mide con cuántos hilos va mejor; casi empatados, gana el menor, y se recuerda al reiniciar y al volver a medir', async () => {
+  const [few, many, tie] = await Promise.all(([['pocos', '1', '12'], ['muchos', '12', '1'], ['empate', '5', '5']] as const).map(async ([name, two, four]) => { const lab = install(name, false, { FAKE_POCKET_SLOW_2: two, FAKE_POCKET_SLOW_4: four }); return { ...lab, best: await lab.engine.tune('es') }; }));
+  assert.equal(few!.best.threads, 2); assert.equal(many!.best.threads, 4); assert.equal(tie!.best.threads, 2); assert.deepEqual(many!.notes().filter((item) => item.serve).map((item) => item.threads), ['2', '4']); assert.equal(many!.engine.running(), false);
+  const later = many!.make(); assert.deepEqual(later.speed, many!.best); assert.equal((await later.tryOut('es')).threads, 4); assert.equal(many!.notes().filter((item) => item.serve).at(-1)!.threads, '4'); assert.equal(many!.make().speed!.threads, 4);
+  writeFileSync(join(many!.dir, 'velocidad.json'), '{"first":0.1,"ratio":3,"threads":"9; rm -rf"}'); assert.deepEqual(many!.make().speed, { first: 0.1, ratio: 3 }, 'un número raro no llega al motor');
 });
 test('se cierra solo sin uso, vuelve a arrancar si hace falta y se cierra aunque Janus muera de golpe', async () => {
   const { engine, notes, dir } = install('ocioso', false, {}, { idleMs: 300 }); await all(engine.voice.speak('Hola.', lola)); const first = Number(notes()[0]!.pid); await wait(() => !alive(first), 'cierre por falta de uso'); assert.equal(engine.running(), false);
@@ -57,7 +73,7 @@ test('si no puede, lo dice claro, sin rutas del aparato y sin insistir en bucle'
   writeFileSync(join(cut.dir, 'es.safetensors'), 'a medias, con otro tamaño'); assert.equal(cut.engine.installed(), null, 'incompleto no cuenta como instalado'); assert.equal(new OwnVoiceEngine({ dir: join(root, 'nada') }).installed(), null);
 });
 test('en Android corre encerrado: solo ve su carpeta y no hereda llaves', () => {
-  assert.deepEqual(engineCommand('/datos/motor', ['serve', '--port', '1'], { box: 'janus-voz', env: { TMPDIR: '/datos/motor/tmp' } }), ['proot-distro', 'login', 'janus-voz', '--isolated', '--bind', '/datos/motor:/datos/motor', '--env', 'TMPDIR=/datos/motor/tmp', '--', '/datos/motor/pocket-tts', 'serve', '--port', '1']);
+  assert.deepEqual(engineCommand('/datos/motor', ['serve', '--port', '1'], { box: 'janus-voz', env: { TMPDIR: '/datos/motor/tmp' } }), ['proot-distro', 'login', 'janus-voz', '--isolated', '--bind', '/datos/motor:/datos/motor', '--', '/usr/bin/env', 'TMPDIR=/datos/motor/tmp', '/datos/motor/pocket-tts', 'serve', '--port', '1']);
   assert.deepEqual(hostEnvironment({ PATH: 'a', PREFIX: 'b', TERMUX_VERSION: '1', JANUS_CREDENTIAL_VAULT_KEY: 'x', ELEVENLABS_API_KEY: 'x', HF_TOKEN: 'x', GITHUB_TOKEN: 'x' }), { PATH: 'a', PREFIX: 'b', TERMUX_VERSION: '1' });
 });
 test('la voz propia va delante; sin ella suena la de siempre y un fallo nunca salta a un proveedor', async () => {

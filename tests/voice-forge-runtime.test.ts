@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { OwnVoiceEngine } from '../packages/adapters/src/own-voice-engine.js';
 import { VoiceForgeRuntime } from '../apps/runtime/voice-forge-runtime.js';
 import { VoiceForgeError, fromPcm16, trackPitch, writeWav } from '../packages/modules/voice-forge/src/index.js';
 import { installFakeEngine, labVoice } from './fixtures/own-voice-lab.js';
@@ -70,14 +71,14 @@ test('de la primera voz a borrarla, con el Core real y sin proveedor', { timeout
   } finally { await stop(); rmSync(home, { recursive: true, force: true }); }
 });
 
-test('preparar el motor: avance a la vista, llave fuera de los registros y prueba de sonido al terminar', { timeout: 30_000 }, async () => {
+test('preparar el motor: avance a la vista, llave fuera de los registros y velocidad ya medida al terminar', { timeout: 30_000 }, async () => {
   const home = mkdtempSync(join(tmpdir(), 'janus-motor-')), engineDir = join(home, 'motor'), seen = join(home, 'visto.json'), script = join(home, 'instala.mjs');
   writeFileSync(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(2), token: process.env.HF_TOKEN ?? '', secrets: Object.keys(process.env).filter((key) => /JANUS_.*KEY|ELEVENLABS/.test(key)) })); console.log(JSON.stringify({ step: 'descarga', text: 'Descargando la voz', percent: 40 })); setTimeout(() => { if (process.argv.includes('nl')) { console.error('No hay espacio suficiente: hacen falta 900 MB.'); process.exit(1); } process.exit(0); }, 400);`);
   process.env.JANUS_CREDENTIAL_VAULT_KEY = 'no-debe-salir'; let saved: string | null = null; const make = () => new VoiceForgeRuntime({ dir: join(home, 'voces'), engineDir, key: randomBytes(32), load: () => saved, save: (value) => { saved = value; }, installer: [process.execPath, script] }), runtime = make();
   const until = async (ready: () => boolean) => { for (let i = 0; i < 400 && !ready(); i += 1) await new Promise((next) => setTimeout(next, 25)); assert.ok(ready()); };
   try {
     assert.equal(runtime.view().engine.ready, false); await assert.rejects(runtime.act({ action: 'design', description: 'mujer' }), (error: unknown) => error instanceof VoiceForgeError && /preparar el motor/.test(error.message)); assert.throws(() => runtime.prepare({ token: 'contraseña' }), /hf_/);
-    assert.match(await runtime.answer({ type: 'prepare' }, async () => assert.fail()), /Empiezo a preparar/); await until(() => runtime.view().engine.preparing?.percent === 40); assert.equal(runtime.view().engine.preparing!.text, 'Descargando la voz…'); assert.match(await runtime.answer({ type: 'prepare' }, async () => assert.fail()), /Ya lo estoy preparando/); installFakeEngine(engineDir, false);
+    assert.match(await runtime.answer({ type: 'prepare' }, async () => assert.fail()), /Empiezo a preparar/); await until(() => runtime.view().engine.preparing?.percent === 40); assert.equal(runtime.view().engine.preparing!.text, 'Descargando la voz…'); assert.match(await runtime.answer({ type: 'prepare' }, async () => assert.fail()), /Ya lo estoy preparando/); installFakeEngine(engineDir, false); const installer = new OwnVoiceEngine({ dir: engineDir }); await installer.tryOut('es'); installer.stop(); // lo último que hace el instalador
     await until(() => !runtime.view().engine.preparing); const ready = runtime.view().engine; assert.equal(ready.error, ''); assert.equal(ready.ready, true); assert.ok(ready.speed && ready.speed.first >= 0 && ready.speed.ratio > 0); assert.ok(existsSync(join(engineDir, 'velocidad.json'))); assert.equal(make().view().engine.speed!.ratio, ready.speed.ratio, 'la medida se recuerda');
     runtime.prepare({ languages: ['es', 'nl', 'xx'], token: 'hf_llavedeprueba123' }); await until(() => !runtime.view().engine.preparing); const visto = JSON.parse(readFileSync(seen, 'utf8')) as { args: string[]; token: string; secrets: string[] }; assert.deepEqual(visto.args.slice(2), ['--languages', 'es,nl', '--cloning']); assert.equal(visto.token, 'hf_llavedeprueba123'); assert.deepEqual(visto.secrets, []);
     assert.doesNotMatch(JSON.stringify([runtime.view(), saved]), /hf_llave/); assert.ok(!process.env.HF_TOKEN); assert.equal(runtime.view().engine.ready, true, 'un fallo al ampliar no estropea lo que ya funcionaba');

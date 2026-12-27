@@ -37,8 +37,10 @@ const digits = (text: string, language: VoiceLanguage) => [...text.replace(/\D/g
 /** Un teléfono se entiende mejor de dos en dos. */
 const phone = (text: string, language: VoiceLanguage) => (text.replace(/\D/g, '').match(/\d{3}$|\d{2}(?=\d{2}|$|\d{3}$)|\d+/g) ?? []).map((pair) => digits(pair, language)).join(', ');
 const FEMININE = /(?:as?|i[oó]n(?:es)?|dad(?:es)?|tud(?:es)?)$|^(?:vez|veces|noches?|tardes?|clases?|llaves?|calles?|manos?|fotos?|luz|luces|voz|voces|imagen|im[aá]genes|orden|[oó]rdenes)$/i;
-const MASCULINE = /^(?:d[ií]as?|problemas?|programas?|temas?|sistemas?|mapas?|idiomas?|planetas?|esquemas?|avi[oó]n(?:es)?|cami[oó]n(?:es)?|guardias?)$/i;
+const MASCULINE = /^(?:d[ií]as?|problemas?|programas?|temas?|sistemas?|mapas?|idiomas?|planetas?|esquemas?|avi[oó]n(?:es)?|cami[oó]n(?:es)?|guardias?|gigas?|megas?)$/i;
 
+/** Tras estas palabras el número va suelto: «del uno al cinco», no «del un al cinco». */
+const LINK = /^(?:y|e|o|u|a|al|de|del|en|con|por|para|que|es|son|ni|más|menos|entre|hasta|sobre|sin|se|la|el|los|las|lo)$/i;
 /** «1.250,50», «1250.5», «3,5» → parte entera y decimales. En Europa el punto separa miles y la coma, decimales. */
 function parts(text: string): { whole: number; rest: string } {
   const clean = text.replace(/[ \u00a0\u202f]/g, ''), grouped = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(clean), [whole = '0', rest = ''] = (grouped ? clean.replace(/\./g, '') : clean).split(/[.,]/);
@@ -47,7 +49,7 @@ function parts(text: string): { whole: number; rest: string } {
 function amount(text: string, language: VoiceLanguage, next = ''): string {
   const { whole, rest } = parts(text); let said = numberWords(whole, language);
   if (rest) return `${said} ${language === 'nl' ? 'komma' : 'coma'} ${/^0/.test(rest) || rest.length > 3 ? digits(rest, language) : numberWords(Number(rest), language)}`;
-  if (language === 'es' && next) said = FEMININE.test(next) && !MASCULINE.test(next) ? said.replace(/uno$/, 'una').replace(/cientos\b/g, 'cientas') : short(said);
+  if (language === 'es' && next && !LINK.test(next)) said = FEMININE.test(next) && !MASCULINE.test(next) ? said.replace(/uno$/, 'una').replace(/cientos\b/g, 'cientas') : short(said);
   return said;
 }
 function money(text: string, language: VoiceLanguage): string {
@@ -62,34 +64,55 @@ function clock(hour: number, minute: number, language: VoiceLanguage): string {
   return !minute ? `${said} en punto` : minute < 10 ? `${said} cero ${numberWords(minute, 'es')}` : `${said} ${hour <= 12 ? 'y ' : ''}${minute === 30 && hour <= 12 ? 'media' : minute === 15 && hour <= 12 ? 'cuarto' : numberWords(minute, 'es')}`;
 }
 const UNITS: Readonly<Record<VoiceLanguage, ReadonlyArray<readonly [string, string]>>> = {
-  es: [['km/h', 'kilómetros por hora'], ['km', 'kilómetros'], ['kg', 'kilos'], ['cm', 'centímetros'], ['mm', 'milímetros'], ['ml', 'mililitros'], ['°C', 'grados'], ['ºC', 'grados'], ['°', 'grados'], ['min', 'minutos'], ['GB', 'gigas'], ['MB', 'megas'], ['m', 'metros'], ['h', 'horas'], ['s', 'segundos'], ['g', 'gramos'], ['l', 'litros']],
-  nl: [['km/u', 'kilometer per uur'], ['km', 'kilometer'], ['kg', 'kilo'], ['cm', 'centimeter'], ['mm', 'millimeter'], ['ml', 'milliliter'], ['°C', 'graden'], ['°', 'graden'], ['min', 'minuten'], ['GB', 'gigabyte'], ['MB', 'megabyte'], ['m', 'meter'], ['u', 'uur'], ['s', 'seconden'], ['g', 'gram'], ['l', 'liter']],
+  es: [['km/h', 'kilómetros por hora'], ['km[2²]', 'kilómetros cuadrados'], ['m[2²]', 'metros cuadrados'], ['m[3³]', 'metros cúbicos'], ['km', 'kilómetros'], ['kg', 'kilos'], ['cm', 'centímetros'], ['mm', 'milímetros'], ['ml', 'mililitros'], ['°C', 'grados'], ['ºC', 'grados'], ['°', 'grados'], ['min', 'minutos'], ['GB', 'gigas'], ['MB', 'megas'], ['m', 'metros'], ['h', 'horas'], ['s', 'segundos'], ['g', 'gramos'], ['l', 'litros']],
+  nl: [['km/u', 'kilometer per uur'], ['km[2²]', 'vierkante kilometer'], ['m[2²]', 'vierkante meter'], ['m[3³]', 'kubieke meter'], ['km', 'kilometer'], ['kg', 'kilo'], ['cm', 'centimeter'], ['mm', 'millimeter'], ['ml', 'milliliter'], ['°C', 'graden'], ['°', 'graden'], ['min', 'minuten'], ['GB', 'gigabyte'], ['MB', 'megabyte'], ['m', 'meter'], ['u', 'uur'], ['s', 'seconden'], ['g', 'gram'], ['l', 'liter']],
 };
 const ABBREVIATIONS: Readonly<Record<VoiceLanguage, ReadonlyArray<readonly [RegExp, string]>>> = {
-  es: [[/\bSra\.\s/g, 'señora '], [/\bSr\.\s/g, 'señor '], [/\bDra\.\s/g, 'doctora '], [/\bDr\.\s/g, 'doctor '], [/\bp\.\s?ej\./gi, 'por ejemplo'], [/\betc\./g, 'etcétera.'], [/\bn\.?º\s?/gi, 'número '], [/\btel\.\s/gi, 'teléfono '], [/\bavda\.\s/gi, 'avenida ']],
+  es: [[/\bSra\.\s/g, 'señora '], [/\bSr\.\s/g, 'señor '], [/\bDra\.\s/g, 'doctora '], [/\bDr\.\s/g, 'doctor '], [/\bp\.\s?ej\./gi, 'por ejemplo'], [/\betc\./g, 'etcétera.'], [/\bn\.?º\s?/gi, 'número '], [/\btel\.\s/gi, 'teléfono '], [/\bavda\.\s/gi, 'avenida '], [/\ba\.\s?m\.(?=\s|$)/gi, 'a eme'], [/\bp\.\s?m\.(?=\s|$)/gi, 'pe eme']],
   nl: [[/\bbijv\./gi, 'bijvoorbeeld'], [/\benz\./gi, 'enzovoort.'], [/\bdhr\.\s/gi, 'meneer '], [/\bmevr\.\s/gi, 'mevrouw '], [/\bnr\.\s/gi, 'nummer '], [/\bdr\.\s/gi, 'dokter '], [/\bo\.a\./gi, 'onder andere']],
 };
+const LETTERS: Readonly<Record<VoiceLanguage, readonly string[]>> = {
+  es: 'a,be,ce,de,e,efe,ge,hache,i,jota,ka,ele,eme,ene,o,pe,cu,erre,ese,te,u,uve,uve doble,equis,i griega,zeta'.split(','),
+  nl: 'aa,bee,see,dee,ee,ef,gee,haa,ie,jee,kaa,el,em,en,oo,pee,kuu,er,es,tee,uu,vee,wee,iks,ij,zet'.split(','),
+};
+/** Palabras que el motor leería con las letras del idioma, escritas como suenan. Elegidas con el motor real: así un transcriptor independiente recupera la original con las dos voces de partida. */
+const SOUNDS: Readonly<Record<VoiceLanguage, ReadonlyArray<readonly [string, string]>>> = {
+  es: [['Face ID', 'Feis Aidí'], ['e-?mails', 'imeils'], ['e-?mail', 'imeil'], ['apps', 'aplicaciones'], ['app', 'aplicación'], ['dashboard', 'dáshbord'], ['Gmail', 'Yimeil'], ['iPhone', 'Aifon'], ['iPad', 'Aipad'], ['Claude', 'Clod'], ['Facebook', 'Feisbuk'], ['GitHub', 'Guit Jab'], ['Hostinger', 'Jostinguer'], ['Netlify', 'Nétlifai']],
+  nl: [],
+};
+/** Siglas que se dicen letra a letra aunque lleven vocal o vayan en minúsculas. */
+const SPELLED: Readonly<Record<VoiceLanguage, string>> = { es: 'usb|url|pdf|sms|gps|tv|html|jpg|png|kvk|btw|dni|itv|ong', nl: 'usb|url|pdf|sms|gps|tv|html|jpg|png|kvk|btw|bsn' }, CAPITALS: Readonly<Record<VoiceLanguage, string>> = { es: 'ID|UE', nl: 'ID|EU|AI' };
+const whole = (words: string, flags = 'gu') => new RegExp(`(?<![\\p{L}\\d])(?:${words})(?![\\p{L}\\d])`, flags);
+/** Nombres, marcas y siglas, como suenan. «PDF» no es «paf»: sin vocales, letra a letra. */
+function aloud(input: string, language: VoiceLanguage, names: Readonly<Record<string, string>>): string {
+  let text = input; for (const [name, sound] of Object.entries(names)) text = text.replace(whole(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), sound);
+  for (const [word, sound] of SOUNDS[language]) text = text.replace(whole(word, 'giu'), sound);
+  const spell = (word: string) => [...word.toUpperCase()].map((letter) => LETTERS[language][letter.charCodeAt(0) - 65] ?? '').join(' ');
+  return text.replace(/(\p{Ll})(?=\p{Lu}{2,}(?!\p{L}))/gu, '$1 ').replace(whole(SPELLED[language], 'giu'), spell).replace(whole(CAPITALS[language]), spell).replace(whole('(?![VX]+(?!\\p{L}))(?=\\p{L}*[A-Z]\\p{L}*[A-Z])[BCDFGHJ-NP-TV-XZbcdfghj-np-tv-xz]{2,5}'), spell);
+}
 const ORDINALS = 'primer segund tercer cuart quint sext séptim octav noven décim'.split(' ');
 const NUMBER = '\\d{1,3}(?:[.\\u00a0\\u202f]\\d{3})+(?:,\\d+)?|\\d+(?:[.,]\\d+)?';
 
-/** Texto listo para el motor: solo palabras y puntuación. */
-export function speakable(input: string, language: VoiceLanguage = 'es'): string {
+/** Texto listo para el motor: solo palabras y puntuación. `names` dice cómo suenan los nombres que el motor leería mal. */
+export function speakable(input: string, language: VoiceLanguage = 'es', names: Readonly<Record<string, string>> = {}): string {
   const nl = language === 'nl'; let text = String(input ?? '').normalize('NFC').replace(/https?:\/\/\S+/g, ' ').replace(/\[[^\]\n]{1,30}\]/g, ' ').replace(/[*_#`~|<>{}\\^]/g, ' ');
   text = text.replace(/\p{Extended_Pictographic}|[\u200d\ufe0f\u20e3]|\p{Emoji_Modifier}/gu, ' ').replace(/\s*\n+\s*/g, (gap, at: number, all: string) => (/[.!?…:;,]$/.test(all.slice(0, at).trimEnd()) ? ' ' : '. '));
   text = text.replace(/[“”„«»"]/g, '').replace(/[‘’]/g, "'").replace(/…/g, '...').replace(/\s*[—–→·•]\s*/g, ', ').replace(/&/g, nl ? ' en ' : ' y ');
   text = text.replace(/(^|[.!?:]\s|\s)-\s+/g, (_all, before: string) => (/\S/.test(before) || !before ? before : ', '));
   for (const [from, to] of ABBREVIATIONS[language]) text = text.replace(from, to);
+  text = text.replace(/(?<=\S)@(?=\S)/g, nl ? ' apenstaartje ' : ' arroba ').replace(/(?<=[\p{L}\d])\.(?=\p{Ll}{2,}(?![\p{L}\d@]))/gu, nl ? ' punt ' : ' punto ');
+  text = text.replace(/(\d|\p{Lu}-)([A-Z])(?![\p{L}\d])/gu, (_all, before: string, letter: string) => `${before.replace('-', '')} ${LETTERS[language][letter.charCodeAt(0) - 65]}`);
   text = text.replace(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g, (all, d: string, m: string, y: string) => (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31 ? (nl ? `${numberWords(Number(d), 'nl')} ${MONTHS.nl[Number(m) - 1]} ${numberWords(Number(y), 'nl')}` : `${d === '1' || d === '01' ? 'uno' : numberWords(Number(d), 'es')} de ${MONTHS.es[Number(m) - 1]} de ${numberWords(Number(y), 'es')}`) : all));
   text = text.replace(/\b\d+(?:\.\d+){2,}\b/g, (all) => (/^\d{1,3}(?:\.\d{3})+$/.test(all) ? all : all.replace(/\./g, nl ? ' punt ' : ' punto '))).replace(/(\d)\/(\d)/g, nl ? '$1 van $2' : '$1 de $2').replace(/(\d)-(?=\d)/g, '$1 ').replace(/(^|\s)-(?=\d)/g, nl ? '$1min ' : '$1menos ');
   text = text.replace(/\b([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d)(?:\s?(?:h|horas|uur|u)\b)?/g, (_all, h: string, m: string) => clock(Number(h), Number(m), language)).replace(/\b([01]?\d|2[0-3])\.([0-5]\d)\s?(?:h|horas|uur|u)\b/g, (_all, h: string, m: string) => clock(Number(h), Number(m), language));
   text = text.replace(new RegExp(`€\\s?(${NUMBER})|(${NUMBER})\\s?(?:€|EUR\\b|euros?\\b)`, 'g'), (_all, a?: string, b?: string) => money((a ?? b)!, language));
   text = text.replace(new RegExp(`(${NUMBER})\\s?%`, 'g'), (_all, n: string) => `${amount(n, language)} ${nl ? 'procent' : 'por ciento'}`);
   if (!nl) text = text.replace(/\b(\d{1,2})\.?([ºª])/g, (all, n: string, g: string) => (Number(n) >= 1 && Number(n) <= 10 ? ORDINALS[Number(n) - 1] + (g === 'ª' ? 'a' : 'o') : all.replace(/\D/g, '')));
-  for (const [unit, word] of UNITS[language]) text = text.replace(new RegExp(`(?<![\\d.,])(${NUMBER})\\s?${unit}(?![\\p{L}\\d/])`, 'gu'), (_all, n: string) => (parts(n).whole === 1 && !parts(n).rest ? `${nl ? 'één' : /a$/.test(word.split(' ')[0]!.replace(/s$/, '')) ? 'una' : 'un'} ${nl ? word : word.replace(/^(\p{L}+?)(?:es|s)\b/u, (all, stem: string) => (/r$/.test(stem) ? stem : all.replace(/s$/, '')))}` : `${amount(n, language, word.split(' ')[0])} ${word}`));
+  for (const [unit, word] of UNITS[language]) text = text.replace(new RegExp(`(?<![\\d.,])(${NUMBER})\\s?${unit}(?![\\p{L}\\d/])`, 'gu'), (_all, n: string) => (parts(n).whole === 1 && !parts(n).rest ? `${nl ? 'één' : word === 'horas' ? 'una' : 'un'} ${nl ? word : word.replace(/s(?=\s|$)/g, '')}` : `${amount(n, language, word.split(' ')[0])} ${word}`));
   text = text.replace(/(?<![\p{L}\d])(\+?\d[\d ]{6,}\d)(?![\d.,]*\d)/gu, (all) => (/^\+|^0/.test(all) || all.replace(/\D/g, '').length > 9 || / /.test(all.trim()) ? phone(all, language) : all));
   text = text.replace(new RegExp(`(?<![\\p{L}\\d])(${NUMBER})(?!\\d)(?:(\\s)(\\p{L}+))?`, 'gu'), (_all, n: string, gap?: string, next?: string) => `${amount(n, language, next)}${gap ?? ''}${next ?? ''}`);
   text = text.replace(/(\p{L})(\d+)/gu, (_all, letter: string, n: string) => `${letter} ${numberWords(Number(n), language)}`).replace(/\+/g, nl ? ' plus ' : ' más ').replace(/=/g, nl ? ' is ' : ' es ').replace(/\s\/\s|\//g, ' ');
-  return text.replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/([.,;:!?])(?:\s*[,;:])+/g, '$1').replace(/^[\s.,;:]+/, '').trim();
+  return aloud(text, language, names).replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').replace(/([.,;:!?])(?:\s*[,;:])+/g, '$1').replace(/^[\s.,;:]+/, '').trim();
 }
 
 const COMMON: Readonly<Record<VoiceLanguage, RegExp>> = {
@@ -100,15 +123,4 @@ const COMMON: Readonly<Record<VoiceLanguage, RegExp>> = {
 export function languageOf(text: string, usual: VoiceLanguage): VoiceLanguage {
   const es = text.match(COMMON.es)?.length ?? 0, nl = text.match(COMMON.nl)?.length ?? 0;
   return nl >= 2 && nl > es * 2 ? 'nl' : es >= 2 && es > nl * 2 ? 'es' : usual;
-}
-
-/** Trozos que se dicen de una vez: frases enteras, juntando las muy cortas y partiendo las muy largas por una coma. */
-export function sentences(text: string, most = 240): string[] {
-  const out: string[] = [];
-  for (const part of text.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*\s*/g) ?? []) {
-    let rest = part.trim(); if (!rest) continue;
-    while (rest.length > most) { const comma = rest.lastIndexOf(',', most), at = comma > most * 0.35 ? comma + 1 : Math.max(rest.lastIndexOf(' ', most), 1); out.push(rest.slice(0, at).trim()); rest = rest.slice(at).trim(); }
-    const last = out.at(-1); if (last && last.length + rest.length < 60) out[out.length - 1] = `${last} ${rest}`; else if (rest) out.push(rest);
-  }
-  return out;
 }

@@ -2,10 +2,12 @@
  * Motor de voz del propio aparato: Pocket TTS, de Kyutai (código MIT, pesos CC-BY-4.0). Funciona sin tarjeta gráfica y, una vez
  * instalado, sin Internet. Aquí están las versiones y huellas exactas que se aceptan y el cliente de su servidor local.
  */
+import { createHash } from 'node:crypto';
 import { VoiceForgeError, type EngineVoice, type VoiceEngine, type VoiceLanguage } from './types.js';
 import type { BaseVoice } from './forge.js';
 
-export interface EngineFile { readonly name: string; readonly url: string; readonly sha256: string; readonly bytes: number; readonly gated?: true }
+/** Cada archivo lleva su huella SHA-256 o, si su página la oculta hasta aceptar las condiciones, el identificador público que la contiene (`pointer`). */
+export interface EngineFile { readonly name: string; readonly url: string; readonly bytes: number; readonly sha256?: string; readonly pointer?: string; readonly gated?: true }
 export interface EngineBuild { readonly file: string; readonly folder: string; readonly sha256: string; readonly bytes: number }
 const RELEASE = 'https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1/';
 /** Programa ya compilado por sus autores. Huellas publicadas por ellos (SHA256SUMS) y comprobadas el 27-12-2026. */
@@ -27,11 +29,17 @@ const HUB = 'https://huggingface.co/';
 const OPEN = 'kyutai/pocket-tts-without-voice-cloning', GATED = 'kyutai/pocket-tts';
 const FOLDER: Readonly<Record<VoiceLanguage, string>> = { es: 'spanish', nl: 'dutch' };
 const REVISION = { cloning: '3e82814a68665eec246ff649b14c71331f955c06', open: '1e08e6a23401048648a9fdcfde2f89348215c2a7', tokenizer: '4e1e0a3e611c51c0b4ed8174fc10f32a54644303', voices: '0fc18535ef60b43603130f82832a2b6dbbe6b04b' } as const;
-type Pin = readonly [sha256: string, bytes: number];
-/** Huella y tamaño de cada archivo, tal como los publica Hugging Face para esas revisiones. */
+type Pin = readonly [fingerprint: string, bytes: number];
+/** Huella y tamaño de cada archivo, tal como los publica Hugging Face para esas revisiones (leídos el 27-12-2026). `cloning` lleva el identificador público: su huella no se enseña sin aceptar las condiciones. */
 const PINS: Readonly<Record<VoiceLanguage, { cloning: Pin; open: Pin; tokenizer: Pin; voices: Readonly<Record<string, Pin>> }>> = {
-  es: { cloning: ['', 0], open: ['', 0], tokenizer: ['', 0], voices: { lola: ['', 0], giovanni: ['', 0] } },
-  nl: { cloning: ['', 0], open: ['', 0], tokenizer: ['', 0], voices: { vera: ['', 0], daan: ['', 0] } },
+  es: {
+    cloning: ['414da7210d576d3118d8eeeecd05ae91d61bd573', 219029196], open: ['c4988ff376692f2ab1e85b17350755b08f16e49c0b5f0de8b271efa9abd71de7', 219029196], tokenizer: ['9ade09bbdc64ab2b59952b90773fa0890b780ece4fd5aef0d36a00c6ad5f0531', 246610],
+    voices: { lola: ['967b8f08639345ff5ad1a912a5542fe421518c3f80b87d52078c6726348ab1e7', 5457720], giovanni: ['3f4b9e1779eeb65311494e6571a024725d8e2027ebd43b4dc924c11f347b86be', 4130608] },
+  },
+  nl: {
+    cloning: ['dde80306a4b8d42fa4ed3476b2d00eb17fe5be8a', 219029196], open: ['59b5c3249ab05e8b5fcb0a296e9b0cb0c0a20da5e1fd28c04bb90b2175612aeb', 219029196], tokenizer: ['e6f610b98c427641b4ab0e1024dca7843e3d6b620871a14b204932e42c5a1736', 245206],
+    voices: { vera: ['b55621ad1fe1b361c199fea23a7f23b1b75b59996251805f6d14f445c2b5f104', 6686520], daan: ['be6b053e504c8345a9832c1e3676f539304a2921c416b7140ec5ebb5f95016c4', 3884848] },
+  },
 };
 /** Voces de partida para diseñar. Solo de colecciones que permiten el uso comercial. */
 export const BASE_VOICES: readonly BaseVoice[] = Object.freeze([
@@ -40,7 +48,11 @@ export const BASE_VOICES: readonly BaseVoice[] = Object.freeze([
   { id: 'vera', gender: 'female', language: 'nl', credit: 'VCTK, de la Universidad de Edimburgo (CC BY 4.0)' },
   { id: 'daan', gender: 'male', language: 'nl', credit: 'CML-TTS en neerlandés (CC BY 4.0)' },
 ]);
-const weight = (repo: string, path: string, revision: string, name: string, sha256: string, bytes: number): EngineFile => ({ name, url: `${HUB}${repo}/resolve/${revision}/${path}`, sha256, bytes, ...(repo === GATED ? { gated: true as const } : {}) });
+const weight = (repo: string, path: string, revision: string, name: string, fingerprint: string, bytes: number): EngineFile => ({ name, url: `${HUB}${repo}/resolve/${revision}/${path}`, bytes, ...(repo === GATED ? { pointer: fingerprint, gated: true as const } : { sha256: fingerprint }) });
+/** Identificador público (Git LFS) de un archivo con esa huella y ese tamaño: solo sale igual si la huella es la misma. */
+export function pointerOf(sha256: string, bytes: number): string { const note = `version https://git-lfs.github.com/spec/v1\noid sha256:${sha256}\nsize ${bytes}\n`; return createHash('sha1').update(`blob ${note.length}\0${note}`).digest('hex'); }
+/** ¿Es exactamente el archivo fijado? Sin huella con que comparar, la respuesta es no. */
+export const isPinned = (file: EngineFile, sha256: string, bytes: number): boolean => bytes === file.bytes && (file.sha256 ? sha256 === file.sha256 : file.pointer ? pointerOf(sha256, bytes) === file.pointer : false);
 
 /** Página donde el dueño acepta, una vez y gratis, las condiciones de los pesos que saben clonar. */
 export const CLONING_TERMS_URL = `${HUB}${GATED}`;
@@ -75,8 +87,11 @@ export interface PocketEngineOptions {
   endpoint: (language: VoiceLanguage, signal?: AbortSignal) => Promise<string>;
   languages: () => readonly VoiceLanguage[];
   canClone: () => boolean;
-  /** Voz ya preparada para el motor (`.safetensors`) o, si no la hay, la muestra en WAV. */
-  voiceFile: (voice: EngineVoice, signal?: AbortSignal) => Promise<{ bytes: Uint8Array; kind: 'state' | 'wav' }>;
+  /**
+   * Dónde recoge el motor la voz ya preparada (`.safetensors`): una dirección de este mismo aparato, que lee una vez y recuerda.
+   * No puede ir dentro de la petición: el servidor rechaza más de 2 MB y una voz pesa entre 4 y 18. `done` avisa de que ya la tiene, o de que no la va a pedir.
+   */
+  voiceUrl: (voice: EngineVoice, signal?: AbortSignal) => Promise<{ url: string; done: (taken: boolean) => void }>;
   fetchImpl?: typeof fetch;
   /** Lo que se espera al primer sonido y entre trozo y trozo. */
   patienceMs?: number;
@@ -89,14 +104,14 @@ export class PocketVoiceEngine implements VoiceEngine {
   languages(): readonly VoiceLanguage[] { return this.options.languages(); }
 
   async *speak(text: string, voice: EngineVoice, signal?: AbortSignal): AsyncIterable<Uint8Array> {
-    const file = await this.options.voiceFile(voice, signal), url = await this.options.endpoint(voice.language, signal), form = new FormData(), stop = new AbortController();
-    form.set('text', text); form.set('voice_wav', new Blob([file.bytes as Uint8Array<ArrayBuffer>]), file.kind === 'state' ? 'voz.safetensors' : 'voz.wav');
+    const url = await this.options.endpoint(voice.language, signal), from = await this.options.voiceUrl(voice, signal), stop = new AbortController();
     const quit = () => stop.abort(); signal?.addEventListener('abort', quit, { once: true }); if (signal?.aborted) quit();
     const patience = this.options.patienceMs ?? 60_000; let timer = setTimeout(quit, patience), ended = false;
     try {
-      let response: Response;
-      try { response = await (this.options.fetchImpl ?? fetch)(new URL('/tts', url), { method: 'POST', body: form, redirect: 'error', signal: stop.signal }); }
+      let response: Response, taken = false;
+      try { response = await (this.options.fetchImpl ?? fetch)(new URL('/tts', url), { method: 'POST', body: new URLSearchParams({ text, voice_url: from.url }), redirect: 'error', signal: stop.signal }); taken = response.ok; }
       catch { throw failed(signal?.aborted ? 'Voz detenida.' : 'El motor de voz de este aparato no responde.'); }
+      finally { from.done(taken); }
       if (!response.ok || !response.body) { await response.body?.cancel().catch(() => undefined); throw failed(`El motor de voz no pudo decirlo (error ${response.status}).`); }
       let head = new Uint8Array(0), started = false, odd: number | null = null;
       const reader = response.body.getReader();

@@ -3,7 +3,7 @@
 //   npm run voice:own:provision                      español, con el modelo abierto: diseñar voces
 //   ... -- --languages es,nl                         también neerlandés
 //   HF_TOKEN=… npm run voice:own:provision -- --cloning   además, clonar (condiciones aceptadas en huggingface.co/kyutai/pocket-tts)
-//   npm run voice:own:provision -- --check           solo comprueba lo instalado, huella a huella y sin red
+//   npm run voice:own:provision -- --check           solo comprueba lo instalado: huella a huella, sin red y hablando
 //   ... -- --from CARPETA                            sin red: usa archivos ya descargados (se verifican igual)
 //
 // Sin coste. Solo versiones fijadas: nada se da por instalado si una huella no coincide, y lo que ya valía no se toca.
@@ -15,8 +15,8 @@ import { chmodSync, copyFileSync, createReadStream, createWriteStream, existsSyn
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { loadEnvFile } from '../lib/env-file.mjs';
-import { ENGINE_PROGRAM, ENGINE_RECORD, engineCommand, engineConfigFile, hostEnvironment, type EngineInstall } from '../../packages/adapters/src/own-voice-engine.js';
-import { ANDROID_BOX, CLONING_TERMS_URL, HUB_HOST, POCKET_ENGINE, VOICE_LANGUAGES, buildFor, engineConfig, engineFiles, type EngineFile, type VoiceLanguage } from '../../packages/modules/voice-forge/src/index.js';
+import { ENGINE_PROGRAM, ENGINE_RECORD, OwnVoiceEngine, engineCommand, engineConfigFile, hostEnvironment, type EngineInstall, type EngineSpeed } from '../../packages/adapters/src/own-voice-engine.js';
+import { ANDROID_BOX, CLONING_TERMS_URL, HUB_HOST, POCKET_ENGINE, VOICE_LANGUAGES, VoiceForgeError, buildFor, engineConfig, engineFiles, isPinned, type EngineFile, type VoiceLanguage } from '../../packages/modules/voice-forge/src/index.js';
 
 const args = process.argv.slice(2), flag = (name: string) => args.includes(name), option = (name: string) => { const at = args.indexOf(name); return at < 0 ? undefined : args[at + 1]; };
 if (flag('--help')) { console.log('Uso: npm run voice:own:provision [-- --languages es,nl] [--cloning] [--check] [--from CARPETA] [--dir CARPETA]'); process.exit(0); }
@@ -32,7 +32,7 @@ const dir = resolve(option('--dir') || paths.JANUS_OWN_VOICE_ENGINE_DIR?.trim() 
 if (!/^[\p{L}\p{N}_./~+-]+$/u.test(dir)) { console.error('La carpeta del motor no puede llevar espacios ni signos raros.'); process.exit(1); }
 
 const digest = (path: string) => new Promise<string>((done, fail) => { const hash = createHash('sha256'); createReadStream(path).on('data', (chunk) => hash.update(chunk)).on('error', fail).on('end', () => done(hash.digest('hex'))); });
-const good = async (path: string, file: EngineFile) => existsSync(path) && statSync(path).size === file.bytes && await digest(path) === file.sha256;
+const good = async (path: string, file: EngineFile) => existsSync(path) && statSync(path).size === file.bytes && isPinned(file, await digest(path), file.bytes);
 const megas = (bytes: number) => Math.max(1, Math.round(bytes / 1e6));
 
 /** Descarga con avance; si se corta, la siguiente vez sigue donde iba. Solo ocupa su sitio cuando la huella coincide. */
@@ -69,7 +69,19 @@ function record(): EngineInstall | null { try { const saved = JSON.parse(readFil
 async function check(): Promise<void> {
   const saved = record(); if (!saved || !existsSync(join(dir, ENGINE_PROGRAM))) throw new Stop(`El motor de voz no está preparado en ${dir}.`);
   for (const [language, item] of Object.entries(saved.languages)) for (const file of engineFiles(language as VoiceLanguage, item.cloning)) if (!await good(join(dir, file.name), file)) throw new Stop(`${file.name} falta o está dañado: vuelve a preparar el motor.`);
-  tell('listo', { version: saved.version, languages: Object.fromEntries(Object.entries(saved.languages).map(([language, item]) => [language, item.cloning ? 'diseñar y clonar' : 'diseñar'])) });
+  const speed = await speaks(Object.keys(saved.languages) as VoiceLanguage[]);
+  tell('listo', { version: saved.version, languages: Object.fromEntries(Object.entries(saved.languages).map(([language, item]) => [language, item.cloning ? 'diseñar y clonar' : 'diseñar'])), speed });
+}
+/** Deja el motor como dice esa ficha; sin ficha, no hay motor. */
+function settle(install: EngineInstall | null): void {
+  const target = join(dir, ENGINE_RECORD); if (!install) { rmSync(target, { force: true }); return; }
+  for (const [language, item] of Object.entries(install.languages) as Array<[VoiceLanguage, { cloning: boolean }]>) { const files = engineFiles(language, item.cloning); writeFileSync(join(dir, engineConfigFile(language)), engineConfig(language, { weights: join(dir, files[0]!.name), tokenizer: join(dir, files[1]!.name) }), { mode: 0o600 }); }
+  writeFileSync(`${target}.nuevo`, `${JSON.stringify(install, null, 2)}\n`, { mode: 0o600 }); renameSync(`${target}.nuevo`, target);
+}
+/** Nada está listo hasta que habla: una frase por idioma, con el mismo camino que usa Janus. En un aparato nuevo busca además cómo va más rápido. */
+async function speaks(languages: VoiceLanguage[], tune = false): Promise<EngineSpeed | null> {
+  tell('probar', { text: 'Comprobando que habla' }); const engine = new OwnVoiceEngine({ dir }); let speed: EngineSpeed | null = null;
+  try { for (const language of languages) speed = await engine.tryOut(language); if (languages[0] && (tune || !speed?.threads)) { tell('probar', { text: 'Buscando cómo va más rápido' }); speed = await engine.tune(languages[0]); } return speed; } catch (error) { throw new Stop(error instanceof VoiceForgeError ? error.message : 'El motor de voz no habla en este aparato.'); } finally { engine.stop(); }
 }
 
 async function prepare(): Promise<void> {
@@ -96,13 +108,12 @@ async function prepare(): Promise<void> {
     } finally { rmSync(work, { recursive: true, force: true }); rmSync(packed, { force: true }); }
   }
   for (const file of missing) { await bring(file, join(dir, file.name), show(file.name)); before += file.bytes; }
-  for (const language of languages) { const files = engineFiles(language, cloning); writeFileSync(join(dir, engineConfigFile(language)), engineConfig(language, { weights: join(dir, files[0]!.name), tokenizer: join(dir, files[1]!.name) }), { mode: 0o600 }); }
-  tell('probar', { text: 'Comprobando que arranca' });
+  tell('revisar', { text: 'Comprobando que arranca' });
   const [command, ...rest] = engineCommand(dir, ['--version'], box ? { box } : {}), tried = await run(command!, rest, box ? hostEnvironment() : { PATH: process.env.PATH ?? '' }); if (!tried.text.includes(`pocket-tts ${POCKET_ENGINE.version}`)) throw new Stop(`El programa del motor no arranca en este aparato. ${tried.text.trim().split('\n').pop()?.slice(0, 140) ?? ''}`.trim());
   const made: EngineInstall = { v: 1, version: POCKET_ENGINE.version, preparedAt: new Date().toISOString(), ...(box ? { box } : {}), languages: Object.fromEntries(languages.map((language) => [language, { cloning, files: Object.fromEntries(engineFiles(language, cloning).map((file) => [file.name, file.bytes])) }])) };
-  writeFileSync(join(dir, `${ENGINE_RECORD}.nuevo`), `${JSON.stringify(made, null, 2)}\n`, { mode: 0o600 }); renameSync(join(dir, `${ENGINE_RECORD}.nuevo`), join(dir, ENGINE_RECORD));
+  settle(made); let speed: EngineSpeed | null; try { speed = await speaks(languages, fresh); } catch (error) { settle(saved); throw error; } // si lo nuevo no habla, queda como estaba
   if (cloning) for (const language of languages) { const plain = join(dir, engineFiles(language, false)[0]!.name); rmSync(plain, { force: true }); } // el que clona también hace lo del otro
-  tell('listo', { version: made.version, languages: Object.fromEntries(languages.map((language) => [language, cloning ? 'diseñar y clonar' : 'diseñar'])) });
+  tell('listo', { version: made.version, languages: Object.fromEntries(languages.map((language) => [language, cloning ? 'diseñar y clonar' : 'diseñar'])), speed });
 }
 
 (flag('--check') ? check() : prepare()).catch((error: unknown) => { console.error(error instanceof Stop ? error.message : `No pude preparar el motor de voz: ${error instanceof Error ? error.message.replaceAll(token || '\u0000', '…') : 'error'}`); process.exit(1); });

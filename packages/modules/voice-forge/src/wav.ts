@@ -120,11 +120,15 @@ export function tidySample(sound: Sound, rate = 24000): Sound {
   return level(resample(cut, rate));
 }
 
-/** Volumen de voz normal, sin pasar nunca del límite. */
-export function level(sound: Sound, target = 0.09): Sound {
-  const levels = Float32Array.from(loudness(sound)).sort(), voice = at(levels, 0.85); let peak = 0; for (const value of sound.samples) peak = Math.max(peak, Math.abs(value));
-  if (voice < 1e-5 || peak < 1e-5) return sound;
-  const gain = Math.min(target / voice, 0.94 / peak), samples = new Float32Array(sound.samples.length);
+/** Fuerza de la voz, sin contar pausas. */
+export const strength = (sound: Sound): number => at(loudness(sound).sort(), 0.85);
+/** Cuánto hay que subirla o bajarla para que suene a volumen de voz normal, sin pasar nunca del límite. */
+export function gainFor(sound: Sound, target = 0.09): number {
+  const voice = strength(sound); let peak = 0; for (const value of sound.samples) peak = Math.max(peak, Math.abs(value));
+  return voice < 1e-5 || peak < 1e-5 ? 1 : Math.min(target / voice, 0.94 / peak);
+}
+export function level(sound: Sound): Sound {
+  const gain = gainFor(sound); if (gain === 1) return sound; const samples = new Float32Array(sound.samples.length);
   for (let i = 0; i < samples.length; i += 1) samples[i] = sound.samples[i]! * gain;
   return { samples, rate: sound.rate };
 }
