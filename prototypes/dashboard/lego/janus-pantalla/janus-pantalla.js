@@ -22,8 +22,8 @@ Object.assign(PANT, {
    *  1) Se mide un texto patrón y se devuelve la letra a su tamaño. 2) Cada familia de botones encoge su letra, toda por igual, si aun así no cabe. */
   ajusta() {
     const R = document.documentElement; if (!document.querySelector('.stage')) return;
-    let p = document.getElementById('pt-patron'); if (!p) { p = document.createElement('div'); p.id = 'pt-patron'; p.setAttribute('aria-hidden', 'true'); p.textContent = 'Por aprobar Solicitudes'; p.style.cssText = 'position:fixed;left:0;top:-300px;visibility:hidden;white-space:nowrap;letter-spacing:0;font:800 100px/1 Inter;pointer-events:none'; document.body.append(p); }
-    const mide = () => { const x = p.getBoundingClientRect().width / PATRON; return x > .5 && x < 3 ? x : 1; }, letra = (v) => { PANT.letra = v; for (const x of ['--pt-letra', '-webkit-text-size-adjust', 'text-size-adjust']) R.style.setProperty(x, v.toFixed(1) + '%', x[0] === '-' && x[1] === '-' ? '' : 'important'); };
+    let p = document.getElementById('pt-patron'); if (!p) { p = document.createElement('div'); p.id = 'pt-patron'; p.setAttribute('aria-hidden', 'true'); p.textContent = 'Por aprobar Solicitudes'; p.style.cssText = 'position:fixed;left:0;top:-300px;visibility:hidden;white-space:nowrap;letter-spacing:0;font:800 100px/1 Inter,system-ui,sans-serif;pointer-events:none'; document.body.append(p); }
+    const mide = () => { const x = p.getBoundingClientRect().width / patron(p); return x > .5 && x < 3 ? x : 1; }, letra = (v) => { PANT.letra = v; for (const x of ['--pt-letra', '-webkit-text-size-adjust', 'text-size-adjust']) R.style.setProperty(x, v.toFixed(1) + '%', x[0] === '-' && x[1] === '-' ? '' : 'important'); };
     let k = mide(); if (Math.abs(k - 1) >= .015) { const v = (PANT.letra || 100) / k; if (v > 50 && v < 200) { letra(v); const n = mide(); if (Math.abs(n - 1) > Math.abs(k - 1) - .01) letra(100); k = mide(); } }
     if (k < 1.015) k = 1; if (k > 1) PANT.encoge(k); // el aparato no deja corregirla: se compensa texto a texto
     for (const [n, q] of FAMILIAS) {
@@ -34,7 +34,8 @@ Object.assign(PANT, {
   },
 });
 PANT.encoge = (k) => { const c = parseFloat(getComputedStyle(document.getElementById('pt-patron')).fontSize) / 100 || 1, L = [...document.querySelectorAll('.stage *')].filter((e) => !(e.__pt && e.style.fontSize === e.__pt) && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest(FAMILIAS.map((x) => x[1]).join())).map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]); for (const [e, z] of L) { e.style.setProperty('font-size', (z / c / k).toFixed(2) + 'px', 'important'); e.__pt = e.style.fontSize; } };
-const PATRON = 1156.45; // ancho real de «Por aprobar Solicitudes» en Inter 800 a 100 px
+/** Ancho verdadero del texto patrón con la letra que tenga ESTE aparato: el lienzo no obedece al ajuste de letra de la página. Comparar con el ancho de «Inter», que iPhone y Samsung no traen, cambiaba toda la letra sin motivo (27-12-2026). */
+const patron = (p) => { const x = (patron.x = patron.x || document.createElement('canvas').getContext('2d')); x.font = '800 100px Inter,system-ui,sans-serif'; return x.measureText(p.textContent).width || 1e9; };
 const FAMILIAS = [['b', '.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-more>summary'], ['q', '.jh-quick button'], ['m', '.jh-more-list>.jh-cta:not(.pt-piel)'], ['p', '.jh-more-list>.pt-piel']];
 /* Se repasa tras cada repintado, al girar el teléfono, al abrir «Más» y cuando la letra termina de cargar. */
 { let q = 0, z = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); if (PANT.pagina) { PANT.pagina(); clearTimeout(z); z = setTimeout(() => PANT.pagina(), 260); /* cuando iconos y letra ya tienen su tamaño */ } }); };

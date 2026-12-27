@@ -1,7 +1,7 @@
 {
   "piece": "janus-pantalla",
   "name": "Una pestaña, una pantalla: teléfono, tablet y computador",
-  "moduleVersion": "1.2.1",
+  "moduleVersion": "1.2.2",
   "origin": "27 dic 2026, órdenes de Jean: cada pestaña a pantalla completa y solo con su tema; «Más» como pantalla de botones flotantes con Opción A y Opción B; portada de la tablet aprobada en oscuro y en claro.",
   "files": {
     "janus-pantalla.js": "PANT: qué enseña cada pestaña, «Más», opciones de piel y letra que no se sale aunque el aparato la agrande",

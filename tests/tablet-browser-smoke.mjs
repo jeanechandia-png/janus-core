@@ -178,8 +178,8 @@ try {
     await card.dispatchEvent('pointermove', { ...at, clientY:265 });
     assert.equal(await effect.count(), 0, 'deslizar cancela el destello sin cambiar página');
     await page.emulateMedia({ reducedMotion:'reduce' });
-    await card.dispatchEvent('pointerdown', at);
-    assert.equal(await effect.evaluate(el => getComputedStyle(el).animationName), 'none');
+    // Tocar y mirar en el mismo instante: un repintado entre ambos quitaba el brillo y daba un fallo casual.
+    assert.equal(await card.evaluate((el, at) => { el.dispatchEvent(new PointerEvent('pointerdown', { ...at, bubbles: true, cancelable: true })); const sheen = el.querySelector('.janus-card-sheen'); return sheen && getComputedStyle(sheen).animationName; }, at), 'none');
     await card.dispatchEvent('pointercancel', at);
     await page.emulateMedia({ reducedMotion:'no-preference' });
     await card.click(); // la tarjeta entera abre su pestaña

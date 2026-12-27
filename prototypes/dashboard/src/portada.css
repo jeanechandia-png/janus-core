@@ -579,3 +579,4 @@
   .jh-shell .jh-wx.jh-wx:not(:has(.jh-wind)) .wx-air.wx-air>span:nth-last-child(2){position:absolute;inset:0 48px auto auto;height:30px;display:flex;align-items:center;gap:4px;z-index:2}
   .jh-shell .jh-wx.jh-wx .jh-wind.jh-wind{inset:4px 44px auto auto;font-size:12.5px;padding:2px 7px}
 }
+@media (max-width:23.4em) and (max-aspect-ratio:1/1){.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now.wx-now{right:188px}} /* teléfono pequeño con una letra ancha: la ciudad no roza el aviso */
