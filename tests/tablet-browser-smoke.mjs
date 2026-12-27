@@ -172,22 +172,19 @@ try {
     await more.locator('[data-act="masCerrar"]').first().click(); await page.waitForFunction(() => !document.querySelector('.jh-more').open); // a pantalla completa, con su propio botón para volver
     const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
     const effect = card.locator('.janus-card-sheen');
-    await card.locator('h2').dispatchEvent('pointerdown', at);
-    assert.deepEqual(await effect.evaluate(el => [getComputedStyle(el).animationName, getComputedStyle(el).pointerEvents]),
-      ['janus-card-light-down','none']);
+    // Tocar y mirar en el mismo instante: un repintado entre ambos quitaba el brillo y daba un fallo casual.
+    const toca = (target, inside) => target.evaluate((el, [at, inside]) => { (inside ? el.querySelector(inside) : el).dispatchEvent(new PointerEvent('pointerdown', { ...at, bubbles: true, cancelable: true })); const all = el.querySelectorAll('.janus-card-sheen'), css = all[0] && getComputedStyle(all[0]); return [all.length, css?.animationName, css?.pointerEvents, el.classList.contains('tilt')]; }, [at, inside]);
+    assert.deepEqual((await toca(card, 'h2')).slice(0, 3), [1, 'janus-card-light-down', 'none']);
     await card.dispatchEvent('pointermove', { ...at, clientY:265 });
     assert.equal(await effect.count(), 0, 'deslizar cancela el destello sin cambiar página');
     await page.emulateMedia({ reducedMotion:'reduce' });
-    // Tocar y mirar en el mismo instante: un repintado entre ambos quitaba el brillo y daba un fallo casual.
-    assert.equal(await card.evaluate((el, at) => { el.dispatchEvent(new PointerEvent('pointerdown', { ...at, bubbles: true, cancelable: true })); const sheen = el.querySelector('.janus-card-sheen'); return sheen && getComputedStyle(sheen).animationName; }, at), 'none');
+    assert.deepEqual((await toca(card)).slice(0, 2), [1, 'none']);
     await card.dispatchEvent('pointercancel', at);
     await page.emulateMedia({ reducedMotion:'no-preference' });
     await card.click(); // la tarjeta entera abre su pestaña
     await page.locator('#view > .vb-clima').waitFor();
     const inner = page.locator('#view > .vb-clima .cd').first();
-    await inner.dispatchEvent('pointerdown', at);
-    assert.equal(await inner.locator('.janus-card-sheen').count(), 1);
-    assert.equal(await inner.evaluate(el => el.classList.contains('tilt')), false);
+    const [glow, , , tilt] = await toca(inner); assert.deepEqual([glow, tilt], [1, false]);
     await inner.dispatchEvent('pointercancel', at);
   }
   await page.goto(origin + '/dashboard/a');
