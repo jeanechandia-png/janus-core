@@ -1,12 +1,13 @@
 'use strict';
 /* ---- Portada: el chat, la franja del clima y ocho botones. Lo demás está en su pestaña o en «Más» (Jean, 27-12-2026) ---- */
+const ecParts = (w) => [[ecT('Mañana', 'Ochtend'), w.parts.manana], [ecT('Tarde', 'Middag'), w.parts.tarde], [ecT('Noche', 'Avond'), w.parts.noche]]; // las partes de hoy; los demás días, en su pestaña
 wxHome = function () {
   const w = EC.wx.data, S = EC.wx; if (!ecPlace()) return '<p class="jh-empty">' + ecT('Sin ubicación', 'Geen locatie') + '</p>';
   if (!w) return S.err ? ecNone(S) : '<p class="jh-empty">…</p>';
   const wind = ecWind();
-  const days = w.days.slice(0, 3).map((d) => '<span><small>' + esc(new Date(d.date + 'T12:00:00Z').toLocaleDateString(ecT('es-ES', 'nl-NL'), { weekday: 'short', timeZone: 'UTC' })) + '</small><img src="' + ecSky(d.sky) + '" alt=""><b>' + ecDeg(d.max) + '</b></span>').join('');
+  const parts = ecParts(w).map(([n, x]) => '<span><small>' + n + '</small>' + (x.sky ? '<img src="' + ecSky(x.sky) + '" alt="">' : '') + '<b>' + ecDeg(x.t) + '</b></span>').join('');
   return '<div class="jh-wx"><div class="wx-now"><img src="' + ecSky(w.sky) + '" alt=""><strong>' + ecDeg(w.temp != null ? w.temp : w.max) + '</strong><p><b>' + ecDeg(w.min) + ' / ' + ecDeg(w.max) + '</b><small>' + esc(w.place) + '</small></p></div>' +
-    '<p class="wx-air"><span>' + ecT('Rachas', 'Stoten') + ' <b>' + ecKmh(w.gust) + '</b></span><span>' + ecT('Lluvia', 'Regen') + ' <b>' + (w.rain == null ? '—' : w.rain + '%') + '</b></span></p>' + (days ? '<div class="wx-next">' + days + '</div>' : '') +
+    '<p class="wx-air"><span>' + ecT('Rachas', 'Stoten') + ' <b>' + ecKmh(w.gust) + '</b></span><span><i>' + ecT('Lluvia', 'Regen') + '</i> <b>' + (w.rain == null ? '—' : w.rain + '%') + '</b></span></p>' + '<div class="wx-next">' + parts + '</div>' +
     (wind ? '<p class="jh-wind' + (wind.gust > 40 ? ' bad' : '') + '" role="status">⛺ ' + wind.gust + ' km/h · ' + esc(wind.when) + '</p>' : '') + '</div>';
 };
 const ecStatus = () => { const bad = [[EC.mail, ecT('correo', 'e-mail')], [EC.cal, ecT('agenda', 'agenda')]].filter(([S]) => S.err).map((x) => x[1]); return bad.length ? '⚠ ' + ecT('Sin leer: ', 'Niet gelezen: ') + bad.join(', ') : EC.mail.data && EC.cal.data ? ecT('Conectado', 'Verbonden') : ecT('Conectando…', 'Verbinden…'); };

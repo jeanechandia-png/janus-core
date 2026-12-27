@@ -140,11 +140,11 @@ function wxHome(M) {
     return '<div class="jh-wx0"><p class="jh-empty">' + esc(ft(no ? 'Tu ciudad' : 'Buscando…')) + '</p><p class="jh-note">' + esc(ft(no ? 'Toca y escríbela.' : 'Permite la ubicación.')) + '</p></div>';
   }
   if (M.src !== 'vivo') return '<p class="jh-empty">' + esc(ft(WX.status === 'loading' ? 'Leyendo el tiempo…' : 'Falta internet para leer el tiempo.')) + '</p>';
-  const e = M.nowE, H = M.raw.hourly, i0 = M.raw.nowIdx, d1 = M.raw.daily[M.nowDay + 1], wind = windAhead(M)[0], gust = Math.max(e.g, e.w), soon = Math.max(...H.slice(i0, i0 + 6).map((x) => x.r));
-  const hours = [2, 4, 6, 8].map((n) => H[i0 + n]).filter(Boolean).map((x) => '<span><small>' + pad2(x.h) + ':00</small><b>' + x.t + '°</b></span>').join('');
+  const e = M.nowE, H = M.raw.hourly, i0 = M.raw.nowIdx, wind = windAhead(M)[0], gust = Math.max(e.g, e.w), soon = Math.max(...H.slice(i0, i0 + 6).map((x) => x.r));
+  const parts = [['Mañana', 6], ['Tarde', 12], ['Noche', 18]].map(([n, a]) => { const hs = H.filter((x) => x.day === M.nowDay && x.h >= a && x.h < a + 6); if (!hs.length) return ''; const wet = hs.reduce((m, x) => (x.r > m.r ? x : m)), k = (wet.r >= 50 ? wet : hs[hs.length >> 1]).k; return '<span><small>' + esc(ft(n)) + '</small><img src="' + wxImg(k) + '" alt=""><b>' + Math.max(...hs.map((x) => x.t)) + '°</b></span>'; }).join('');
   return '<div class="jh-wx"><div class="wx-now"><img src="' + wxImg(e.k) + '" alt=""><strong>' + e.t + '°</strong><p><b>' + esc(ft(WX_TXT[e.k] || '')) + '</b><small>' + esc(ft('Sensación')) + ' ' + e.feel + '° · ' + esc(M.place) + '</small></p></div>' +
-    '<div class="wx-next">' + hours + (d1 ? '<span class="day"><small>' + esc(ft('mañana')) + '</small><b>' + d1.tmin + '°/' + d1.tmax + '°</b></span>' : '') + '</div>' +
-    '<p class="wx-air"><span>' + esc(ft('Viento')) + ' <b>' + e.w + '</b></span><span>' + esc(ft('Rachas')) + ' <b>' + gust + ' km/h</b></span><span>' + esc(ft('Lluvia')) + ' <b>' + soon + '%</b></span></p>' +
+    '<div class="wx-next">' + parts + '</div>' +
+    '<p class="wx-air"><span>' + esc(ft('Viento')) + ' <b>' + e.w + '</b></span><span>' + esc(ft('Rachas')) + ' <b>' + gust + ' km/h</b></span><span><i>' + esc(ft('Lluvia')) + '</i> <b>' + soon + '%</b></span></p>' +
     (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + '" role="status">⛺ ' + esc(ft('Hasta')) + ' ' + wind.peak + ' km/h · ' + esc(windWhen(M, wind)) + '</p>' : wxAge() ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
 }
 /** La ubicación se toma sola. Si Jean eligió una ciudad a mano, manda la suya. */
