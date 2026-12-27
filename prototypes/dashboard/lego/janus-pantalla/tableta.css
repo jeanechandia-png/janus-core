@@ -1,5 +1,5 @@
-/* Pieza Lego janus-pantalla · tablet y computador (Jean, 27-12-2026). El teléfono no pasa por aquí. */
-@media (min-width:47.51em) and (min-height:31.26em){
+/* Pieza Lego janus-pantalla · tablet y computador (Jean, 27-12-2026). El teléfono de pie no pasa por aquí; tumbado, su portada es esta misma, a escala. */
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
   .stage :is(button,summary,a,[data-act],[data-go]){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   /* ---- Portada: Janus grande, el chat ancho y el clima en una tarjeta pequeña junto a la cabecera ---- */
   .jh-shell{--bw:clamp(min(104px,(100vw - 104px)/8),9.7vw,150px)}
@@ -53,7 +53,8 @@
   .jh-shell .jh-composer .jh-send>i{display:none}
   .jh-shell.jh-shell .jh-quick.jh-quick button{min-height:42px;padding-block:3px;font-size:17px}
   .jh-shell .jh-quick button :is(.jh-symbol,.jh-icon){width:28px!important;height:28px!important;inline-size:28px!important;block-size:28px!important}
-
+}
+@media (min-width:47.51em) and (min-height:31.26em){
   /* ---- Pestañas: un solo cuadro, a toda la pantalla ---- */
   #view:not([hidden]):not(:has(.chx)){padding:10px 14px 0!important}
   #view .vh.vh,.stage.b #view .vh.vh{min-height:56px;padding:0 6px!important;margin:0;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}#view .vh.vh::before,#view .vh.vh::after{display:none}
@@ -67,11 +68,12 @@
   #view .vb.vb:not(.vb-trabajo)>.cd:first-child:not(:only-child):not(.amp-open){flex:none!important}
   #view .vb .cd :is(.li2,.ec-l,.rp-row,.kvr,.ec-ev){font-size:18px;line-height:1.4}#view .vb .cd :is(.li2,.ec-l,.rp-row,.kvr) :is(b,span,small,em){font-size:max(16px,1em)}
 #view .ec-tiles{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}#view .ec-tiles>div{padding:12px 6px;gap:6px}#view .ec-tiles b{font-size:24px}#view .ec-tiles small{font-size:16px}#view .ec-tiles :is(.bb,.jiw,img,svg){width:36px!important;height:36px!important;margin:0!important}#view .ec-tiles .bb{display:grid;place-items:center}
-  .stage.b.stage.b .jh-shell .jh-go .jh-sala.b3d:not(.off){border-color:transparent!important;background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box!important;outline:0}
 
   #view .vb .cd.pt-vacia:only-child>.lb .bb::before,#view .vb .cd.pt-vacia:only-child>.lb .bb::after{display:none}
-
-  /* ---- Conversación a pantalla completa ---- */
+}
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
+  .stage.b.stage.b .jh-shell .jh-go .jh-sala.b3d:not(.off){border-color:transparent!important;background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box!important;outline:0}
+  /* ---- Conversación: los mismos globos en la portada y en la Sala, en la tablet y en el teléfono tumbado ---- */
   #view .chx .msg{max-width:88%}#view .chx .msg .bub{font-size:15.5px;line-height:1.35;padding:7px 13px}#view .chx .thr{padding:12px 22px;gap:8px}
   /* Láminas de cristal: transparentes, de canto marcado y flotando. Sin desenfoque de fondo, que en la tablet cuesta caro. */
   #app.stage :is(.jh-thread,.chx .thr) .msg:is(.me,.ja) .bub{--lz:linear-gradient(112deg,#fff0 16%,#ffffff24 16.4% 27%,#fff0 27.4% 33%,#ffffff17 33.4% 36%,#fff0 36.4%);position:relative;border:2px solid;border-radius:16px;font-size:max(15px,calc(1.3*var(--u,11px)))!important;font-weight:550;line-height:1.35}
@@ -96,7 +98,7 @@
   .stage .pt-pulsa.pt-pulsa{transform:translateY(5px)!important;filter:brightness(1.18)!important;transition:none!important}
 }
 /* Al hablar o dictar nada se mueve bajo el dedo: «Te escucho» ocupa el sitio de los cuatro atajos mientras dura, con su misma altura. */
-@media (min-width:47.51em) and (min-height:31.26em){
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
   .jh-shell .jh-chat:has(>.esc){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
   .jh-shell .jh-chat:has(>.esc)>.jh-thread{grid-row:1}.jh-shell .jh-chat:has(>.esc)>:is(.jh-quick,.esc){grid-row:2;grid-column:1}.jh-shell .jh-chat:has(>.esc)>.jh-composer{grid-row:3}
   .jh-shell .jh-chat:has(>.esc)>.jh-quick{visibility:hidden}
@@ -127,7 +129,7 @@
 /* Tablet pequeña: cabecera más recogida. */
 @media (min-width:47.51em) and (max-width:1240px) and (min-height:31.26em) and (min-aspect-ratio:1/1){
   .jh-shell .jh-header>.jh-alerts>.jh-cta.b3d:not(.off){min-width:0;width:auto;flex:1 1 0;padding-inline:4px}.jh-shell .jh-header{gap:8px}.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0}
-  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:5px 9px}.jh-shell .jh-wx.jh-wx .wx-next{gap:7px}.jh-shell .jh-wx.jh-wx .wx-next img{display:none}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:5px 9px}.jh-shell .jh-wx.jh-wx .wx-next{gap:7px}.jh-shell .jh-wx.jh-wx .wx-next>span{gap:1px}.jh-shell .jh-wx.jh-wx .wx-next img{width:18px;height:18px}
 }
 /* Tablet muy pequeña o ventana estrecha: la cabecera reparte su sitio y el clima dice lo justo. */
 @media (min-width:47.51em) and (max-width:1000px) and (min-height:31.26em) and (max-aspect-ratio:1/1){
@@ -142,6 +144,43 @@
   .jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button.go,.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{font-size:12.5px;padding-inline:3px;gap:3px;letter-spacing:-.02em}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button .jh-icon{width:20px;height:20px}
   .jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){padding-block:8px 14px;gap:8px 14px;grid-template-rows:minmax(max-content,1fr) auto auto minmax(0,.4fr)}.jh-shell .jh-who [data-founder-welcome]{font-size:17px}.jh-shell .jh-vozs .jh-voz.jh-voz{min-height:30px}
   .jh-shell.jh-shell .jh-nav .b3d.jh-cta:not(.off){font-size:13.5px;padding-inline:2px}
+}
+/* Teléfono tumbado: la portada aprobada de la tablet, con las mismas piezas en el mismo sitio, a escala. Nada propio (Jean, 27-12-2026). */
+@media (min-width:37.5em) and (max-height:31.25em){
+  .stage.janus-home-layout.janus-home-layout{--u:8px;overflow:hidden!important}
+  .jh-shell{--bh:43px;--bi:20px;--bf:12px;--bw:clamp(66px,calc((100vw - 90px)/8),92px)}
+  .jh-shell.jh-shell.jh-shell.jh-shell{height:100dvh;min-height:0;box-sizing:border-box;gap:11px 12px;padding:6px max(9px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom)*.5 + 7px) max(9px,env(safe-area-inset-left))}
+  .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{min-width:0;min-height:0;margin:0;padding:3px 9px 6px;gap:9px;flex-wrap:nowrap}
+  .jh-shell .jh-header .jh-logo.jh-logo{width:38px;height:38px;inline-size:38px;block-size:38px}.jh-shell .jh-brand.jh-brand{flex:none;gap:6px}.jh-shell .jh-brand .jh-wordmark{width:70px}.jh-shell .jh-brand time{font-size:13px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .jh-shell.jh-shell.jh-shell :is(.jh-header>.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-nav>.jh-more>summary).jh-cta:not(.off){min-width:0;width:100%;height:var(--bh);min-height:0;padding:1px 1px 3px;border-radius:12px;font-size:calc(var(--bf)*var(--fit-b,1))}
+  .jh-shell .jh-badge.jh-badge{top:-5px;min-width:19px;height:19px;font-size:11px;padding:0 4px}
+  .jh-shell .janus-language-switch.janus-language-switch{gap:7px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{position:relative;inline-size:29px;block-size:29px;min-inline-size:0;min-block-size:0;width:29px;height:29px;padding:2px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button::after{content:"";position:absolute;inset:-7px -3px;border:0;background:none;box-shadow:none;border-radius:0}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 9px}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx{gap:0 8px}
+  .jh-shell .jh-wx.jh-wx .wx-now{gap:6px}.jh-shell .jh-wx.jh-wx .wx-now img{width:21px;height:21px}.jh-shell .jh-wx.jh-wx .wx-now strong{font-size:18px;line-height:1.1}.jh-shell .jh-wx.jh-wx .wx-now p b{font-size:12.5px}
+  .jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:8px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next>span{gap:2px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:16px;height:16px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:12px;line-height:1.2}
+  .jh-shell .jh-wx.jh-wx.jh-wx :is(.wx-air,.wx-air b,.wx-air i){font-size:12px;line-height:1.15}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx .jh-note{font-size:11.5px}
+  .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero{min-width:0;min-height:0;padding:5px 12px 6px}
+  .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){grid-template-columns:minmax(0,1fr) min(54%,430px);grid-template-rows:minmax(max-content,1fr) auto auto;gap:7px 12px;padding-inline-end:22px}.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)) .jh-who.jh-who{align-self:center}
+  .jh-shell .jh-hero.jh-hero .jh-who.jh-who{gap:4px}.jh-shell.jh-shell .jh-who [data-founder-welcome]{font-size:16px;line-height:1.2}.jh-shell.jh-shell .jh-hero .jh-vozs.jh-vozs .jh-voz.jh-voz{box-sizing:border-box;height:26px!important;min-height:0!important;min-block-size:0;padding:0 12px;font-size:12.5px;line-height:1}.jh-shell .jh-vozs.jh-vozs{gap:6px}
+  .jh-shell.jh-shell .jh-hero .jh-go.jh-go{gap:8px;padding:0 0 5px}.jh-shell.jh-shell .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){flex:1 1 0;min-width:0;min-height:36px;height:36px;padding:0 6px 2px;border-radius:12px;font-size:14px}.jh-shell .jh-go .jh-cta :is(img,.jh-symbol,.jh-icon){width:20px!important;height:22px!important;inline-size:20px!important;block-size:22px!important}
+  .jh-shell.jh-shell .jh-chat.jh-chat{gap:7px;margin:0}
+  .jh-shell.jh-shell .jh-hero .jh-quick.jh-quick{gap:7px;padding:0 0 5px}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{flex-direction:row;min-height:32px;height:32px;padding:0 3px 2px;gap:3px;border-radius:12px;font-size:calc(12.5px*var(--fit-q,1))}.jh-shell.jh-shell .jh-quick.jh-quick button :is(.jh-symbol,.jh-icon){width:19px!important;height:19px!important;inline-size:19px!important;block-size:19px!important}
+  .jh-shell.jh-shell .jh-composer.jh-composer{padding:1px 6px 5px;gap:7px;min-height:0}.jh-shell.jh-shell .jh-composer .attp{width:30px;height:30px;min-width:0;min-height:0}
+  .jh-shell .jh-tx{display:block;width:100%;height:32px;padding:0 6px;border:0;background:none;color:var(--jh-text);font:600 15px/32px Inter,system-ui,sans-serif;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+  .stage .jh-shell .jh-composer :is(.b3d.jh-send,.jh-mic.dict.dict).jh-send.jh-send.jh-send:not(.off),.stage .jh-shell .jh-composer .jh-mic.dict.dict.dict.dict{min-width:78px;height:29px;min-height:29px;padding:0 8px 1px;border-radius:10px;font-size:13px!important}.stage .jh-shell .jh-composer .jh-mic.dict img{width:17px!important;height:20px!important}
+  .jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-presence{width:clamp(150px,21.5vw,190px);gap:3px;padding:0 9px 0 0}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-who.jh-who{gap:2px}.jh-shell.jh-shell .jh-hero.jh-hero.jh-hero:has(.jh-thread *) .jh-vozs.jh-vozs .jh-voz.jh-voz{height:23px!important}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){height:33px;min-height:33px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-robot.jh-robot{flex:1 1 0;min-height:0;width:100%;height:auto;aspect-ratio:auto;display:grid;place-items:center;container-type:size}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-robot>*{width:min(100cqw,100cqh)!important;height:min(100cqw,100cqh)!important;max-width:none!important;max-height:none!important}.jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:12.2px;line-height:1.15;letter-spacing:-.02em;white-space:nowrap}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){font-size:12.5px;padding-inline:2px;gap:2px}
+  #app.stage .jh-shell .jh-thread .msg:is(.me,.ja) .bub.bub{font-size:14px!important;padding:4px 10px}.stage.stage .jh-shell .jh-thread.jh-thread{gap:11px!important;padding:8px 12px 18px!important}.stage .jh-shell .jh-thread .msg:not(.gen)>small{font-size:11.5px!important}
+  .stage .chx-c.chx-c{margin-bottom:6px;padding:3px 14px calc(env(safe-area-inset-bottom)*.5 + 9px)}.stage #view .chx-c textarea{min-height:40px;height:40px;padding:8px 14px;font-size:16px}#view .chx-c .attp{width:38px;height:38px}.stage .chx-h.chx-h{padding:4px 14px 7px}.stage .chx-id b{font-size:19px}.stage #view .chx .thr{padding:10px 18px 24px!important;gap:12px!important}
+  .jh-shell.jh-shell.jh-shell>.jh-nav.jh-nav{gap:9px;padding:0 0 4px}
+}
+/* Teléfono estrecho tumbado: lo mismo, con la cabecera y el clima más recogidos. */
+@media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{gap:6px;padding-inline:6px}.jh-shell .jh-header .jh-logo.jh-logo{width:28px;height:28px;inline-size:28px;block-size:28px}.jh-shell .jh-brand .jh-wordmark{width:58px}.jh-shell .jh-brand time{font-size:11px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{gap:5px}.jh-shell .janus-language-switch.janus-language-switch{gap:4px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{inline-size:25px;block-size:25px;width:25px;height:25px}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 6px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:5px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:13px;height:13px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:10.5px}
+  .jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{font-size:calc(11.5px*var(--fit-q,1));letter-spacing:-.02em;gap:2px;padding-inline:2px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:10.8px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-voz.jh-voz.jh-voz{padding-inline:9px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){font-size:11.5px}.jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){padding-inline-end:10px;grid-template-columns:minmax(0,1fr) 56%}
 }
 /* Pantalla grande (computador): todo crece a la vez. */
 @media (min-width:1600px) and (min-height:850px){

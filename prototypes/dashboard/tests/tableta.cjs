@@ -4,9 +4,9 @@ const D = path.join(__dirname, '..'), HTML = fs.readFileSync(process.argv[2] || 
 const T = fs.readFileSync(path.join(__dirname, 'e2e-en-claude.cjs'), 'utf8'), falso = T.slice(T.indexOf('const falso = ') + 14, T.indexOf("for (const x of ['Propuesta")).trim().replace(/;$/, '').replace("let text = 'Respuesta de muestra.'", "let text = 'Primer párrafo de muestra.\\n\\n\\n- Uno\\n- Dos\\n\\nÚltimo.'");
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const caja = (p, q) => p.evaluate((q) => { const e = [...document.querySelectorAll(q)].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; }, q);
-async function abre(b, s, w, h) {
+async function abre(b, s, w, h, sinDatos) {
   const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }); p.on('pageerror', (e) => { throw e; });
-  await p.addInitScript('(' + falso + ")('bien')");
+  await p.addInitScript('(' + (sinDatos ? falso.replace('rachas: 44, lluvia: 60, min: 4, max: 9', 'rachas: 23, lluvia: 60, min: null, max: null') : falso) + ")('bien')");
   await p.route('**/*', (r) => { const u = r.request().url(); return u === 'https://pagina.example/' ? r.fulfill({ contentType: 'text/html', body: HTML }) : /^(data|blob):/.test(u) ? r.continue() : r.abort(); });
   await p.goto('https://pagina.example/'); await p.waitForTimeout(1800);
   if (s === 'b') { await p.evaluate(() => document.querySelector('[data-act="skin"][data-arg="b"]').click()); await p.waitForTimeout(400); }
@@ -31,6 +31,29 @@ async function portada(b, s, w, h) {
     const m = await p.evaluate(() => { const ve = (q) => [...document.querySelectorAll('#view ' + q)].filter((e) => e.getClientRects().length); const cs = ve('.vb .cd').map((e) => Math.round(e.getBoundingClientRect().x)), vb = document.querySelector('#view .vb').getBoundingClientRect(); return { sobra: ve('.tabs').length + ve('.nt').length + ve('.amp-b').length, col: new Set(cs).size, w: vb.width, b: vb.bottom, mas: ve('.pt-mas-b').length, txt: document.querySelector('#view .vb').innerText }; });
     ok(m.sobra === 0, id + v + ' sin otras pestañas, flecha ni ventanas'); ok(m.col <= 1, id + v + ' un solo cuadro'); ok(m.w >= w * .94 && m.b >= h - (m.mas ? 110 : 30), id + v + ' a pantalla completa'); if (v === 'clima') ok(!/Rachas/.test(m.txt), id + 'Clima sin rachas');
   }
+  await p.close();
+}
+// El teléfono tumbado enseña ESTA misma portada, a escala: ni otra composición, ni barra propia, ni clima agrandado (Jean, 27-12-2026).
+async function tumbado(b, s, w, h, sinDatos) {
+  const p = await abre(b, s, w, h, sinDatos), id = s + (sinDatos ? ' sin datos' : '') + ' tumbado ' + w + '×' + h + ': ';
+  const mira = async (que) => {
+    const m = await p.evaluate(() => {
+      const ve = (q) => [...document.querySelectorAll('.jh-shell ' + q)].filter((e) => e.getClientRects().length), c = (q) => { const r = ve(q)[0]?.getBoundingClientRect(); return r && { x: r.x, y: r.y, w: r.width, h: r.height, r: r.right, b: r.bottom }; };
+      const pisa = []; const bs = ve(':is(button,summary)').filter((e) => !e.closest('.jh-more-list,.jh-thread')); bs.forEach((x, i) => bs.slice(i + 1).forEach((y) => { const a = x.getBoundingClientRect(), z = y.getBoundingClientRect(); if (Math.min(a.right, z.right) - Math.max(a.left, z.left) > 1 && Math.min(a.bottom, z.bottom) - Math.max(a.top, z.top) > 1 && !x.contains(y) && !y.contains(x)) pisa.push((x.innerText || x.className) + '/' + (y.innerText || y.className)); }));
+      const letra = (e) => { const t = document.createTreeWalker(e, 4), l = []; while (t.nextNode()) if (t.currentNode.data.trim() && !t.currentNode.parentElement.closest('.jh-badge')) { const g = document.createRange(); g.selectNodeContents(t.currentNode); l.push(...g.getClientRects()); } return l; };
+      const corta = bs.filter((e) => { const r = e.getBoundingClientRect(); return letra(e).some((t) => t.left < r.left - .5 || t.right > r.right + .5 || t.bottom > r.bottom + .5); }).map((e) => e.innerText), wx = ve('[data-home-card="clima"]')[0], w0 = wx.getBoundingClientRect(), fuera = [...wx.querySelectorAll('b,small,strong,img,i')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > w0.right || r.left < w0.left || r.bottom > w0.bottom || r.top < w0.top); }).length;
+      return { cab: c('.jh-robot .jh3'), ho: c('.jh-robot'), who: c('.jh-who'), chat: c('.jh-chat'), hero: c('.jh-hero'), hd: c('.jh-header'), wx: c('[data-home-card="clima"]'), nav: c('.jh-nav'), comp: c('.jh-composer'), txt: wx.innerText, dib: [...wx.querySelectorAll('.wx-next img')].filter((e) => e.getClientRects().length).length, barra: ve('.jh-bar').length, azules: ve('.jh-nav>.jh-cta,.jh-nav>.jh-more>summary').length, acc: ve('.jh-go .jh-cta').length, sobra: document.documentElement.scrollWidth - innerWidth, pisa, corta, fuera };
+    });
+    ok(!m.barra && m.comp && m.acc === 2 && m.azules === 8, id + que + 'las piezas de la tablet, sin barra propia'); ok(m.ho.x < m.chat.x && m.ho.r <= m.chat.x + 2, id + que + 'cabeza a la izquierda y lo demás a su derecha'); ok(m.wx.x >= m.hd.r - 1 && Math.abs(m.wx.y - m.hd.y) < 3 && m.wx.w <= w * .38, id + que + 'clima pequeño, arriba a la derecha');
+    ok(m.dib === 3 && /Lluvia/.test(m.txt) && !/Rachas|—/.test(m.txt) && !m.fuera, id + que + 'el clima, con sus dibujos y dentro de su tarjeta (' + m.txt.replace(/\n/g, ' ') + ', fuera ' + m.fuera + ')'); ok(m.who.y >= m.hero.y && m.comp.b <= m.hero.b + 1 && m.hero.b <= m.nav.y && m.nav.b <= h + 1 && m.sobra <= 0, id + que + 'todo en una pantalla ' + JSON.stringify([m.hero.y, m.who.y, m.comp.b, m.hero.b, m.nav.y, m.nav.b]));
+    ok(!m.pisa.length, id + que + 'nada encima de nada: ' + m.pisa); ok(!m.corta.length, id + que + 'ningún texto cortado: ' + m.corta); return m;
+  };
+  const m = await mira(''); ok(Math.min(m.cab.w, m.cab.h) >= h * .42, id + 'la cabeza es la protagonista (' + Math.round(m.cab.h) + ')');
+  if (sinDatos) return p.close(); // sin mínima ni máxima no se pinta «— / —», y las rachas no aparecen nunca
+  // Escribir abre el chat entero, como en el teléfono de pie; al volver, la conversación está en la portada.
+  await p.locator('.jh-tx').tap(); await p.waitForSelector('#view .chx'); ok(true, id + 'escribir abre el chat'); await p.locator('.chx-b').first().tap(); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('.jh-shell .jh-quick button').click()); await p.waitForTimeout(900); if (await p.locator('#view .chx').count()) await p.locator('.chx-b').first().tap(); await p.waitForFunction(() => document.querySelectorAll('.jh-thread .msg').length > 1); await p.waitForTimeout(300); const v = await mira('conversando: '); ok(v.cab.h >= h * .24, id + 'conversando, la cabeza sigue presente (' + Math.round(v.cab.h) + ')');
+  const g = await p.evaluate(() => [...document.querySelectorAll('.jh-thread .msg')].map((m) => { const b = m.querySelector('.bub'), c = getComputedStyle(b), q = m.querySelector('small').getBoundingClientRect(), r = b.getBoundingClientRect(); return parseFloat(c.borderTopWidth) >= 2 && /gradient/.test(c.backgroundImage) && (q.left >= r.right - 1 || q.right <= r.left + 1); })); ok(g.length > 1 && g.every(Boolean), id + 'globos de cristal con la hora al lado');
   await p.close();
 }
 // El teclado encoge la pantalla útil, no el aparato: la caja, el foco y lo escrito se quedan.
@@ -70,7 +93,8 @@ async function quietos(b, w, h) {
   await c.close();
 }
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const echado = [['a', 811, 353], ['b', 811, 353], ['a', 844, 390], ['b', 932, 430], ['a', 740, 360], ['b', 667, 375], ['a', 811, 353, true]]; for (let i = 0; i < echado.length; i += 2) await Promise.all(echado.slice(i, i + 2).map((x) => tumbado(b, ...x)));
   await Promise.all([quietos(b, 1280, 740), quietos(b, 800, 1180), quietos(b, 1138, 640)]);
   await Promise.all([portada(b, 'a', 1280, 740), portada(b, 'b', 1280, 740)]); await Promise.all([portada(b, 'a', 1138, 640), portada(b, 'b', 1340, 800)]);
   await Promise.all([teclado(b, 'portada'), teclado(b, 'sala')]); for (const m of ['quieto', 'mueve', 'repinta']) await toque(b, m);

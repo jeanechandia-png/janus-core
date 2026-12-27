@@ -179,9 +179,9 @@ function renderApprovedTabletHome(M, X) {
   const auth = runtime && !signed ? '<button type="button" class="b3d jh-cta" data-founder-inline>' + tr("Identificarme") + '</button>' +
     '<p role="status" data-founder-entry-status></p><a class="b3d jh-cta" data-founder-setup hidden href="/?returnTo=' + encodeURIComponent(isB ? '/dashboard/b' : '/dashboard/a') + '#approvals">' + tr("Vincular este dispositivo") + '</a>' : '';
   const composer = escStrip() + '<div class="jh-composer">' + attBtn('s') + '<div class="jh-input">' + attChips() +
-    '<textarea data-f="msg" rows="2" maxlength="2000" aria-label="' + tr("Mensaje para Janus") + '" placeholder="' + tr("Escribe…") + '">' + esc(UI.draft || '') + '</textarea></div>' +
+    (tumbado() ? '<button type="button" class="jh-tx" data-act="chatOpen">' + (UI.draft ? esc(UI.draft) : tr("Escribe…")) + '</button></div>' : '<textarea data-f="msg" rows="2" maxlength="2000" aria-label="' + tr("Mensaje para Janus") + '" placeholder="' + tr("Escribe…") + '">' + esc(UI.draft || '') + '</textarea></div>') +
     dictateButton() +
-    '<button type="button" class="b3d jh-cta jh-send" data-act="send" aria-label="' + tr("Enviar") + '"><span>' + tr("Enviar") + '</span><i aria-hidden="true">➤</i></button></div>';
+    '<button type="button" class="b3d jh-cta jh-send" data-act="' + (tumbado() && !(UI.draft || '').trim() ? 'chatOpen' : 'send') + '" aria-label="' + tr("Enviar") + '"><span>' + tr("Enviar") + '</span><i aria-hidden="true">➤</i></button></div>';
   const lastReply = msgs.at(-1);
   const readReply = signed && lastReply?.who === 'ja' && lastReply.fromCore
     ? '<button type="button" class="b3d jh-cta" data-act="readLastResponse"' + (UI.readingResponse ? ' disabled' : '') + '>' + tr('Escuchar respuesta') + '</button>' : '';
@@ -199,7 +199,7 @@ function renderApprovedTabletHome(M, X) {
     '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
     PANT.pieles(isB, nl, tr) + '</div></details>';
   // En el teléfono se conversa a pantalla completa (src/chat.js): aquí, lo último que dijo Janus y la barra del chat, siempre a la vista.
-  const phone = isPhone(), last = phone && msgs.filter((m) => m.who === 'ja').at(-1);
+  const phone = isPhone() && !tumbado(), last = phone && msgs.filter((m) => m.who === 'ja').at(-1);
   const lastText = last ? (() => { const d = document.createElement('div'); d.innerHTML = jaMsg(last); return (d.querySelector('.bub') || d).textContent.trim().slice(0, 180); })() : '';
   const bar = '<div class="jh-bar"><button type="button" class="jh-write" data-act="chatOpen">' + icon('💬') + '<span>' + tr('Escribe a Janus…') + '</span></button>' + (auth ? '' : talkButton('corto')) + '</div>';
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +

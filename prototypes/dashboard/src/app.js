@@ -125,7 +125,7 @@ document.addEventListener('janus:founder-session-changed', rerender);
 document.addEventListener('janus:voice-ready', rerender);
 // La bandera existente actualiza la portada, sin crear otra sesión ni perder el borrador.
 document.addEventListener('janus:language-changed', event => { if (event.detail?.scope === 'founder') render(); });
-try { matchMedia(PHONE_MQ).addEventListener('change', () => render()); } catch (e) { }
+try { for (const q of [PHONE_MQ, TUMBADO_MQ]) matchMedia(q).addEventListener('change', () => render()); } catch (e) { }
 window.addEventListener('popstate', onRoute);
 
 const field = (name) => { const el = document.querySelector('#view [data-f="' + name + '"]'); return el ? el.value.trim() : ''; };
