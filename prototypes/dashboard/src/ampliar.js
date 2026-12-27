@@ -49,8 +49,8 @@ function ampApply() {
   const k = isPhone() ? 1 : clamp(Math.min(innerWidth / 1000, innerHeight / 480), 1.15, 2.6);
   card.classList.add('amp-open'); if (AMP.fresh) card.classList.add('amp-in');
   card.style.setProperty('--amp-k', k.toFixed(2));
-  card.style.setProperty('--amp-w', Math.floor(Math.min(innerWidth * (isPhone() ? 1 : .94), 1150 * k) / k) + 'px');
-  card.style.setProperty('--amp-h', Math.floor(innerHeight * (isPhone() ? 1 : .94) / k) + 'px');
+  card.style.setProperty('--amp-w', Math.floor(Math.min(innerWidth * (isPhone() || PANT.una() ? 1 : .94), 1150 * k) / k) + 'px');
+  card.style.setProperty('--amp-h', Math.floor(innerHeight * (isPhone() || PANT.una() ? 1 : .94) / k) + 'px');
   card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-label', lb.textContent.replace(/[✕⤢]/g, '').replace(ft('Cerrar'), '').trim());
   if (typeof card.showPopover === 'function') { card.setAttribute('popover', 'manual'); try { card.showPopover(); } catch (e) { } }
@@ -86,7 +86,7 @@ window.addEventListener('resize', () => { if (AMP.key !== null && !document.quer
 /* Menú superior: ninguna pestaña cortada ni arrastre lateral. */
 let tabsWatch = null;
 function fitTabs() {
-  const nav = document.querySelector('#view:not([hidden]) .vh .tabs'); if (!nav) return;
+  const nav = document.querySelector('#view:not([hidden]) .vh .tabs'); if (!nav || (PANT.una() && !isPhone())) return;
   let more = nav.querySelector('.tb-more');
   if (!more) {
     more = document.createElement('span'); more.className = 'tb2 tb-more'; more.setAttribute('data-act', 'tabsAll'); more.setAttribute('role', 'button'); more.tabIndex = 0;

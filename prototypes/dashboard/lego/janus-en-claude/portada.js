@@ -7,7 +7,7 @@ wxHome = function () {
   const wind = ecWind();
   const parts = ecParts(w).filter(([, x]) => x.t != null).map(([n, x]) => '<span><small>' + n + '</small>' + (x.sky ? '<img src="' + ecSky(x.sky) + '" alt="">' : '') + '<b>' + ecDeg(x.t) + '</b></span>').join('');
   return '<div class="jh-wx"><div class="wx-now"><img src="' + ecSky(w.sky) + '" alt=""><strong>' + ecDeg(w.temp != null ? w.temp : w.max) + '</strong><p><b>' + ecDeg(w.min) + ' / ' + ecDeg(w.max) + '</b><small>' + esc(w.place) + '</small></p></div>' +
-    '<p class="wx-air">' + (w.gust == null ? '' : '<span>' + ecT('Rachas', 'Stoten') + ' <b>' + ecKmh(w.gust) + '</b></span>') + (w.rain == null ? '' : '<span><i>' + ecT('Lluvia', 'Regen') + '</i> <b>' + w.rain + '%</b></span>') + '</p>' + '<div class="wx-next">' + parts + '</div>' +
+    '<p class="wx-air">' + (w.gust == null || !isPhone() ? '' : '<span>' + ecT('Rachas', 'Stoten') + ' <b>' + ecKmh(w.gust) + '</b></span>') + (w.rain == null ? '' : '<span><i>' + ecT('Lluvia', 'Regen') + '</i> <b>' + w.rain + '%</b></span>') + '</p>' + '<div class="wx-next">' + parts + '</div>' +
     (wind ? '<p class="jh-wind' + (wind.gust > 40 ? ' bad' : '') + '" role="status">⛺ ' + wind.gust + ' km/h · ' + esc(wind.when) + '</p>' : '') + '</div>';
 };
 const ecStatus = () => { const bad = [[EC.mail, ecT('correo', 'e-mail')], [EC.cal, ecT('agenda', 'agenda')]].filter(([S]) => S.err).map((x) => x[1]); return bad.length ? '⚠ ' + ecT('Sin leer: ', 'Niet gelezen: ') + bad.join(', ') : EC.mail.data && EC.cal.data ? ecT('Conectado', 'Verbonden') : ecT('Conectando…', 'Verbinden…'); };

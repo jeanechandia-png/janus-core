@@ -29,7 +29,8 @@ function decorate(viewId) {
   JanusGold.bindLit();
   if (skinNow() !== 'b') goldify(view.hidden ? dash : view); // monedas y botones de oro: solo A (B tiene sus propias superficies); los iconos son los mismos en las dos pieles
   legible(view.hidden ? null : view);
-  glintIcons(view.hidden ? dash : view);
+  // En la tablet, la pestaña primero; el brillo de los iconos, cuando ya está abierta.
+  clearTimeout(glintIcons.t); if (PANT.una() && !isPhone()) glintIcons.t = setTimeout(() => glintIcons(view.hidden ? dash : view), 380); else glintIcons(view.hidden ? dash : view);
   const isNew = viewId !== LAST_VIEW;
   LAST_VIEW = viewId;
   const host = view.hidden ? dash : view;
@@ -60,9 +61,9 @@ function glintIcons(host) {
     glintIcons.css.textContent = css; document.head.append(glintIcons.css);
   }
   host.querySelectorAll('.ji-gl').forEach((n) => n.remove());
-  const now = -(performance.now() / 1000), jobs = [];
+  const now = -(performance.now() / 1000), jobs = [], pausas = [];
   host.querySelectorAll('img.ji3,.jh-icon').forEach((img, i) => {
-    img.style.setProperty('--ji-d', (now - (i % 7) * .63).toFixed(2) + 's');
+    const pausa = (now - (i % 7) * .63).toFixed(2) + 's'; if (PANT.una() && !isPhone()) pausas.push([img, pausa]); else img.style.setProperty('--ji-d', pausa); // primero se mide todo y luego se escribe: alternarlo obligaba a rehacer los estilos con cada icono
     if (REDUCED) return;
     let box = img.parentElement; while (box && box !== host && getComputedStyle(box).display.startsWith('inline') && !/flex|grid|block/.test(getComputedStyle(box).display)) box = box.parentElement;
     const cls = glintIcons.by && glintIcons.by.get(img.getAttribute('src')); if (!box || !cls) return;
@@ -70,6 +71,7 @@ function glintIcons(host) {
     if (a.width < 24 || !b.width || !b.height) return;
     jobs.push([box, cs.position === 'static', cls, img, (a.left - b.left) / b.width * 100, (a.top - b.top) / b.height * 100, a.width / b.width * 100, a.height / b.height * 100]);
   });
+  pausas.forEach(([img, d]) => img.style.setProperty('--ji-d', d));
   jobs.forEach(([box, still, cls, img, x, y, w, h]) => {
     if (still) box.style.position = 'relative';
     const g = document.createElement('span'); g.className = 'ji-gl ' + cls; g.setAttribute('aria-hidden', 'true');

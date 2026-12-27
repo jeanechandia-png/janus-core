@@ -1,0 +1,41 @@
+{
+  "piece": "janus-pantalla",
+  "name": "Una pestaña, una pantalla: teléfono, tablet y computador",
+  "moduleVersion": "1.0.0",
+  "origin": "27 dic 2026, órdenes de Jean: cada pestaña a pantalla completa y solo con su tema; «Más» como pantalla de botones flotantes con Opción A y Opción B; portada de la tablet aprobada en oscuro y en claro.",
+  "files": {
+    "janus-pantalla.js": "PANT: qué enseña cada pestaña, «Más», opciones de piel y letra que no se sale aunque el aparato la agrande",
+    "janus-pantalla.css": "pestañas y «Más» en todos los aparatos; Opción B, blanca y azul, sin dorado",
+    "tableta.css": "portada aprobada de tablet y computador, en horizontal y vertical; nada se anima si no se ve",
+    "toque.js": "un toque, una acción, con señal inmediata; el teclado no encoge ni rehace la pantalla"
+  },
+  "dependencies": [
+    "src/dash.js (enchufe PANT; sin la pieza, cada función devuelve lo de siempre)",
+    "src/portada.css (medidas --u y metales)",
+    "janus-gold (esmalte e iconos)"
+  ],
+  "approved": {
+    "date": "2026-12-27",
+    "references": [
+      "docs/aprobados/tableta-oscuro.webp",
+      "docs/aprobados/tableta-claro.webp"
+    ],
+    "alsoIncluded": [
+      "docs/aprobados/tableta-sin-conversacion-oscuro.webp",
+      "docs/aprobados/tableta-sin-conversacion-claro.webp"
+    ],
+    "test": "tests/tableta.cjs"
+  },
+  "excludedFrom": [
+    "build.cjs --kendra: la app de Kendra no carga esta pieza"
+  ],
+  "tests": [
+    "tests/tableta.cjs",
+    "tests/una-pestana.cjs",
+    "tests/letra-grande.cjs",
+    "tests/contraste.cjs"
+  ],
+  "knownLimits": [
+    "Probada en Chromium con toque, teclado y CPU frenada simulados; en la Samsung y el iPhone reales, por confirmar."
+  ]
+}

@@ -99,6 +99,10 @@ jobs:
           for f in lego/janus-en-claude/*.js; do node --check "$f"; done
           node build.cjs --claude
           node tests/e2e-en-claude.cjs
+          node tests/tableta.cjs
+          node tests/una-pestana.cjs
+          node tests/letra-grande.cjs
+          node tests/contraste.cjs
       - name: Regresión de maquetación A/B
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright

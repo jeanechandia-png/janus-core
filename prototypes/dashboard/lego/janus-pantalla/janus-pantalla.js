@@ -4,13 +4,12 @@
  * con todos los botones en relieve y las dos versiones: Opción A (negro y oro) y Opción B (fondo claro).
  * El título de cada pantalla dice lo mismo que el botón que la abre, en cualquier aparato. */
 Object.assign(PANT, {
-  /** ¿Cada pestaña ocupa la pantalla entera? Solo en el teléfono. */
-  una: () => isPhone(),
+  /** ¿Cada pestaña ocupa la pantalla entera y habla solo de su tema? Sí, en teléfono, tablet y computador (Jean, 27-12-2026). */
+  una: () => true,
   aprobar: 'Aprobar', // una palabra (Jean, 27-12-2026)
   /** [id, icono, título] de una pantalla. */
   titulo: (id, sub) => (id === 'janus' && sub === 'aprob' ? ['janus', '✅', PANT.aprobar] : TABS.find((x) => x[0] === id)),
-  /** En el teléfono «Proyectos» abre la lista de proyectos; en la tablet, la Sala, que ya la lleva al lado. */
-  ruta: (r) => (r === 'trabajo/janus' && isPhone() ? 'proyectos' : r),
+  ruta: (r) => (r === 'trabajo/janus' ? 'proyectos' : r),
   cabecera: (tr) => '<header class="pt-mas"><button type="button" class="back" data-act="masCerrar">← Dashboard</button><h2>' + esc(tr('Más')) + '</h2></header>',
   /** Las dos opciones llenan justo el final de la última fila: `n` son los botones que van antes. */
   pieles(isB, nl) {
@@ -18,7 +17,7 @@ Object.assign(PANT, {
     return [['a', nl ? 'Optie A' : 'Opción A', nl ? 'Donker' : 'Oscura'], ['b', nl ? 'Optie B' : 'Opción B', nl ? 'Licht' : 'Clara']].map(([k, t, d]) =>
       '<button type="button" class="b3d jh-cta pt-piel pt-' + k + ' pt-n' + (n % 4) + '" data-act="skin" data-arg="' + k + '" aria-pressed="' + ((k === 'b') === isB) + '"><i aria-hidden="true"></i><span>' + t + '<small>' + d + '</small></span></button>').join('');
   },
-  cierra() { if (!isPhone()) return; UI.mas = false; const d = document.querySelector('.jh-more'); if (d) d.open = false; if (history.state && history.state.janusMas) { try { history.back(); } catch (e) { } } },
+  cierra() { UI.mas = false; const d = document.querySelector('.jh-more'); if (d) d.open = false; if (history.state && history.state.janusMas) { try { history.back(); } catch (e) { } } },
   /** La letra nunca se sale de su botón, diga lo que diga el aparato (Jean, 27-12-2026: su iPhone agranda la letra de la página).
    *  1) Se mide un texto patrón y se devuelve la letra a su tamaño. 2) Cada familia de botones encoge su letra, toda por igual, si aun así no cabe. */
   ajusta() {
@@ -45,7 +44,7 @@ const FAMILIAS = [['b', '.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-more>summary'], 
 /* «Atrás» del teléfono cierra «Más» y vuelve a la portada. */
 document.addEventListener('toggle', (ev) => {
   const d = ev.target; if (!d.matches || !d.matches('.jh-more') || !!UI.mas === d.open) return; UI.mas = d.open;
-  if (d.open && isPhone()) { try { if (!(history.state && history.state.janusMas)) history.pushState({ janusMas: 1 }, '', location.href); } catch (e) { } }
+  if (d.open) { try { if (!(history.state && history.state.janusMas)) history.pushState({ janusMas: 1 }, '', location.href); } catch (e) { } }
 }, true);
 /* Cambiar de pantalla o ir «Atrás» siempre deja «Más» cerrado: la portada puede no repintarse si nada más cambió. */
 for (const ev of ['popstate', 'hashchange']) window.addEventListener(ev, () => { const d = document.querySelector('.jh-more'); if (d && d.open && !(history.state && history.state.janusMas && !location.hash)) { UI.mas = false; d.open = false; } });

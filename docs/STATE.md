@@ -1,3 +1,17 @@
+## 27-dic-2026 · Portada de la tablet APROBADA, en oscuro y en claro
+
+**Orden Founder (27-dic):** «Esta es la versión aprobada. Regístrala igual en oscuro y en fondo claro.» Referencia: `prototypes/dashboard/docs/aprobados/tableta-oscuro.webp` y `tableta-claro.webp`. **No cambiarla sin orden suya**; la guarda `tests/tableta.cjs`. La del teléfono está aprobada aparte y no se toca al trabajar en la tablet.
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.0.0)
+- Cabeza grande también al conversar; chat ancho y alto; caja de escribir y atajos en un bloque centrado; clima en tarjeta pequeña, con lluvia y sin rachas; fecha y hora gruesas; «Dictar» y «Enviar» finos en 3D. Ninguna franja de lado a lado.
+- Cada pestaña, a pantalla completa y solo con su tema: fuera la fila de iconos, la flecha «↗» y las tarjetas en ventana.
+- Teclado: al abrirse, el alto útil bajaba de 500 px, el dashboard se creía teléfono y rehacía la pantalla. Ahora decide el tamaño del aparato (`aparato()` en `build.cjs`).
+- Toques (`toque.js`): señal al apoyar el dedo y una sola acción por toque. Menos trabajo: lo oculto no se anima y los iconos se miden de una vez.
+- Teléfono: letra que no se sale con la letra grande del iPhone, «Aprobar» en vez de «Por aprobar», chat claro legible, cabeza que gira en cualquier ángulo e iconos en alta definición.
+**(b) Verificado:** `tableta`, `una-pestana`, `letra-grande`, `contraste` y `e2e-en-claude` en teléfono, tablet y computador. La app de Kendra, igual que antes.
+**No comprobado:** Samsung y iPhone reales. El fallo de «hay que pulsar dos o tres veces» no se reprodujo en Chromium; sí la lentitud que lo explicaría.
+**Punto de conexión pendiente:** el módulo de clonación de voz lo hace otro agente y se anexará a Janus por `docs/voice-elevenlabs-provider.md`. No tocar voces hasta entonces.
+**(c) Siguiente:** unir a `main` con el visto bueno del Founder.
+
 ## 27-dic-2026 · El chat manda; textos abreviados; idiomas y chat completo en el teléfono
 
 **Órdenes Founder (27-dic):** la portada está saturada: iconos y una o dos palabras, sin cambiar el diseño. «El chat es donde se resuelve todo»: tiene prioridad. En el teléfono, chat a pantalla completa como WhatsApp, ChatGPT o Claude. Una sola medalla, arriba y girando; abajo, la cabeza dorada. Selector de idiomas visible. Correos siempre con «Traducir al español».

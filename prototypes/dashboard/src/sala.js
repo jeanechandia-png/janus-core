@@ -72,7 +72,7 @@ function vTrabajo(M, X, sub) {
     ? msgs.map((m, k) => k === lastAppr && robotOn() ? '<div class="msg ja gen appr"><div class="mjw">' + miniJano() + '</div>' + jaMsg(m) + '</div>' : m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') + typing
     : (typing || '<div class="empty"><div class="j3mic go" data-act="despierta" role="button" tabindex="0" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.mic + '" alt=""></div><b class="serif gld">' + esc(P.n) + '</b><div class="sugs">' + (P.id === 'janus' ? HOME_ASK : [['📁', 'Estado', 'Resume el estado del proyecto'], ['⏭', 'Siguiente', 'Prepara el siguiente paso'], ['🔎', 'Investigar', 'Investiga con fuentes: ¿cómo verificas una respuesta?']]).map(([e, word, t]) => '<span class="sg2"' + act('suggest', homeAsk(t), t) + '>' + e + ' ' + esc(ft(word)) + '</span>').join('') + '</div></div>')) + '</div>';
   const nl = escNl(), say = (es, n) => (nl ? n : es);
-  const composer = !isPhone() && chatVoice() ? chatVoiceBar() : (escOn('hablar') ? escStrip() : '') + '<section class="cmp-card" aria-label="' + say('Tu mensaje', 'Jouw bericht') + '"><div class="cmp">' + attBtn('s') +
+  const composer = !isPhone() && !PANT.una() && chatVoice() ? chatVoiceBar() : (escOn('hablar') ? escStrip() : '') + '<section class="cmp-card" aria-label="' + say('Tu mensaje', 'Jouw bericht') + '"><div class="cmp">' + attBtn('s') +
     '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="' + say('Escribe…', 'Typ…') + '" aria-label="' + say('Mensaje para Janus', 'Bericht voor Janus') + '">' + esc(UI.draft) + '</textarea></div>' +
     dictateButton() + '<span class="gsend btn" role="button" tabindex="0"' + act('send', '', 'Enviar') + '>' + esc(ft('Enviar')) + '</span></div>' +
     (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</section>';
@@ -83,7 +83,7 @@ function vTrabajo(M, X, sub) {
     '<button type="button" class="greet-pick" data-act="greetMode" aria-pressed="' + greetAuto() + '"><i></i><span><b>' + say('Me saluda al abrir', 'Begroet mij bij openen') + '</b><small>' + (greetAuto() ? say('Automático', 'Automatisch') : say('Empiezo yo', 'Ik begin')) + '</small></span></button>') +
     panel('pjc', P.e, ft('Proyecto'), PGRP_TXT[P.grp], '<div class="kv">' + [['🏷', 'Estado declarado', P.decl ? P.decl + ' · Jean 13-oct' : 'Por confirmar'], ['📌', 'Grupo', PGRP_TXT[P.grp] + ' · propuesta'], P.eco ? ['🌐', 'En Internet', P.next] : ['⏭', 'Siguiente paso', P.next], ['🐙', 'Repositorio', P.repo || '—']].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + esc(r[2]) + '</b></div>').join('') +
     (P.eco ? '<div class="kvr"><span class="bb s">📡</span><span>' + esc(ft('Estado')) + '</span><b class="mono" data-eco-live="' + P.id + '" role="status">…</b></div>' : '') + '</div>' + (P.eco ? '<button type="button" class="btn2 mono" data-janus-ecosystem="products">' + esc(ft('Mi ecosistema')) + '</button>' : '') + prs) + '</div>';
-  if (isPhone()) return chatScreen(P, left, right, thread);
+  if (isPhone() || PANT.una()) return chatScreen(P, left, right, thread);
   return frame('trabajo', sub, M, '<div class="sala" data-js="' + UI.js + '">' + left + center + right + '</div>' + avatarPanel());
 }
 
