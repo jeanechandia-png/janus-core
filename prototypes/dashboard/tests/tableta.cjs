@@ -53,8 +53,25 @@ async function toque(b, modo) {
   }
   await p.close();
 }
+// Al pulsar «Hablar» o «Dictar» ningún botón cambia de sitio bajo el dedo, y solo hay un «Parar» a la vista.
+async function quietos(b, w, h) {
+  const c = await b.newContext({ viewport: { width: w, height: h } }); await c.addInitScript(() => { window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { } stop() { this.onend?.(); } abort() { } }; sessionStorage.setItem('janus.greeted', '1'); });
+  const p = await c.newPage(); await p.route(/^https?:/, (r) => r.abort()); await p.goto('file://' + path.join(D, 'dist/Janus-A-Obsidiana-interactivo.html')); await p.waitForSelector('.jh-shell .talk'); await p.waitForTimeout(900);
+  const sitio = () => p.evaluate(() => [...document.querySelectorAll('.jh-shell :is(button,summary,a.b3d,textarea)')].filter((e) => !e.closest('.esc,.jh-more-list') && e.offsetWidth).map((e) => [e.dataset.act || e.className, e.offsetLeft, e.offsetTop, e.offsetWidth].join()));
+  for (const conversa of [false, true]) {
+    if (conversa) { await p.locator('.jh-quick button').first().click(); await p.waitForFunction(() => document.querySelectorAll('.jh-thread .msg').length > 1 && !document.querySelector('.jh-typing'), null, { timeout: 15000 }); await p.waitForTimeout(600); }
+    for (const q of ['.jh-shell .talk', '.jh-shell .jh-mic']) {
+      const antes = await sitio(); await p.locator(q).click(); await p.waitForSelector('.jh-shell .esc'); await p.waitForTimeout(400);
+      assert.deepStrictEqual(await sitio(), antes, w + 'x' + h + ' ' + q + ': al pulsar no se mueve ningún botón'); n++;
+      ok(await p.evaluate(() => [...document.querySelectorAll('.jh-shell button')].filter((e) => e.offsetWidth && /^Parar$/.test(e.textContent.trim())).length) === 1, w + 'x' + h + ' ' + q + ': un solo «Parar»');
+      await p.locator(q).click(); await p.waitForFunction(() => !document.querySelector('.jh-shell .esc')); await p.waitForTimeout(300); assert.deepStrictEqual(await sitio(), antes, w + 'x' + h + ' ' + q + ': al parar, tampoco'); n++;
+    }
+  }
+  await c.close();
+}
 (async () => {
   const b = await chromium.launch();
+  await Promise.all([quietos(b, 1280, 740), quietos(b, 800, 1180), quietos(b, 1138, 640)]);
   await Promise.all([portada(b, 'a', 1280, 740), portada(b, 'b', 1280, 740)]); await Promise.all([portada(b, 'a', 1138, 640), portada(b, 'b', 1340, 800)]);
   await Promise.all([teclado(b, 'portada'), teclado(b, 'sala')]); for (const m of ['quieto', 'mueve', 'repinta']) await toque(b, m);
   await b.close(); console.log('tableta: ' + n + ' comprobaciones OK');

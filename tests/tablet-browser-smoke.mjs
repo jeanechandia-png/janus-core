@@ -159,16 +159,17 @@ try {
     await page.goto(origin + '/dashboard/' + skin);
     const card = page.locator('[data-home-card="clima"]');
     await card.waitFor();
-    await card.locator('.jh-icon').evaluate(img => img.decode?.().catch(() => {}));
-    assert.ok(await card.locator('.jh-icon').evaluate(img =>
-      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 30), skin + ': icono cargado y visible');
+    // Una sola vista (27-12-2026): el clima lleva su dato, sin icono de título; los iconos en relieve son los de los botones.
+    const icons = page.locator('.jh-nav .jh-icon');
+    await icons.evaluateAll(all => Promise.all(all.map(img => img.decode?.().catch(() => {}))));
+    assert.deepEqual(await icons.evaluateAll(all => [all.length >= 8, all.filter(img => !(img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 26)).length]), [true, 0], skin + ': iconos cargados y visibles');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
     const more = page.locator('.jh-more');
     await more.locator('summary').click();
     assert.deepEqual(await more.locator('.jh-more-list .jh-cta').evaluateAll(buttons =>
       buttons.filter(button => button.scrollWidth > button.clientWidth + 2).map(button => button.textContent)), [],
       skin + ': menú Más sin recortar destinos');
-    await more.locator('summary').click();
+    await more.locator('[data-act="masCerrar"]').first().click(); await page.waitForFunction(() => !document.querySelector('.jh-more').open); // a pantalla completa, con su propio botón para volver
     const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
     const effect = card.locator('.janus-card-sheen');
     await card.locator('h2').dispatchEvent('pointerdown', at);
@@ -181,7 +182,7 @@ try {
     assert.equal(await effect.evaluate(el => getComputedStyle(el).animationName), 'none');
     await card.dispatchEvent('pointercancel', at);
     await page.emulateMedia({ reducedMotion:'no-preference' });
-    await card.locator('.jh-detail').click();
+    await card.click(); // la tarjeta entera abre su pestaña
     await page.locator('#view > .vb-clima').waitFor();
     const inner = page.locator('#view > .vb-clima .cd').first();
     await inner.dispatchEvent('pointerdown', at);
@@ -307,6 +308,7 @@ try {
         const font = getComputedStyle(el);
         return [parseFloat(font.fontSize), Number(font.fontWeight), font.fontFamily];
       });
+      if (locator === heading && actual[0] === 0) continue; // el título que repetía el de la pestaña va oculto: ya lo dice la cabecera
       assert.ok(actual[0] >= size && actual[1] >= weight && /system-ui/.test(actual[2]),
         skin + '/' + id + ': letra interior no cumple ' + JSON.stringify(actual));
     }

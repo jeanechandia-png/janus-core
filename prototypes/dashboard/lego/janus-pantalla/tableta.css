@@ -95,6 +95,26 @@
   .jh-shell .jh-robot .jh3{will-change:transform}
   .stage .pt-pulsa.pt-pulsa{transform:translateY(5px)!important;filter:brightness(1.18)!important;transition:none!important}
 }
+/* Al hablar o dictar nada se mueve bajo el dedo: «Te escucho» ocupa el sitio de los cuatro atajos mientras dura, con su misma altura. */
+@media (min-width:47.51em) and (min-height:31.26em){
+  .jh-shell .jh-chat:has(>.esc){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
+  .jh-shell .jh-chat:has(>.esc)>.jh-thread{grid-row:1}.jh-shell .jh-chat:has(>.esc)>:is(.jh-quick,.esc){grid-row:2;grid-column:1}.jh-shell .jh-chat:has(>.esc)>.jh-composer{grid-row:3}
+  .jh-shell .jh-chat:has(>.esc)>.jh-quick{visibility:hidden}
+  .jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc){grid-template-rows:auto auto}.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc)>:is(.jh-quick,.esc){grid-row:1}.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc)>.jh-composer{grid-row:2}
+  .jh-shell.jh-shell .jh-chat>.esc{contain:size;min-height:0;align-self:stretch;box-sizing:border-box;padding:0 10px;gap:10px;margin-block:0}
+  .jh-shell.jh-shell .jh-chat>.esc .mjw{width:40px!important;height:40px!important}
+  .jh-shell.jh-shell .jh-chat>.esc .esc-tx p{margin:0;max-height:1.25em;overflow:hidden}
+  .jh-shell.jh-shell .jh-chat>.esc .esc-stop{display:none} /* un solo «Parar»: el del botón que se pulsó */
+  .stage .jh-shell.jh-shell .jh-composer .jh-mic.dict.dict.dict{box-sizing:border-box;min-width:max(114px,calc(11.4*var(--u)));justify-content:center}
+  /* «Mi equipo» es un botón más de la fila: mismo alto, canto, letra, icono y línea que sus vecinos. */
+  .jh-shell.jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d:not(.off){box-sizing:border-box;height:var(--bh);min-height:0;min-block-size:0;flex-direction:column;justify-content:center;gap:1px;padding:3px 6px 5px;border-radius:14px}
+  .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-icon{width:var(--bi);height:var(--bi);inline-size:var(--bi);block-size:var(--bi)}
+  .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-title{font-size:calc(var(--bf)*var(--fit-b,1))!important;line-height:1.15;letter-spacing:-.02em}
+  .jh-shell .jh-header>.janus-header-tools{padding-bottom:10px;margin-inline-start:12px;gap:8px}
+}
+@media (min-width:75em) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  .jh-shell.jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d:not(.off){width:var(--bw)}
+}
 /* Vertical: Janus arriba y su bloque debajo; los ocho botones, en dos filas. */
 @media (min-width:47.51em) and (min-height:31.26em) and (max-aspect-ratio:1/1){
   .jh-shell>.jh-nav.jh-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}

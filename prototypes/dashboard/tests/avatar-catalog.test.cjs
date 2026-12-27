@@ -24,7 +24,9 @@ test('los robots retirados no existen en la biblioteca, el código ni la aplicac
 test('la dashboard del Founder se ensambla sin criaturas ni su juego', () => {
   const build = read('build.cjs'), kid = /const DE_KENDRA = new Set\(\[([^\]]+)\]\)/.exec(build)[1];
   for (const f of ['src/companero.js', 'janus-creatures-3d.js', 'janus-stage-3d.js', 'janus-creature-slot.js', 'janus-avatar-catalog.js', 'companion.js', 'three-r160.min.js']) assert.ok(kid.includes(f), f);
-  assert.match(build, /KENDRA \? files : files\.filter\(\(f\) => !DE_KENDRA\.has\(f\)\)/);
+  assert.match(build, /KENDRA \? files\.filter\(\(f\) => !SIN_KENDRA\.has\(f\)\) : files\.filter\(\(f\) => !DE_KENDRA\.has\(f\)\)/);
+  const suyo = /const SIN_KENDRA = new Set\(\[([^\]]+)\]\)/.exec(build)[1]; // y la app de Kendra, sin las piezas de la pantalla del Founder
+  for (const f of ['janus-pantalla.js', 'paginas.js', 'toque.js', 'cabeza-viva.js']) assert.ok(suyo.includes(f), f);
 });
 test('la cabeza da la vuelta entera y cada emoción es distinta; solo la explosión enciende los ojos', () => {
   const frames = fs.readdirSync(path.join(BASE, 'lego/janus-activity/assets/giro')).filter((f) => f.endsWith('.webp')).map((f) => +f.slice(1, 4)).sort((a, b) => a - b);
