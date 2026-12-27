@@ -531,3 +531,16 @@
   .jh-shell.jh-shell .jh-nav.jh-nav{row-gap:20px;padding-block:0 9px}
   .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:5px 13px 6px}.jh-shell .jh-wx.jh-wx.jh-wx{row-gap:4px}
 }
+/* Teléfono: botones azules, «Hablar» y banderas, más pequeños (Jean, 27-12-2026). La zona que responde al dedo sigue siendo de 44 px. */
+@media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){
+  .jh-shell{--bh:44px;--bi:19px;--bf:clamp(11.5px,2.95vw,11.8px)}
+  .jh-shell.jh-shell :is(.jh-header>.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-nav>.jh-more>summary):not(.off){padding:2px 0 3px;border-radius:12px}
+  .jh-shell.jh-shell .jh-bar :is(.jh-write,.talk.b3d:not(.off)){height:34px;font-size:15px}
+  .jh-shell.jh-shell .jh-bar .talk.b3d:not(.off){position:relative;align-self:center;padding-inline:9px;gap:4px;border-radius:11px;font-size:14px}.jh-shell.jh-shell .jh-bar .talk img{width:16px;height:20px}
+  .jh-shell .janus-language-switch.janus-language-switch{gap:12px}
+  .jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{position:relative;inline-size:32px;block-size:32px;min-inline-size:0;min-block-size:0;width:32px;height:32px;padding:2px}
+  .jh-shell .jh-bar{cursor:pointer}.jh-shell .janus-language-switch .janus-language-button.janus-language-button::after{content:"";position:absolute;inset:-6px;border:0;background:none;box-shadow:none;border-radius:0}
+}
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){
+  .jh-shell.jh-shell :is(.jh-header>.jh-alerts.jh-alerts,.jh-nav.jh-nav){grid-template-columns:repeat(4,minmax(0,74px));justify-content:space-between;gap:20px 0}
+}

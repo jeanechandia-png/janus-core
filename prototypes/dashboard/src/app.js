@@ -182,6 +182,8 @@ function trigger(el) {
 }
 // «Más» se cierra tocando fuera de la lista: en el teléfono la lista tapa su propio botón.
 document.addEventListener('click', (ev) => { document.querySelectorAll('.jh-more[open]').forEach((d) => { if (!d.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); d.open = false; } }); }, true);
+// «Hablar» es pequeño: tocar justo a su alrededor, dentro de la barra, también cuenta.
+document.addEventListener('click', (ev) => { const bar = ev.target; if (!bar.classList || !bar.classList.contains('jh-bar')) return; const t = bar.querySelector('.talk'); if (t && ev.clientX > t.getBoundingClientRect().left - 5) t.click(); });
 $root.addEventListener('click', (ev) => {
   if (ev.target.closest('input,select,textarea,a[href]') && !(AMP.key !== null && !ev.target.closest('.amp-open'))) return;
   if (ampClick(ev)) return;
