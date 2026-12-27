@@ -186,7 +186,7 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
   assert.ok(start >= 0);
   let lang = 'es', skin = 'a';
   const render = runInNewContext(dash.slice(dash.indexOf('const HOME_ASK =')) + '\nrenderApprovedTabletHome;', {
-    miniJano: () => '', isPhone: () => false, ft: String, ESC_JS: {}, chatLive: () => '',
+    miniJano: () => '', isPhone: () => false, tumbado: () => false, ft: String, ESC_JS: {}, chatLive: () => '',
     skinNow: () => skin, localStorage: { getItem: () => lang }, iconAsset: () => null, esc: String,
     sessionStorage: { getItem: () => null }, document: { querySelector: () => null },
     projById: () => ({ id: 'janus' }), UI: { pSel: 'janus', js: 'listo', draft: 'texto de prueba' },

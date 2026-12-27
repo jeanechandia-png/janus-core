@@ -1,3 +1,12 @@
+## 27-dic-2026 · JANUS como app con el logo aprobado, y la portada aprobada también en el teléfono tumbado
+
+**Órdenes Founder (27-dic):** «Necesito la opción de descarga con el logo aprobado, tipo app» y «esta es la… opción aprobada» (portada de tablet, oscura y clara).
+**(a) Qué se cambió**
+- `lego/janus-app` 1.0.0 (nueva): en el computador, «Más» ofrece «Instalar» / «Abrir app» en la app de Claude; para iPhone y iPad, `perfil.cjs` genera el acceso con icono. El logo es siempre el medallón de `apps/pwa/icons`, byte a byte. `tools/pwa.cjs` usa ese mismo logo.
+- `lego/janus-pantalla` 1.2.3 y `lego/janus-en-claude` 1.1.1: el teléfono tumbado usa la portada y la Sala aprobadas de la tablet, a escala. Se retiró la composición propia que el titular no había aprobado.
+**(b) Verificado:** `janus-app`, `e2e-en-claude` (cuatro tamaños y la app instalable), `tableta`, `una-vista`, `skin`, tipos y 1161 pruebas del núcleo. Kendra, igual que antes.
+**No comprobado:** iPhone, Samsung y computador reales.
+
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 
 **Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.

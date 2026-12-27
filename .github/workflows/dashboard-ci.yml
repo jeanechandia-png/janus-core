@@ -39,7 +39,7 @@ jobs:
       - name: Dependencias originales (sin credenciales)
         run: npm install --no-audit --no-fund
       - name: Una sola figura de Janus; criaturas solo para Kendra
-        run: node --test prototypes/dashboard/tests/avatar-catalog.test.cjs
+        run: node --test prototypes/dashboard/tests/avatar-catalog.test.cjs prototypes/dashboard/tests/janus-app.test.cjs
       - name: Seguridad infantil local - ningún mensaje sensible sin filtro ni registro privado literal
         run: node --test prototypes/dashboard/tests/child-evidence-safety.test.cjs prototypes/dashboard/tests/child-conversation-integration.test.cjs
       - name: Puerta de seguridad JANUS CORE (sin salida a proveedores externos)

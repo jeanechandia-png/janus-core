@@ -1,0 +1,20 @@
+{
+  "piece": "janus-app",
+  "name": "JANUS como app, con el logo aprobado",
+  "moduleVersion": "1.0.0",
+  "origin": "27 dic 2026, orden de Jean: opción de descarga tipo app con el logo aprobado.",
+  "files": {
+    "janus-app.js": "computador: botón «Instalar» / «Abrir app» en «Más» y logo de la app instalada",
+    "janus-app.css": "el botón, con el mismo relieve que los demás",
+    "perfil.cjs": "iPhone y iPad: genera el acceso con icono en la pantalla de inicio"
+  },
+  "logo": "apps/pwa/icons/janus-icon-{180,192,512}.png (medallón aprobado; se copia byte a byte, nunca se redibuja)",
+  "dependencies": ["janus-en-claude (ecUse, ecT)", "janus-pantalla (PANT.cabecera)"],
+  "sibling": "apps/pwa/app-install.js instala la PWA que sirve JANUS Core en la tablet",
+  "test": "tests/janus-app.test.cjs",
+  "knownLimits": [
+    "El botón solo sale en la app de Claude para computador: es la única que instala páginas como app.",
+    "iPhone: el acceso abre la página en Safari o en Claude, con la sesión de su dueño; iOS lo enseña como «No verificado» porque no lleva firma comercial.",
+    "Sin comprobar en un iPhone ni en un computador reales."
+  ]
+}

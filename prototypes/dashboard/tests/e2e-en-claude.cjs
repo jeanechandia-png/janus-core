@@ -31,7 +31,10 @@ const falso = (modo) => {
   };
   sample.json = async (input) => { log.push(['claude', 'json', input]); if (modo === 'sin-permiso') throw err('not_granted'); return /ordena el correo/.test(input) ? [{ id: 'c1', importante: true, motivo: 'Pide respuesta hoy' }, { id: 'c2', importante: false }] : { resumen: 'Responde a la clienta y asegura la carpa.', hacer: [{ que: 'Contestar el presupuesto', ruta: 'correo' }, { que: 'Recoger la carpa', ruta: 'clima' }] }; };
   sample.limits = async () => ({ webSearch: true });
-  window.claude = { use: async (n) => ({ mcp, sample }[n] || null) };
+  // Como en la app de Claude para computador (se puede instalar) o, sin marca, como en un teléfono o un navegador (no se puede).
+  const pone = (r) => { const s = localStorage.getItem('prueba.app'); if (r) localStorage.setItem('prueba.app', r); return s; }, app = { state: async () => pone(), request: async () => { log.push(['app', 'instala', navigator.userActivation.isActive]); return pone('installed') && 'installed'; }, open: async () => { log.push(['app', 'abre', navigator.userActivation.isActive]); return 'opened'; } };
+  const desktop = pone() === 'ventana' ? { install: app, app: { dock: { setIcon: async (u) => { log.push(['app', 'icono', u]); return { written: true }; } } } } : { install: { ...app, state: async () => pone() || 'unavailable' } };
+  window.claude = { use: async (n) => ({ mcp, sample, desktop }[n] || null) };
 };
 for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente', 'Producir Reel', 'Bloque de estudio']) ok(!HTML.includes(x), 'el archivo no lleva datos de ejemplo: ' + x);
 (async () => {
@@ -89,6 +92,18 @@ for (const x of ['Propuesta Potensic', 'Barbería en Huissen', 'Llamada cliente'
     await p.locator('[data-act="apprOk"]').last().click(); await p.waitForFunction(() => /Apuntado en tu Google Calendar/.test(document.querySelector('#thr').textContent)); const c = await crear(); ok(c.length === 1 && c[0][2].startTime === '2027-01-08T10:00:00' && c[0][2].overrideReminders.map((x) => x.minutes).join() === '1440,120', 'al aprobar se crea una vez, con aviso un día y 2 horas antes', JSON.stringify(c));
     const web = await p.evaluate(() => window.LLAMADAS.filter((x) => x[1] === 'web').map((x) => x[2]).join(' ')); ok(!/cliente\.example|Clienta|Reunión/.test(web), 'nada privado en las búsquedas de Internet');
     ok(!p.fuera.length, 'la página no llama a ningún otro sitio', p.fuera.slice(0, 3).join()); ok(!p.errs.length, 'sin errores', p.errs.join(' | ')); await p.close();
+  }
+  if (!process.env.SOLO || process.env.SOLO === 'app') {
+    console.log('\n[app instalable]'); const mas = async (p) => { await p.locator('.jh-more summary').click(); await p.waitForTimeout(250); return p.locator('.pt-app'); }, logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../../../apps/pwa/icons/janus-icon-192.png')).toString('base64');
+    for (const [w, h] of [[390, 844], [1280, 800]]) { const p = await abre(w, h, 'bien', 'Ciudad de muestra'); await p.waitForSelector('.jh-more'); await p.waitForTimeout(400); ok(await (await mas(p)).count() === 0, w + ': donde no se puede instalar, no hay botón'); await p.close(); }
+    for (const piel of ['a', 'b']) for (const [w, h] of [[1280, 800], [1920, 1080]]) {
+      const p = await abre(w, h, 'bien', 'Ciudad de muestra'); await p.evaluate(() => localStorage.setItem('prueba.app', 'available')); await p.reload(); await p.waitForSelector('.jh-more'); if (piel === 'b') { await mas(p); await p.locator('.pt-piel.pt-b').click(); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = ''; }); } await p.waitForTimeout(300);
+      if (!await p.locator('.jh-more[open]').count()) await mas(p); const b = p.locator('.pt-app'); ok(await b.count() === 1 && /Instalar/.test(await b.innerText()), piel + w + ': «Instalar» está en «Más»');
+      const g = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('.pt-app'), k = r('.pt-mas .back:not(.pt-app)'), t = r('.pt-mas h2'), l = document.querySelector('.jh-more-list'); return { libre: a.left - k.right >= 8 && t.left - a.right >= 8, cabe: l.scrollHeight <= l.clientHeight + 1, logo: document.querySelector('.pt-app img').src }; }); ok(g.libre && g.cabe && g.logo === logo, 'con el logo aprobado, sin tocar a nadie y todo en una pantalla'); if (shots) await p.screenshot({ path: path.join(shots, 'app-' + piel + w + '.png') });
+      await b.click(); await p.waitForTimeout(300); if (!await p.locator('.jh-more[open]').count()) await mas(p); ok(/Abrir app/.test(await p.locator('.pt-app').innerText()), 'instalada: pasa a «Abrir app»'); await p.locator('.pt-app').click(); await p.waitForTimeout(150);
+      ok(JSON.stringify(await p.evaluate(() => window.LLAMADAS.filter((x) => x[0] === 'app'))) === '[["app","instala",true],["app","abre",true]]', 'instala y abre en el mismo toque'); ok(!p.errs.length, 'sin errores', p.errs.join(' | ')); await p.close();
+    }
+    const p = await abre(1280, 800, 'bien', 'Ciudad de muestra'); await p.evaluate(() => localStorage.setItem('prueba.app', 'ventana')); await p.reload(); await p.waitForSelector('.jh-more'); await p.waitForTimeout(500); ok(await p.evaluate((l) => window.LLAMADAS.some((x) => x[1] === 'icono' && x[2] === l), logo), 'la app instalada lleva el logo aprobado'); ok(await (await mas(p)).count() === 0, 'dentro de la app ya no se ofrece instalar'); await p.close();
   }
   if (!process.env.SOLO || process.env.SOLO === 'telefono') {
     console.log('\n[sin permiso]'); const p = await abre(390, 760, 'sin-permiso', ''); await p.waitForFunction(() => /Sin leer/.test(document.querySelector('.jh-state').textContent));

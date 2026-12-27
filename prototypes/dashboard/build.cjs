@@ -40,7 +40,7 @@ const DE_KENDRA = new Set(['vendor/companion.js', 'lego/janus-family-guide/janus
 const SIN_KENDRA = new Set(['lego/janus-pantalla/janus-pantalla.js', 'lego/janus-pantalla/paginas.js', 'lego/janus-pantalla/toque.js', 'lego/janus-activity/cabeza-viva.js']);
 const usados = KENDRA ? files.filter((f) => !SIN_KENDRA.has(f)) : files.filter((f) => !DE_KENDRA.has(f));
 // Pieza Lego lego/janus-en-claude: su manifiesto dice qué archivos leen los datos (van primero) y cuáles los pintan (justo antes del arranque).
-if (CLAUDE) { const L = 'lego/janus-en-claude/', m = JSON.parse(rd(L + 'manifest.json')); usados.unshift(...m.datos.map((f) => L + f)); usados.splice(usados.indexOf('src/app.js'), 0, ...m.vistas.map((f) => L + f)); for (const [k, f] of Object.entries(m.arte)) IMG[k] = 'data:image/webp;base64,' + b64(f); }
+if (CLAUDE) { const L = 'lego/janus-en-claude/', m = JSON.parse(rd(L + 'manifest.json')); usados.unshift(...m.datos.map((f) => L + f)); usados.splice(usados.indexOf('src/app.js'), 0, ...m.vistas.map((f) => L + f)); for (const [k, f] of Object.entries(m.arte)) IMG[k] = 'data:image/webp;base64,' + b64(f); usados.splice(usados.indexOf('src/app.js'), 0, 'lego/janus-app/janus-app.js'); IMG.app = 'data:image/png;base64,' + b64('../../apps/pwa/icons/janus-icon-192.png'); }
 // El dashboard de Jean no lleva datos de ejemplo ni escondidos: en su página y en el que sirve su Janus, los moldes van vacíos.
 const REALES = CLAUDE || PUBLIC_SAFE;
 const vacio = (v, k) => (Array.isArray(v) ? v.map((x) => vacio(x)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, vacio(x, n)])) : k === 'id' || k === 'go' ? v : typeof v === 'string' ? '' : typeof v === 'number' ? 0 : typeof v === 'boolean' ? false : v); // la forma, sin contenido
@@ -96,7 +96,7 @@ let html = aparato('<!doctype html>\n<html lang="es">\n<head>\n<meta charset="ut
   'html,body{margin:0;height:100%;overflow:hidden;background:#07070a}\n*{box-sizing:border-box}\n' +
   '.stage{width:100vw;height:100vh;height:100dvh;overflow:hidden;position:relative}\n' +
   '@media (max-aspect-ratio:1/1){.stage{height:69.85vw;top:calc((100dvh - 69.85vw) / 2)}}\n' +
-  px2rem(css) + '\n' + tabletCss + '\n' + rd('src/ampliar.css') + '\n' + rd('src/portada.css') + (CLAUDE ? '\n' + rd('../../apps/pwa/language-buttons.css') + '\n' + rd('lego/janus-en-claude/janus-en-claude.css') : '') + (KENDRA ? '' : '\n' + rd('lego/janus-pantalla/janus-pantalla.css') + '\n' + rd('lego/janus-pantalla/tableta.css')) + '\n</style>\n</head>\n<body>\n' + body + '\n</body>\n</html>\n');
+  px2rem(css) + '\n' + tabletCss + '\n' + rd('src/ampliar.css') + '\n' + rd('src/portada.css') + (CLAUDE ? '\n' + rd('../../apps/pwa/language-buttons.css') + '\n' + rd('lego/janus-en-claude/janus-en-claude.css') : '') + (KENDRA ? '' : '\n' + rd('lego/janus-pantalla/janus-pantalla.css') + '\n' + rd('lego/janus-pantalla/tableta.css')) + (CLAUDE ? '\n' + rd('lego/janus-app/janus-app.css') : '') + '\n</style>\n</head>\n<body>\n' + body + '\n</body>\n</html>\n');
 if (ASIS) { const i = html.indexOf('</style>'); html = CASA.estilo(html.slice(0, i)) + html.slice(i); }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, html);
