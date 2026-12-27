@@ -19,7 +19,7 @@ const mide = (p, sel) => p.evaluate((s) => {
     const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 }); await ctx.route(/^https?:/, (r) => r.abort());
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
     await p.addInitScript(() => { window.JanusHead = () => window.JanusActivity.head.yaw(); });
-    await p.goto(F + '#trabajo'); await p.locator('#view .j3head .jh3 canvas').waitFor(); await p.waitForTimeout(1500);
+    await p.goto(F + '#trabajo'); await p.locator('#view .chx,#view .sala').first().waitFor(); if (await p.locator('.chx-m').count()) await p.locator('.chx-m').click(); await p.locator('#view .j3head .jh3 canvas').waitFor(); await p.waitForTimeout(1500);
     const sala = '#view .jsp', a = await mide(p, sala); ok(a && a.luz > 40 && a.rojo < 12, t('la cabeza se ve, con ojos y boca en luz dorada y sin rojo ' + JSON.stringify(a)));
     ok(await p.evaluate(() => ![window.Janus3D, window.JanusNexo3D, window.JanusCreatures3D, window.JanusStage3D, window.JanusCreatureSlot, window.Companion].some(Boolean) && !document.querySelector('[data-3d],[data-go="companero"]')), t('ni otros robots ni criaturas'));
     await p.locator('#view .avopen .btn').click(); await p.locator('.av-win .avchip').first().waitFor();

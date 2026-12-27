@@ -16,7 +16,7 @@ const ecKeep = {
   set: (k, v) => { try { localStorage.setItem('janus.ec.' + k, JSON.stringify(v)); } catch (_) { /* sin sitio: queda en memoria */ } },
 };
 /** Estado de cada fuente: lo último bueno se conserva y se dice de cuándo es. */
-const EC = { mail: { data: null }, promo: { data: null }, git: { data: null }, cal: { data: null }, wx: ecKeep.get('wx', { data: null }), brief: ecKeep.get('brief', { data: null }), web: false, use: {}, turn: 0 };
+const EC = { mail: { data: null }, fac: { data: null }, promo: { data: null }, git: { data: null }, cal: { data: null }, wx: ecKeep.get('wx', { data: null }), brief: ecKeep.get('brief', { data: null }), web: false, use: {}, turn: 0 };
 const ecWait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function ecUse(name) {
   if (EC.use[name]) return EC.use[name];
@@ -24,6 +24,8 @@ async function ecUse(name) {
   const got = window.claude && typeof window.claude.use === 'function' ? await window.claude.use(name).catch(() => null) : null;
   if (got) EC.use[name] = got; return got;
 }
+const ecNl = () => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } }, ecT = (es, nl) => (ecNl() ? nl : es);
+const EC_WHY_NL = { 'Falta tu permiso': 'Toestemming nodig', 'Conéctalo en claude.ai': 'Verbind het in claude.ai', 'No responde ahora': 'Reageert nu niet', 'Demasiadas consultas seguidas': 'Te veel verzoeken achter elkaar', 'No se pudo leer ahora': 'Nu niet te lezen' };
 const EC_WHY = { not_granted: 'Falta tu permiso', denied: 'Falta tu permiso', server_not_connected: 'Conéctalo en claude.ai', server_unavailable: 'No responde ahora', rate_limited: 'Demasiadas consultas seguidas', upstream_error: 'No responde ahora' };
 const ecWhy = (e) => EC_WHY[e && e.code] || 'No se pudo leer ahora';
 async function ecTool(server, tool, input) {
@@ -37,5 +39,6 @@ async function ecLoad(key, every, read, force) {
   S.busy = (async () => { try { S.data = await read(); S.at = Date.now(); S.err = ''; } catch (e) { S.err = ecWhy(e); if (e && /denied|not_granted/.test(e.code)) S.data = null; } S.busy = null; ecPaint(); return S.data; })();
   return S.busy;
 }
+const ecErr = (S) => ecT(S.err, EC_WHY_NL[S.err] || S.err);
 let ecTimer = 0;
 const ecPaint = () => { clearTimeout(ecTimer); ecTimer = setTimeout(() => { if (!escTyping()) rerender(); }, 60); };

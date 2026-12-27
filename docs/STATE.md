@@ -1,3 +1,19 @@
+## 27-dic-2026 · El chat manda; textos abreviados; idiomas y chat completo en el teléfono
+
+**Órdenes Founder (27-dic):** la portada está saturada: iconos y una o dos palabras, sin cambiar el diseño. «El chat es donde se resuelve todo»: tiene prioridad. En el teléfono, chat a pantalla completa como WhatsApp, ChatGPT o Claude. Una sola medalla, arriba y girando; abajo, la cabeza dorada. Selector de idiomas visible. Correos siempre con «Traducir al español».
+**Regla de tres niveles:** portada (icono, una o dos palabras y una línea) → pestaña (resumen corto) → tocar el resumen (todo el detalle).
+**(a) Qué se cambió**
+- Portada de tablet y computador (`src/dash.js`, `src/portada.css`): el chat es el panel grande, de arriba abajo; las tarjetas van en una columna al lado. Sin mensajes, la cabeza en grande; al conversar sube a una franja. Los cuatro atajos («Hoy», «Facturas», «Prioridad», «Por aprobar») son una fila pequeña sobre la caja y la respuesta sale en el chat.
+- Teléfono: `src/chat.js`, chat a pantalla completa con una sola barra abajo; hablando, un solo «Parar» y nada más. En la portada, la barra «Escribe a Janus…» y «Hablar» queda fija abajo.
+- Correo: `apps/runtime/mail-translate.ts` y `POST /api/mail/translate` (solo Founder); el botón va arriba del correo abierto y alterna con «Ver original». Necesita «Conversación libre» en ☰ → Conexiones.
+- Página de claude.ai (`lego/janus-en-claude` 1.1.0): medallones NL/ES (`idiomas.js`), pestañas en filas cortas y detalle completo al tocar. `src/notas.js` recoge las notas largas en un icono.
+**No volver a hacer:** convertir las tarjetas en cuadros, agrandar los atajos o reducir el chat a una línea. El Founder lo rechazó.
+- **En curso, sin terminar (orden posterior del Founder, 27-dic):** en la portada solo queda la franja del clima; las demás pasan a botones azules en 3D marcado, pocos, y el resto dentro de «Más» (`HOME_KEYS` en `src/dash.js`). Tarjetas y mensajes del chat, flotantes. Sin botón azul «Facturas»: es un anexo de «Prioridad» (`facturasAnexo` en `src/pagos.js`).
+- **Falta:** devolver el atajo «Facturas» de dentro del chat (se quitó por error; el Founder solo pidió quitar el botón azul), reducir la franja del clima en el teléfono, revisar por qué «Hablar» no salía en la barra de abajo en su iPhone y adaptar las pruebas a esta portada.
+**(b) Verificado:** nada de la portada en curso ha pasado todavía la batería completa. No unir a `main` hasta entonces.
+**No comprobado:** iPhone y Samsung reales, teclado de iOS y traducción con un modelo real en la tablet.
+**(c) Siguiente:** terminar lo que falta, pasar las pruebas en teléfono, tablet y computador, y publicar con el visto bueno del Founder.
+
 ## 26-dic-2026 · Órdenes con hora y cambio de voz hablando
 
 **Orden Founder (26-dic):** «necesito poder delegar instrucciones a Janus, necesito que Janus controle la domótica de mi casa»; y, hablándole a Janus, «quiero escuchar mi voz», «¿cómo cambio de voz?».

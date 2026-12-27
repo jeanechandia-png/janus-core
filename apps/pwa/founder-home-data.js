@@ -39,7 +39,8 @@ export function mountFounderHomeData() {
   const signatures=new WeakMap();
   // Solo líneas enteras: la que no cabe se guarda para la pestaña, nunca se ve cortada por la mitad.
   function fit(node) {
-    const lines=[...node.children]; for(const line of lines)line.hidden=false;
+    // En la portada, dos líneas como mucho; el resto se lee al abrir la tarjeta.
+    const home=node.classList.contains('jh-card-body'), lines=[...node.children]; lines.forEach((line,i)=>{line.hidden=home&&i>1;});
     for(let i=lines.length-1;i>0&&node.clientHeight&&node.scrollHeight>node.clientHeight+1;i--)lines[i].hidden=true;
   }
   addEventListener('resize',()=>{for(const node of document.querySelectorAll('[data-home-card="prioridades"] .jh-card-body'))fit(node);});

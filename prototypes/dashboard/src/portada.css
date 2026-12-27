@@ -11,8 +11,6 @@
 .jh-shell .jh-header{flex-wrap:nowrap;gap:calc(.7*var(--u));padding:calc(.55*var(--u)) calc(.9*var(--u));border-radius:calc(1.5*var(--u));box-shadow:0 calc(.5*var(--u)) calc(1.6*var(--u)) calc(-.5*var(--u)) var(--jh-shadow);position:relative;z-index:6}
 .jh-brand{gap:calc(.8*var(--u))}.jh-logo{border:0;background:none;padding:0;cursor:pointer;border-radius:50%;width:calc(4.8*var(--u));height:calc(4.8*var(--u))}.jh-logo img{width:100%;height:100%;border-radius:50%;display:block}
 .jh-wordmark{width:calc(9.4*var(--u))}.jh-brand time{font-size:calc(1.3*var(--u));white-space:nowrap}
-.jh-now{flex:1 1 0;min-width:0;height:calc(5*var(--u));display:flex;align-items:center;gap:calc(.7*var(--u));padding:0 calc(1.1*var(--u));border:1px solid var(--jh-edge);border-radius:calc(1.2*var(--u));background:#7e9ccc1c;color:var(--jh-text);font:600 calc(1.45*var(--u))/1.2 system-ui,sans-serif;text-align:start;cursor:pointer;overflow:hidden}
-.jh-now b{color:var(--jh-muted);flex:none}.jh-now span{min-width:0;overflow:hidden}.jh-now p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jh-now p:nth-child(n+2){display:none}
 .jh-shell .jh-header>.jh-alerts{flex:0 0 auto;flex-wrap:nowrap;order:0;gap:calc(.55*var(--u))}
 .jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){flex:0 0 auto;flex-direction:column;min-height:calc(5.2*var(--u));padding:calc(.3*var(--u)) calc(.7*var(--u));font-size:calc(1.32*var(--u));gap:0;white-space:nowrap;overflow:visible}
 .jh-shell .jh-header>.jh-alerts :is(.jh-symbol,.jh-icon){width:calc(2.6*var(--u))!important;height:calc(2.6*var(--u))!important;inline-size:calc(2.6*var(--u))!important;block-size:calc(2.6*var(--u))!important}
@@ -76,7 +74,6 @@
 .esc{flex:none;display:flex;align-items:center;gap:calc(1*var(--u,10px));padding:calc(.5*var(--u,10px)) calc(1*var(--u,10px));border:2px solid #1e90ff;border-radius:calc(1.4*var(--u,10px));background:linear-gradient(180deg,#eaf4ff,#cfe4ff);color:#0c2450;min-width:0}
 .jh-chat:has(.esc) :is(.jh-greeting,.jh-typing,.jh-voice-reply){display:none}
 .jh-shell .jh-composer textarea::placeholder{color:var(--jh-muted);opacity:1}
-@media (min-aspect-ratio:1/1){.jh-shell:has(.jh-thread .msg){grid-template-rows:auto minmax(0,1.62fr) minmax(0,1fr) auto}}
 .esc[data-esc="piensa"],.esc[data-esc="habla"],.esc[data-esc="saluda"]{border-color:#d49a22;background:linear-gradient(180deg,#fff8e4,#f9e3ae)}
 .esc .mjw{width:calc(8.4*var(--u,10px))!important;height:calc(8.4*var(--u,10px))!important;margin:0!important;flex:none}
 .esc-tx{flex:1;min-width:0}.esc-tx b{display:block;font:800 calc(1.45*var(--u,10px))/1.2 Inter,system-ui,sans-serif;color:#0c2450}.esc-tx p{margin:.2em 0 0;font:600 calc(1.7*var(--u,10px))/1.25 system-ui,sans-serif;color:#0c2450;max-height:2.5em;overflow:hidden;overflow-wrap:anywhere}
@@ -165,8 +162,6 @@
 .jh-shell .jh-composer{border:calc(.3*var(--u)) solid transparent;background:linear-gradient(180deg,#0b0a0e,#1d1b22) padding-box,var(--mt) border-box;box-shadow:inset 0 calc(.35*var(--u)) calc(.7*var(--u)) #000a,0 0 0 1px var(--mt-out)}
 .stage.b .jh-shell .jh-composer{background:linear-gradient(180deg,#d9e4f6,#fff 40%) padding-box,var(--mt) border-box;box-shadow:inset 0 calc(.35*var(--u)) calc(.7*var(--u)) #0a1c4040,0 0 0 1px var(--mt-out)}
 .jh-shell .jh-greeting{border:1px solid var(--jh-edge);font-weight:700;color:var(--jh-text)}
-.jh-shell .jh-now{border:2px solid var(--mt-in);box-shadow:inset 0 2px 5px #0005,0 1px 0 var(--mt-lit)}
-.jh-shell .jh-now b{color:var(--jh-text);font-weight:800}
 .jh-shell .jh-voz{border-width:2px;font-weight:700}
 .jh-shell :is(.jh-card,.jh-quick button):active{box-shadow:inset 0 0 0 calc(.3*var(--u)) #35a7ff,inset 0 calc(.5*var(--u)) calc(1*var(--u)) #0006,0 0 0 1.5px var(--mt-out),0 2px 6px var(--mt-drop)}
 @media (max-aspect-ratio:1/1){.jh-shell .jh-presence{border-bottom:0}.jh-shell .jh-presence::after{inset:auto 0 0;width:auto;height:calc(.42*var(--u))}}
@@ -230,8 +225,7 @@
 /* ===== Teléfono de pie: la misma portada, con medidas de teléfono. La letra crece y la página baja; nada se corta. ===== */
 @media (max-width:47.5em) and (max-aspect-ratio:1/1){
   .stage.janus-home-layout{--u:clamp(8.4px,2.32vw,14px);overflow:hidden auto!important}
-  .jh-shell{height:auto;min-height:100dvh;grid-template-rows:auto auto auto auto;align-content:start;padding:calc(env(safe-area-inset-top) + var(--u)) var(--u) calc(env(safe-area-inset-bottom) + 1.4*var(--u))}
-  .jh-shell .jh-now{height:auto;min-height:calc(5*var(--u))}
+  .jh-shell{height:auto;min-height:100dvh;grid-template-rows:none;align-content:start;padding:calc(env(safe-area-inset-top) + var(--u)) var(--u) calc(env(safe-area-inset-bottom) + 1.4*var(--u))}
   .jh-shell .jh-header>.jh-alerts{gap:calc(.7*var(--u))}
   .jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){flex:1 1 auto;padding:calc(.4*var(--u)) calc(.55*var(--u));font-size:calc(1.38*var(--u));letter-spacing:-.01em}
   .jh-shell .jh-hero{grid-template-rows:auto auto;gap:calc(1.1*var(--u))}
@@ -305,3 +299,166 @@
 @media (max-width:779px){.ora-2{grid-template-columns:minmax(0,1fr)}#view .vh h1.vt{overflow:hidden}#view .vh h1.vt :is(.jg-wordmark-wrap,.jg-wordmark){max-width:100%}}
 @media (max-width:779px){#view .vb .seg{flex-wrap:wrap;max-width:100%;min-width:0;border-radius:18px}}
 @media (max-width:779px){#view .vb .topbar{flex-wrap:wrap;min-width:0}#view .vb .topbar>.mono.dim{flex:1 1 12em;min-width:0;white-space:normal}}
+
+/* ===== Portada abreviada (Jean, 27-12-2026) =====
+ * El diseño de siempre con los textos abreviados: título de una palabra y dos líneas como mucho.
+ * Una sola medalla, arriba y girando; en el panel, la cabeza dorada de Janus. */
+.jh-shell .jh-logo[data-founder-robot]{width:calc(5.6*var(--u));height:calc(5.6*var(--u));min-width:46px;min-height:46px;perspective:420px}
+.jh-shell .jh-logo[data-founder-robot] img{animation:jm-spin 9s linear infinite;transform-origin:center}
+.jh-shell .jh-logo[data-founder-robot]{position:relative}.jh-shell .jh-logo[data-founder-robot]::after{--ring:#f0a531;content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;border:2px solid color-mix(in srgb,var(--ring) 25%,transparent);border-top-color:var(--ring);border-inline-end-color:var(--ring);animation:jm-orbit 2.8s linear infinite}.jh-shell .jh-logo[data-core-ready="true"]::after{--ring:#22b98a}
+.jh-shell .jh-robot{border-radius:0;box-shadow:none;background:radial-gradient(circle at 50% 60%,#d9a24333,transparent 66%)}.jh-shell .jh-robot::after{display:none}
+.jh-shell .jh-robot .jh3{width:100%;height:100%}
+@media(prefers-reduced-motion:reduce){.jh-shell .jh-logo[data-founder-robot] img,.jh-shell .jh-logo[data-founder-robot]::after{animation:none}}
+.jh-shell .jh-header>.jh-alerts{margin-inline-start:auto}
+.jh-shell .jh-presence h1{font-size:0;line-height:0;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.jh-shell .jh-presence .jh-state.ok{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.jh-who:has(.jh-state.ok)>[data-founder-welcome]:not([hidden])::before{content:"";display:inline-block;width:.6em;height:.6em;margin-inline-end:.45em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d5ffe2,#1fbf62 45%,#0a7a3a);box-shadow:0 0 .5em #2fe07a}
+.jh-shell .jh-vozs>span{flex:none}.jh-vozs>span img{width:1.9em;height:1.9em;object-fit:contain;display:block}
+.jh-shell .jh-send i{display:none;font-style:normal}
+.jh-shell .jh-go{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jh-shell .jh-card ul{list-style:none;padding:0;margin:0}
+/* Notas largas de las pestañas: recogidas en su símbolo; se leen al tocarlo. */
+#view .nota>summary{list-style:none;display:inline-grid;place-items:center;width:44px;height:44px;cursor:pointer}#view .nota>summary::-webkit-details-marker{display:none}
+#view .nota>summary img{width:30px;height:30px;object-fit:contain}
+#view .ml-top{position:sticky;top:0;z-index:2;justify-content:space-between}#view .ml-read .ml-body{max-height:none}
+#view .rp-tx.go>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ===== El chat manda (Jean, 27-12-2026: «el chat es donde se resuelve todo») =====
+ * Tablet y computador: la conversación ocupa todo el ancho; debajo, la franja del clima y una fila de botones.
+ * Sin mensajes, Janus en grande; en cuanto se habla, sube a una franja y todo el sitio es del texto. */
+.jh-shell .jh-quick.jh-quick{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(.7*var(--u))}
+.jh-shell .jh-quick button{display:flex;align-items:center;justify-content:center;gap:calc(.5*var(--u));min-width:0;min-height:44px;padding:2px calc(.6*var(--u));border-radius:99px;font:700 max(13px,calc(1.45*var(--u)))/1.1 Inter,system-ui,sans-serif;white-space:nowrap}
+.jh-shell .jh-quick :is(.jh-symbol,.jh-icon){--q:max(28px,calc(2.7*var(--u)));width:var(--q)!important;height:var(--q)!important;inline-size:var(--q)!important;block-size:var(--q)!important;flex:none}
+.jh-shell .jh-thread:not(:has(*)){display:none}
+@media (min-width:47.51em) and (min-height:31.26em){
+  .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;overflow:hidden}
+  .jh-shell>:is(.jh-header,.jh-nav){grid-column:1/-1}
+  .jh-shell.jh-shell .jh-hero{display:flex;flex-direction:column;gap:calc(.9*var(--u));min-height:0}
+  .jh-shell.jh-shell .jh-presence{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(1.2*var(--u));padding:0;border:0;text-align:center}.jh-shell .jh-presence.jh-presence::after{display:none}
+  .jh-shell.jh-shell .jh-robot{flex:0 1 calc(27*var(--u));width:auto;height:auto;max-width:none;min-height:0;aspect-ratio:1}
+  .jh-shell .jh-presence .jh-who{display:flex;flex-direction:column;align-items:center;gap:calc(.8*var(--u))}.jh-shell .jh-who [data-founder-welcome]{font-weight:800;font-size:calc(2.5*var(--u))}
+  .jh-shell .jh-vozs{flex-wrap:nowrap}.jh-shell .jh-go,.jh-shell .jh-auth{width:min(100%,calc(46*var(--u)))}.jh-shell .jh-auth .jh-cta{width:100%}
+  .jh-shell.jh-shell .jh-chat{flex:none;min-height:0}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-chat{flex:1 1 0}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-presence{flex:none;flex-direction:row;justify-content:flex-start;text-align:start;padding-bottom:calc(.7*var(--u));border-bottom:1px solid var(--jh-line)}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-robot{flex:none;width:calc(7.5*var(--u))}
+  .jh-shell .jh-hero:has(.jh-thread *) .jh-who{flex:1;flex-direction:row;flex-wrap:wrap;gap:calc(.4*var(--u)) calc(1.4*var(--u))}.jh-shell .jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:calc(1.8*var(--u))}
+  .jh-shell .jh-hero:has(.jh-thread *) .jh-go{width:auto;flex:none}
+  .jh-shell .jh-thread .msg .bub{font-size:max(16px,calc(1.75*var(--u)))!important;line-height:1.4}
+  .jh-shell .jh-card>header{padding-block:calc(.2*var(--u))}.jh-shell .jh-card h2{min-height:calc(3.2*var(--u));font-size:calc(1.65*var(--u))}
+  .jh-shell .jh-card :is(.jh-symbol,.jh-icon){width:max(30px,calc(2.9*var(--u)))!important;height:max(30px,calc(2.9*var(--u)))!important;inline-size:max(30px,calc(2.9*var(--u)))!important;block-size:max(30px,calc(2.9*var(--u)))!important}
+  .jh-shell .jh-card .jh-detail{width:calc(2.8*var(--u));height:calc(2.8*var(--u));font-size:calc(2.1*var(--u))}
+  .jh-shell .jh-card .jh-card-body{padding-block:0}
+}
+/* Una sola cabeza: la del panel escucha, piensa y habla. Lo que se dice sale en la conversación; la franja solo dice el estado y para. */
+.jh-shell .esc :is(.mjw,.esc-tx p){display:none}.jh-shell .esc{min-height:56px}
+/* Teléfono: lo último de la conversación en la portada y la barra del chat fija abajo. */
+.jh-last{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:100%;padding:10px 14px;border:1px solid var(--jh-line);border-radius:4px 18px 18px 18px;background:#ffffff12;color:var(--jh-text);font:600 16px/1.35 Inter,system-ui,sans-serif;text-align:start;cursor:pointer}.stage.b .jh-last{background:#fff}
+.jh-bar{position:sticky;bottom:0;z-index:7;display:flex;gap:8px;margin:0 calc(-1*var(--u));padding:8px var(--u) calc(env(safe-area-inset-bottom) + 8px);background:#141318;border-top:1px solid #d8ab4f}.stage.b .jh-bar{background:#fff;border-color:#8fa9d2}
+.jh-write{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:50px;padding:4px 14px;border:2px solid #d8ab4f;border-radius:99px;background:#26242a;color:#f3ead6;font:600 17px/1.2 Inter,system-ui,sans-serif;text-align:start;cursor:text}.stage.b .jh-write{background:#eef4ff;border-color:#0c2450;color:#15223c}
+.jh-shell .jh-write :is(.jh-symbol,.jh-icon){width:28px!important;height:28px!important;inline-size:28px!important;block-size:28px!important}.jh-shell .jh-bar .talk.b3d:not(.off){min-height:50px;font-size:17px;padding-inline:14px}
+
+@media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){
+  .jh-shell{gap:calc(1*var(--u));padding-bottom:0!important}
+  .jh-shell .jh-header{margin-bottom:0;gap:calc(.9*var(--u)) calc(.6*var(--u))}
+  .jh-shell .jh-hero:has(>.jh-chat:empty){display:block}.jh-shell .jh-chat:empty{display:none}
+  .jh-shell .jh-brand{flex:1 1 auto;min-width:0}.jh-shell .jh-brand time{font-size:max(13px,calc(1.45*var(--u)))}
+  .jh-shell .janus-language-switch .janus-language-button.janus-language-button{inline-size:44px;block-size:44px;width:44px;height:44px;padding:3px}
+  .jh-shell .jh-header>.jh-alerts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+  .jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){min-width:0;padding:4px 2px;font-size:clamp(11.5px,3.15vw,14px);letter-spacing:-.02em;white-space:nowrap;gap:1px}
+  .jh-shell .jh-header>.jh-alerts>:not(.jh-cta){min-width:0}
+  .jh-badge{top:-6px;inset-inline-end:-2px;min-width:22px;height:22px;font-size:12.5px}
+  .jh-shell .jh-presence{gap:calc(1.2*var(--u));padding-bottom:0}.jh-shell .jh-presence.jh-presence::after{display:none}
+  .jh-shell .jh-robot{width:calc(14*var(--u));height:auto}
+  .jh-shell .jh-who [data-founder-welcome]{font-weight:700;font-size:max(16px,calc(2*var(--u)))}
+  .jh-shell .jh-vozs .jh-voz{min-height:38px;padding:2px 14px;font-size:15px}.jh-shell .jh-vozs{flex-wrap:nowrap}
+  .jh-shell .jh-quick.jh-quick{gap:6px}.jh-shell .jh-quick button{flex-direction:column;gap:1px;min-height:54px;padding:3px 2px;border-radius:14px;font-size:clamp(11.5px,3.1vw,14px)}
+  .jh-shell .jh-chat{gap:10px;margin-top:10px}
+  .jh-shell .jh-card header{padding-block:2px}.jh-shell .jh-card h2{min-height:40px}.jh-shell .jh-card .jh-card-body{min-height:0;padding-block:8px}
+}
+/* Tumbado: Janus en una franja y las tarjetas de siempre, de tres en tres. */
+@media (max-height:31.25em){
+  .jh-shell.jh-shell.jh-shell{--u:9px;grid-template-rows:none;align-content:start;height:auto;min-height:100dvh;overflow:visible}
+  .jh-shell .jh-header>.jh-alerts.jh-alerts{display:flex;width:auto}.jh-shell .jh-header>.jh-alerts>.jh-cta:not(.off){min-height:48px;padding:3px 10px}
+  .jh-shell .jh-hero{display:block;min-height:0;padding:8px 12px}.jh-shell .jh-hero .jh-presence.jh-presence{display:flex;flex-direction:row;align-items:center;gap:14px;border:0;padding:0}.jh-shell .jh-presence.jh-presence::after{display:none}.jh-shell .jh-presence .jh-robot{width:104px;flex:none}.jh-shell .jh-who{flex:1;min-width:0;text-align:start}
+  .jh-shell .jh-nav.jh-nav{grid-template-columns:repeat(8,minmax(0,1fr))}.jh-shell .jh-nav :is(.jh-cta,.jh-more>summary):not(.off){min-height:54px}
+}
+
+/* ===== Chat del teléfono: toda la pantalla ===== */
+#view:has(.chx){padding:0!important;inset:0!important;background:none}
+#view .vb-trabajo:has(>.chx){padding:0!important;border:0}
+.chx{position:fixed;z-index:30;inset-inline:0;top:var(--vvt,0px);height:var(--vvh,100dvh);display:flex;flex-direction:column;background:#0f0e12;color:#fff7e6;font:500 17px/1.45 Inter,system-ui,sans-serif}
+.stage.b .chx{background:#eef3fb;color:#15223c}
+.chx-h{flex:none;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:linear-gradient(180deg,#2c2a2b,#1a191c);border-bottom:2px solid #d8ab4f}
+.stage.b .chx-h{background:linear-gradient(180deg,#fff,#e3ecfa);border-color:#0c2450}
+.chx button{font:inherit;color:inherit;cursor:pointer}
+.chx-b{flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;font-size:32px!important;line-height:1!important;display:grid;place-items:center}.chx-m{font-size:26px!important;font-weight:800!important}
+.chx-id{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:9px;padding:0;border:0;background:none;text-align:start}
+.chx-id>img{flex:none;width:44px;height:44px;object-fit:cover;border-radius:50%}.chx-id>span{min-width:0}.chx-id :is(b,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chx-id b{font-size:18px;line-height:1.2}.chx-id small{font-size:13.5px;line-height:1.25;opacity:.9}
+#view .chx .chx-h .talk{flex:none;width:auto;margin:0;min-height:44px;padding:4px 12px;font-size:15px;display:inline-flex}#view .chx .chx-h .talk img{height:26px;width:auto}
+#view .chx .thr{flex:1 1 0;min-height:0;padding:14px 12px;gap:10px;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none}
+#view .chx .msg{max-width:88%}#view .chx .msg .bub{font:500 17px/1.45 Inter,system-ui,sans-serif;padding:10px 14px;border-radius:18px;overflow-wrap:anywhere;white-space:pre-wrap}
+#view .chx .msg small{font-size:12.5px}
+#view .chx .live p{margin:0}
+/* Barra de voz: estado, onda, un solo «Parar» y el teclado. */
+#view .chx-v{flex:none;display:flex;align-items:center;gap:8px}.chx .chx-v{padding:7px 8px calc(env(safe-area-inset-bottom) + 7px);background:#1a191c;border-top:1px solid #d8ab4f99}.stage.b .chx .chx-v{background:#fff;border-color:#8fa9d2}
+#view .chx-v .esc{flex:1 1 0;min-width:0;margin:0;padding:4px 8px;gap:10px;border-radius:18px}#view .chx-v .esc .mjw{width:52px!important;height:52px!important}#view .chx-v .esc-tx p{display:none}#view .chx-v .esc-tx b{font-size:16px}#view .chx-v .esc-stop{min-height:46px;font-size:16px}
+#view .chx-k{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;border:2px solid #d8ab4f;background:#26242a;cursor:pointer}#view .chx-k img{width:32px;height:32px;object-fit:contain}
+#view .sala .chd .talk.on,#view .sala .jsp .talk.on{display:none}
+#view .chx .mmsg{flex:none;margin:0 14px 8px;font:600 14.5px/1.35 system-ui,sans-serif;color:inherit}.chx-r{flex:none;padding:0 12px 8px}
+.chx-c{flex:none;display:flex;align-items:flex-end;gap:7px;padding:7px 8px calc(env(safe-area-inset-bottom) + 7px);background:#1a191c;border-top:1px solid #d8ab4f99}.stage.b .chx-c{background:#fff;border-color:#8fa9d2}
+#view .chx-c .inp{flex:1 1 0;min-width:0}#view .chx-c textarea{display:block;width:100%;box-sizing:border-box;min-height:46px;height:46px;max-height:40dvh;padding:11px 14px;border-radius:23px;border:1px solid #ffffff4d;background:#ffffff12;color:inherit;font:500 17px/1.35 Inter,system-ui,sans-serif;resize:none;overflow-y:auto}
+.stage.b #view .chx-c textarea{border-color:#8fa9d2;background:#f3f7fd;color:#15223c}#view .chx-c textarea::placeholder{color:#cfc5b2}.stage.b #view .chx-c textarea::placeholder{color:#526483}
+#view .chx-c .attp{flex:none;width:46px;height:46px;margin:0}
+#view .chx-c .jh-mic.dict{flex:none;width:auto;min-width:46px;height:46px;min-height:46px;margin:0;padding:2px 10px 2px 5px;font-size:14px;gap:3px}#view .chx-c .jh-mic.dict img{width:26px;height:28px;object-fit:contain}
+.chx-s{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(180deg,#43b4ff,#0b62d6);color:#fff!important;font-size:20px!important;line-height:1!important}
+#view .chx-menu{flex:1 1 0;min-height:0;overflow-y:auto;padding:12px;display:grid;gap:12px;align-content:start}#view .chx-menu .col3{display:grid;gap:12px;grid-template-rows:none}#view .chx-menu .col3{display:contents!important}#view .chx-menu .cd{display:flex;flex-direction:column;height:max-content!important;min-height:max-content!important;max-height:none!important;overflow:visible!important}#view .chx-menu :is(.pb,.pjl){flex:none;height:auto!important;max-height:none!important;overflow:visible!important}
+@media (max-height:31.25em){.chx-h{padding-block:3px}#view .chx .thr{padding-block:8px}}
+/* Con texto, la caja ocupa todo el ancho y los botones pasan debajo. */
+.chx-c:has(textarea:not(:placeholder-shown)){flex-wrap:wrap}#view .chx-c:has(textarea:not(:placeholder-shown)) .inp{order:-1;flex:1 0 100%}#view .chx-c:has(textarea:not(:placeholder-shown)) textarea{border-radius:18px}.chx-c:has(textarea:not(:placeholder-shown)) .chx-s{margin-inline-start:auto}
+/* Pestañas del teléfono: se avanza tarjeta a tarjeta, no a medias. */
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){#view{scroll-snap-type:y proximity}#view .vb .cd,#view .vh{scroll-snap-align:start;scroll-margin-top:8px}
+  .jh-shell .jh-auth{grid-column:1/-1;display:grid;gap:6px}.jh-shell .jh-auth p{margin:0}}
+
+/* ===== Una sola franja (el clima), pocos botones y todo en relieve (Jean, 27-12-2026) ===== */
+.jh-shell.jh-shell .jh-cards.jh-cards.jh-cards{display:block;height:auto;min-height:0}
+.jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card{height:auto;min-height:0;display:flex;flex-direction:column}
+.jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{flex:none;min-height:0;padding:8px 14px 10px}
+.jh-shell .jh-card .jh-wx.jh-wx.jh-wx{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:8px 18px;width:100%;height:auto}
+.jh-shell .jh-wx.jh-wx .wx-now{flex:none;gap:10px}.jh-shell .jh-wx.jh-wx .wx-now img{width:46px;height:46px}.jh-shell .jh-wx.jh-wx .wx-now strong{font-size:34px}
+.jh-shell .jh-wx.jh-wx :is(small,.wx-air,.wx-air b,.wx-now p b){font-size:15px;line-height:1.2}.jh-shell .jh-wx.jh-wx .wx-now p :is(b,small){display:block;white-space:nowrap;max-width:none}
+.jh-shell .jh-wx.jh-wx .wx-air{display:grid;gap:2px;justify-content:end;text-align:end;border:0;padding:0;margin:0}
+.jh-shell .jh-wx.jh-wx .wx-next{flex:1 1 220px;display:flex;justify-content:space-around;gap:8px}.jh-shell .jh-wx.jh-wx .wx-next>span{display:grid;justify-items:center;gap:1px}.jh-shell .jh-wx.jh-wx .wx-next img{width:30px;height:30px}.jh-shell .jh-wx.jh-wx .wx-next b{font-size:16px}.jh-shell .jh-wx.jh-wx .wx-next small{text-transform:none}
+.jh-shell .jh-wx.jh-wx :is(.jh-wind,.jh-note){flex:0 1 auto;margin:0;font-size:14px;white-space:nowrap}
+.jh-city{display:flex;align-items:center;gap:10px;width:100%}.jh-city input{flex:1;min-width:0;min-height:46px;box-sizing:border-box;padding:4px 16px;border:2px solid #d8ab4f;border-radius:14px;background:#0b0a0e;color:#fffaf0;font:600 17px/1.2 Inter,system-ui,sans-serif;box-shadow:inset 0 3px 7px #000}.jh-city input::placeholder{color:#d9cdb6}.stage.b .jh-city input{background:#fff;color:#0b1833;border-color:#1d3a70;box-shadow:inset 0 3px 7px #0a1c4040}.stage.b .jh-city input::placeholder{color:#43557a}
+.jh-shell .jh-city .b3d:not(.off){flex:none;min-height:46px;padding-inline:20px;font-size:16px}
+/* Tarjetas flotantes: canto grueso, borde de metal, luz arriba y sombra debajo. */
+.jh-shell.jh-shell :is(.jh-hero,.jh-card){--k:8px;box-shadow:inset 0 0 0 1px var(--mt-in),inset 0 3px 3px var(--mt-lit),inset 0 -10px 18px #00000038,0 0 0 1.5px var(--mt-out),0 var(--k) 0 -1px var(--canto),0 calc(var(--k) + 1.5px) 0 -.5px var(--mt-out),0 22px 28px -6px var(--mt-drop),0 0 34px -4px var(--halo)}
+.stage{--canto:#7a5617;--canto2:#3b2707;--halo:#e8b95a55}.stage.b{--canto:#24437c;--canto2:#0c2450;--halo:#ffffffb0}
+.jh-shell.jh-shell .jh-quick button{position:relative;border-width:2px;border-radius:16px;min-height:54px;overflow:visible;
+  background:radial-gradient(ellipse at 50% -20%,#ffffff4d,transparent 52%) padding-box,linear-gradient(180deg,#4a4650,#2a2830 48%,#17161b) padding-box,var(--mt) border-box;
+  box-shadow:inset 0 2px 1px var(--mt-lit),inset 0 -5px 8px #0007,0 0 0 1px var(--mt-out),0 6px 0 -1px var(--canto),0 7px 0 0 var(--mt-out),0 15px 16px -4px var(--mt-drop),0 0 18px -4px var(--halo)}
+.stage.b .jh-shell.jh-shell .jh-quick button{background:linear-gradient(180deg,#fff,#eef4fe 48%,#c9d8f0) padding-box,var(--mt) border-box;box-shadow:inset 0 2px 1px #fff,inset 0 -5px 8px #1d3a7030,0 0 0 1px var(--mt-out),0 6px 0 -1px var(--canto),0 7px 0 0 var(--mt-out),0 15px 16px -4px var(--mt-drop)}
+.jh-shell.jh-shell .jh-quick button:active{transform:translateY(5px);box-shadow:inset 0 3px 8px #0009,0 0 0 1px var(--mt-out),0 1px 0 0 var(--canto),0 4px 6px -2px var(--mt-drop)}
+.jh-shell.jh-shell .jh-quick{padding-bottom:10px}
+/* Botones: bloque macizo. Cara con luz, bisel, canto oscuro de 9 px y sombra en el suelo; al tocar, se hunde. */
+.jh-shell.jh-shell .b3d.jh-cta:not(.off),.jh-shell .jh-more>summary.b3d.jh-cta:not(.off){overflow:visible;border:1.5px solid #a9efff;
+  background:radial-gradient(ellipse at 50% -10%,#fffc 0,#b3f5ff66 18%,transparent 44%),linear-gradient(180deg,#4fe0ff 0,#189cff 24%,#0b6cf2 54%,#1746d6 80%,#0c2aa0);
+  box-shadow:inset 0 3px 2px #ffffffc4,inset 3px 0 3px -1px #ffffff40,inset -3px 0 4px -1px #00104a80,inset 0 -7px 9px #000b5499,0 1px 0 #0d3aa8,0 3px 0 #0a2f8f,0 5px 0 #082676,0 7px 0 #061c5c,0 9px 0 #041343,0 10px 0 1px #00030f,0 20px 20px -3px #000000d9,0 0 26px #1a8cff66}
+.jh-shell.jh-shell .b3d.jh-cta:not(.off):active,.jh-shell .jh-more>summary.b3d.jh-cta:not(.off):active{transform:translateY(7px);box-shadow:inset 0 5px 10px #000c5a9e,inset 0 1px 2px #ffffffb8,0 1px 0 #0a2f8f,0 2px 0 #041343,0 3px 0 1px #00030f,0 6px 8px -1px #000000c0,0 0 30px #59e7ff}
+.jh-shell .b3d.jh-cta :is(.jh-symbol,.jh-icon){filter:drop-shadow(0 5px 4px #000a)}
+.jh-shell.jh-shell .jh-nav.jh-nav{gap:20px 12px;padding:4px 2px 14px;overflow:visible}.jh-shell .jh-header>.jh-alerts{padding-bottom:10px;overflow:visible}.jh-shell .jh-go{padding-bottom:10px}
+/* Los mensajes, también tarjetas que flotan. */
+#app .thr .msg .bub{border-radius:18px;box-shadow:inset 0 2px 1px #ffffff40,0 0 0 1px #000,0 5px 0 -1px var(--canto2),0 13px 18px -4px #000c}
+#app .thr .msg.ja .bub{border:1.5px solid #d8ab4f;background:linear-gradient(180deg,#3b3842,#232128 60%,#1a191e);color:#fffaf0}
+#app .thr .msg.me .bub{border:1.5px solid #8fdcff;background:linear-gradient(180deg,#1f8df5,#0b5fd8 55%,#0a45b0);color:#fff}
+.stage.b .thr .msg .bub{--canto2:#5f7cb2;box-shadow:inset 0 2px 1px #fff,0 0 0 1px #0c245066,0 5px 0 -1px var(--canto2),0 13px 18px -4px #0a1c4080}
+#app .stage.b .thr .msg.ja .bub{border-color:#1d3a70;background:linear-gradient(180deg,#fff,#e6eefb);color:#0b1833}
+.jh-last{border:2px solid transparent;border-radius:18px;background:linear-gradient(180deg,#3b3842,#1f1d23) padding-box,var(--mt) border-box;box-shadow:inset 0 2px 1px var(--mt-lit),0 0 0 1px var(--mt-out),0 6px 0 -1px var(--canto),0 15px 18px -4px var(--mt-drop)}.stage.b .jh-last{background:linear-gradient(180deg,#fff,#e6eefb) padding-box,var(--mt) border-box}
+.jh-write{box-shadow:inset 0 4px 8px #000b,0 1px 0 #fff3}
+@media (min-width:47.51em) and (min-height:31.26em){.jh-shell .jh-wx.jh-wx{flex-wrap:nowrap!important}.jh-shell .jh-wx.jh-wx .wx-air{order:3}}
+@media (min-width:47.51em) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  /* Sin mensajes: la cabeza a un lado y las acciones al otro, para llenar el ancho. */
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-presence{display:grid;grid-template-columns:auto auto;grid-template-rows:1fr auto auto 1fr;column-gap:calc(5*var(--u));justify-content:center;align-items:center}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-robot{grid-row:1/-1;height:100%;max-height:calc(34*var(--u));width:auto}
+  .jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-who{grid-row:2}.jh-shell .jh-hero:not(:has(.jh-thread *)) :is(.jh-go,.jh-auth){grid-row:3;width:calc(46*var(--u))}
+}

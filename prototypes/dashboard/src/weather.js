@@ -137,7 +137,7 @@ function windWhen(M, w) {
 function wxHome(M) {
   if (ST.settings.placeSrc === 'por defecto' && onCore()) { // nunca se enseña el tiempo de una ciudad que no es la suya
     const no = UI.geoAuto === 'no';
-    return '<div class="jh-wx0"><p class="jh-empty">' + esc(ft(no ? '¿Dónde estás?' : 'Buscando dónde estás…')) + '</p><p class="jh-note">' + esc(ft(no ? 'Toca y escribe tu ciudad. Se hace una sola vez.' : 'Permite la ubicación y te enseño el tiempo de tu zona.')) + '</p></div>';
+    return '<div class="jh-wx0"><p class="jh-empty">' + esc(ft(no ? 'Tu ciudad' : 'Buscando…')) + '</p><p class="jh-note">' + esc(ft(no ? 'Toca y escríbela.' : 'Permite la ubicación.')) + '</p></div>';
   }
   if (M.src !== 'vivo') return '<p class="jh-empty">' + esc(ft(WX.status === 'loading' ? 'Leyendo el tiempo…' : 'Falta internet para leer el tiempo.')) + '</p>';
   const e = M.nowE, H = M.raw.hourly, i0 = M.raw.nowIdx, d1 = M.raw.daily[M.nowDay + 1], wind = windAhead(M)[0], gust = Math.max(e.g, e.w), soon = Math.max(...H.slice(i0, i0 + 6).map((x) => x.r));

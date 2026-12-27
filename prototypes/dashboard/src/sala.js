@@ -19,7 +19,7 @@ const meMsg = (m) => '<div class="msg me"><div class="bub">' + attMsg(m) + esc(m
 const hasSession = () => { try { return !!sessionStorage.getItem('janus.founder.session'); } catch (_) { return false; } };
 /** Fuentes leídas en Internet para esa respuesta: solo https. */
 const srcMsg = (m) => (m.src && m.src.length ? '<div class="apb">' + m.src.filter((s) => /^https:\/\//.test(s.url)).map((s) => '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc((s.title || s.url).slice(0, 48)) + '</a>').join('') + '</div>' : '');
-const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : esc(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + srcMsg(m) + (m.entry && !hasSession() ? '<div class="apb"><button type="button" class="b3d jh-cta" data-founder-inline>' + (escNl() ? 'Inloggen' : 'Identificarme') + '</button></div>' : '') + '</div><small class="mono">' + m.at + ' · Janus · ' + esc(m.via || 'simulado') + '</small></div>';
+const jaMsg = (m) => '<div class="msg ja"><div class="bub">' + (citedOk(m.cited) ? citedBlock(m.cited) : esc(m.t)) + (m.appr ? '<div class="apb"><span class="btn mono"' + act('apprOk', m.id) + '>' + esc(ft("✔ Aprobar")) + '</span><span class="btn mono ghost"' + act('apprNo', m.id) + '>' + esc(ft("✕ Rechazar")) + '</span></div>' : '') + srcMsg(m) + (m.entry && !hasSession() ? '<div class="apb"><button type="button" class="b3d jh-cta" data-founder-inline>' + (escNl() ? 'Inloggen' : 'Identificarme') + '</button></div>' : '') + '</div><small class="mono">' + m.at + (isPhone() && m.via && m.via !== 'simulado' ? '' : ' · Janus · ' + esc(m.via || 'simulado')) + '</small></div>';
 
 /* ---- Respuesta con fuentes citadas (EJEMPLO) ----
  * El verificador es el REAL del núcleo (packages/orchestrator/src/cited-answer.ts, empaquetado en vendor/cited-answer.js):
@@ -70,10 +70,10 @@ function vTrabajo(M, X, sub) {
   const lastAppr = msgs.length && msgs[msgs.length - 1].appr ? msgs.length - 1 : -1;
   const thread = '<div class="thr" id="thr">' + (msgs.length
     ? msgs.map((m, k) => k === lastAppr && robotOn() ? '<div class="msg ja gen appr"><div class="mjw">' + miniJano() + '</div>' + jaMsg(m) + '</div>' : m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') + typing
-    : (typing || '<div class="empty"><div class="j3mic go" data-act="despierta" role="button" tabindex="0" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.mic + '" alt=""></div><b class="serif gld">' + esc(P.n) + '</b><div class="dim">' + esc(ft("Toca el micrófono y habla con Janus, o escríbele abajo.")) + '</div><div class="sugs">' + ['Resume el estado del proyecto', 'Qué está pendiente hoy', 'Prepara el siguiente paso', 'Investiga con fuentes: ¿cómo verificas una respuesta?'].map((t) => '<span class="sg2"' + act('suggest', t) + '>' + t + '</span>').join('') + '</div></div>')) + '</div>';
+    : (typing || '<div class="empty"><div class="j3mic go" data-act="despierta" role="button" tabindex="0" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.mic + '" alt=""></div><b class="serif gld">' + esc(P.n) + '</b><div class="sugs">' + (P.id === 'janus' ? HOME_ASK : [['📁', 'Estado', 'Resume el estado del proyecto'], ['⏭', 'Siguiente', 'Prepara el siguiente paso'], ['🔎', 'Investigar', 'Investiga con fuentes: ¿cómo verificas una respuesta?']]).map(([e, word, t]) => '<span class="sg2"' + act('suggest', homeAsk(t), t) + '>' + e + ' ' + esc(ft(word)) + '</span>').join('') + '</div></div>')) + '</div>';
   const nl = escNl(), say = (es, n) => (nl ? n : es);
-  const composer = escStrip() + '<section class="cmp-card" aria-label="' + say('Tu mensaje', 'Jouw bericht') + '"><b class="cmp-t">' + say('Tu mensaje para Janus', 'Jouw bericht aan Janus') + '</b><div class="cmp">' + attBtn('s') +
-    '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="' + say('Escribe aquí, o toca Dictar y habla.', 'Typ hier, of tik op Dicteren en spreek.') + '" aria-label="' + say('Mensaje para Janus', 'Bericht voor Janus') + '">' + esc(UI.draft) + '</textarea></div>' +
+  const composer = !isPhone() && chatVoice() ? chatVoiceBar() : (escOn('hablar') ? escStrip() : '') + '<section class="cmp-card" aria-label="' + say('Tu mensaje', 'Jouw bericht') + '"><div class="cmp">' + attBtn('s') +
+    '<div class="inp">' + attChips() + '<textarea data-f="msg" rows="2" maxlength="2000" placeholder="' + say('Escribe…', 'Typ…') + '" aria-label="' + say('Mensaje para Janus', 'Bericht voor Janus') + '">' + esc(UI.draft) + '</textarea></div>' +
     dictateButton() + '<span class="gsend btn" role="button" tabindex="0"' + act('send', '', 'Enviar') + '>' + esc(ft('Enviar')) + '</span></div>' +
     (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</section>';
   const center = '<section class="cd chat"><div class="chd"><span class="bb m">' + P.e + '</span><div><b class="serif gld">' + esc(P.n) + '</b><div class="mono dim">' + (P.amb === 'p' ? '🏠 personal' : '🏢 empresa') + ' · ' + PGRP_TXT[P.grp] + '</div></div>' + stateBlock(false) + talkButton('in-chat') + '</div>' + thread + composer +
@@ -83,6 +83,7 @@ function vTrabajo(M, X, sub) {
     '<button type="button" class="greet-pick" data-act="greetMode" aria-pressed="' + greetAuto() + '"><i></i><span><b>' + say('Me saluda al abrir', 'Begroet mij bij openen') + '</b><small>' + (greetAuto() ? say('Automático', 'Automatisch') : say('Empiezo yo', 'Ik begin')) + '</small></span></button>') +
     panel('pjc', P.e, ft('Proyecto'), PGRP_TXT[P.grp], '<div class="kv">' + [['🏷', 'Estado declarado', P.decl ? P.decl + ' · Jean 13-oct' : 'Por confirmar'], ['📌', 'Grupo', PGRP_TXT[P.grp] + ' · propuesta'], P.eco ? ['🌐', 'En Internet', P.next] : ['⏭', 'Siguiente paso', P.next], ['🐙', 'Repositorio', P.repo || '—']].map((r) => '<div class="kvr"><span class="bb s">' + r[0] + '</span><span>' + r[1] + '</span><b class="mono">' + esc(r[2]) + '</b></div>').join('') +
     (P.eco ? '<div class="kvr"><span class="bb s">📡</span><span>' + esc(ft('Estado')) + '</span><b class="mono" data-eco-live="' + P.id + '" role="status">…</b></div>' : '') + '</div>' + (P.eco ? '<button type="button" class="btn2 mono" data-janus-ecosystem="products">' + esc(ft('Mi ecosistema')) + '</button>' : '') + prs) + '</div>';
+  if (isPhone()) return chatScreen(P, left, right, thread);
   return frame('trabajo', sub, M, '<div class="sala" data-js="' + UI.js + '">' + left + center + right + '</div>' + avatarPanel());
 }
 
@@ -179,7 +180,7 @@ const SALA_ACTS = {
   pFilter: (a) => { UI.pFilter = a; },
   pSel: (a) => { UI.pSel = a; UI.draft = ''; ROUTE.sub = ''; },
   newChat: (a) => { ST.chats = ST.chats || {}; ST.chats[a] = []; UI.js = 'listo'; clearSim(); saveState(); },
-  suggest: (t) => { reply(UI.pSel, t); },
+  suggest: (t) => { chatFull(); reply(UI.pSel, t); },
   send: () => { const t = (UI.draft || '').trim(); if (!t && !(typeof JanusAttach !== 'undefined' && JanusAttach.items().length)) return; UI.draft = ''; reply(UI.pSel, t, false, true); if (!ROUTE.v && !isPhone() && !document.querySelector('[data-layout="approved-option-2"]')) location.hash = '#trabajo/' + UI.pSel; setTimeout(scrollThread, 30); },
   readLastResponse: () => {
     const voice = window.JanusAssistantVoice;

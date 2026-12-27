@@ -19,5 +19,5 @@ const ecWeather = (force) => ecLoad('wx', 90, async () => {
   if (!src || (out.temp == null && out.max == null)) { const e = new Error('Sin datos comprobables'); e.code = 'upstream_error'; throw e; }
   ecKeep.set('wx', { data: out, at: Date.now() }); return out;
 }, force);
-const ecWind = () => { const w = EC.wx.data; if (!w) return null; const all = [{ when: 'hoy', gust: Math.max(w.gust || 0, w.wind || 0) }, ...w.days.map((d) => ({ when: ecDayName(d.date), gust: d.gust || 0 }))]; return all.find((x) => x.gust >= 35) || null; };
-const ecDayName = (iso) => { const n = Math.round((new Date(iso + 'T12:00:00Z') - new Date(ecDay() + 'T12:00:00Z')) / 864e5); return n === 0 ? 'hoy' : n === 1 ? 'mañana' : new Date(iso + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', ...(n > 6 ? { month: 'long' } : {}), timeZone: 'UTC' }); };
+const ecWind = () => { const w = EC.wx.data; if (!w) return null; const all = [{ when: ecT('hoy', 'vandaag'), gust: Math.max(w.gust || 0, w.wind || 0) }, ...w.days.map((d) => ({ when: ecDayName(d.date), gust: d.gust || 0 }))]; return all.find((x) => x.gust >= 35) || null; };
+const ecDayName = (iso) => { const n = Math.round((new Date(iso + 'T12:00:00Z') - new Date(ecDay() + 'T12:00:00Z')) / 864e5); return n === 0 ? ecT('hoy', 'vandaag') : n === 1 ? ecT('mañana', 'morgen') : new Date(iso + 'T12:00:00Z').toLocaleDateString(ecT('es-ES', 'nl-NL'), { weekday: 'long', day: 'numeric', ...(n > 6 ? { month: 'long' } : {}), timeZone: 'UTC' }); };

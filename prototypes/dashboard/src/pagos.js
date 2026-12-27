@@ -30,8 +30,14 @@ function vPagos(M, X, sub) {
   return frame('pagos', sub, M, (PAGOS.form ? pagForm(D) : '') + next + miss + use);
 }
 VIEWS.pagos = vPagos;
-/* Al lado de Ingresos: lo que entra y lo que sale, juntos. */
-TABS.splice(TABS.findIndex((t) => t[0] === 'ingresos') + 1, 0, ['pagos', '🧾', 'Pagos']);
+/* Facturas no tiene botón propio: es un anexo de Prioridad (Jean, 27-12-2026). El resumen va allí; tocarlo abre todo. */
+TABS.splice(TABS.findIndex((t) => t[0] === 'prioridades') + 1, 0, ['pagos', '🧾', 'Facturas', 'anexo']);
+let facturasAnexo = () => {
+  void PAGOS.load(false); const D = PAGOS.data, open = goAttr('pagos', ft('Facturas'));
+  const list = D ? D.items.filter((p) => p.active && p.next).slice(0, 4) : [], rows = list.map((p) => '<div class="rp-row go"' + open + '><span class="bb s">🧾</span><div class="rp-tx"><b>' + esc(p.name) + '</b><small>' + esc(rpDay(p.next) + ' · ' + pagAmount(p)) + '</small></div>' + pill(esc(pagWhen(p)), p.state === 'late' || p.state === 'today' ? 'r' : p.state === 'soon' ? 'a' : 'g') + '</div>').join('');
+  return panel('', '🧾', ft('Facturas'), D ? D.totals.map((t) => pagMoney(t.minor, t.currency)).join(' + ') : '', (rows || '<div class="rdt">' + esc(rt(D ? 'sin fecha' : 'Los pagos son privados: entra con «Identificarme» para verlos.')) + '</div>') + '<div class="rdb"><span class="btn go2"' + open + '>' + ecoAll() + '</span></div>');
+};
+const ecoAll = () => (ft('Hoy') === 'Vandaag' ? 'Alles bekijken' : 'Ver todo');
 const PAGOS_ACTS = {
   pagRefresh: () => PAGOS.load('live'),
   pagNew: () => { PAGOS.err = PAGOS.msg = ''; PAGOS.form = { id: '', name: '', next: '', amount: '', currency: 'EUR', every: 'month', used: '', limit: '', auto: true, active: true }; },

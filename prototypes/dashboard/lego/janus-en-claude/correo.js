@@ -26,6 +26,8 @@ function ecMailView() {
   return { accounts: [{ id: 'gmail', address: 'Gmail', provider: 'Google', unread: inbox.filter((m) => m.unread).length, problem: S.err || null, readAt: S.at ? new Date(S.at).toISOString() : null }], missing: [], priority, inbox, rules, followUpDays: 2 };
 }
 const ecMail = (force) => ecLoad('mail', 4, async () => { const items = await ecThreads('in:inbox newer_than:14d -category:promotions -category:social -from:notifications@github.com', 40); void ecSort(items).then(ecPaint); return items; }, force);
+/** Facturas y cobros de los últimos dos meses, tal como llegaron al correo. */
+const ecBills = (force) => ecLoad('fac', 30, () => ecThreads('newer_than:60d -category:promotions -in:sent subject:(factura OR invoice OR factuur OR rekening OR betaling OR betalen OR pago OR recibo OR receipt OR payment OR aanmaning OR incasso)', 25), force);
 const ecPromo = (force) => ecLoad('promo', 30, () => ecThreads('category:promotions newer_than:7d', 25), force);
 /** Qué se ha movido en cada proyecto, leído de los avisos de GitHub. */
 const ecGit = (force) => ecLoad('git', 10, async () => {

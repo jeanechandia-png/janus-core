@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v69/);
+  assert.match(sw, /janus-shell-v70/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -185,7 +185,8 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
   const start = dash.indexOf('function renderApprovedTabletHome(');
   assert.ok(start >= 0);
   let lang = 'es', skin = 'a';
-  const render = runInNewContext(dash.slice(start) + '\nrenderApprovedTabletHome;', {
+  const render = runInNewContext(dash.slice(dash.indexOf('const HOME_ASK =')) + '\nrenderApprovedTabletHome;', {
+    miniJano: () => '', isPhone: () => false, ft: String, ESC_JS: {}, chatLive: () => '',
     skinNow: () => skin, localStorage: { getItem: () => lang }, iconAsset: () => null, esc: String,
     sessionStorage: { getItem: () => null }, document: { querySelector: () => null },
     projById: () => ({ id: 'janus' }), UI: { pSel: 'janus', js: 'listo', draft: 'texto de prueba' },

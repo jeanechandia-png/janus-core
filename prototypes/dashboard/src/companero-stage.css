@@ -124,7 +124,7 @@
     0 2px 0 #03215e,0 5px 0 #020d31,0 8px 15px rgba(0,0,0,.58),0 0 22px rgba(0,140,255,.48);
   transition:transform .18s cubic-bezier(.2,.8,.2,1),filter .18s ease,box-shadow .18s ease,border-color .18s ease;
   animation:finalCtaCinematicBreath 3.4s ease-in-out infinite}
-.jh-shell .b3d:not(.off)::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;opacity:.66;
+.jh-shell .b3d:not(.off)::before{content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;border-radius:inherit;opacity:.66;
   background:linear-gradient(112deg,transparent 34%,rgba(255,255,255,.08) 42%,rgba(255,255,255,.82) 49%,rgba(137,235,255,.18) 56%,transparent 65%);
   transform:none;background-size:240% 100%;background-position:100% 50%;animation:janusHomeSpecularSweep 3.8s cubic-bezier(.22,.7,.2,1) infinite;transition:none}
 .jh-shell .b3d:not(.off)::after{content:"";position:absolute;inset:2px 4px auto;height:38%;border-radius:11px;pointer-events:none;z-index:-1;transform:none;transition:none;

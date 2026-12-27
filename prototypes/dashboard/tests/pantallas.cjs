@@ -20,6 +20,7 @@ let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ✗ ' + m); 
     ok(routes.length > 15, size + ': faltan pestañas (' + routes.length + ')');
     for (const r of routes) {
       await p.evaluate((h) => { location.hash = '#' + h; }, r); await p.waitForTimeout(250);
+      if (await p.locator('#view .chx').count()) { ok(await p.evaluate(() => { const b = document.querySelector('#view .chx').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1 && Math.abs(b.height - innerHeight) < 2 && !document.querySelector('#view .chx').querySelector('.chx-c')?.matches('[hidden]'); }), size + ': el chat ocupa toda la pantalla'); continue; }
       const m = await p.evaluate(() => {
         const v = document.querySelector('#view .vb'), nav = document.querySelector('#view .vh .tabs').getBoundingClientRect();
         const out = [...v.querySelectorAll('.cd,.btn,.lb,.kpi')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).map((e) => e.className).slice(0, 3);

@@ -90,6 +90,7 @@ function render() {
     }
   }
   else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; paintForget(view); view.innerHTML = ''; VIEW_LAST = {}; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
+  foldNotes(view);
   decorate(ROUTE.v || '');
   avatarWindow();
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
@@ -99,6 +100,7 @@ function render() {
   fitView();
   if (sameDetail) view.querySelectorAll(scrollTargets).forEach((el, i) => { if (panes[i]) [el.scrollTop, el.scrollLeft] = panes[i]; });
   keepThreadScroll();
+  if (typeof chatGrow === 'function') chatGrow();
   if (typing) { const box = [...document.querySelectorAll('[data-f="msg"]')].find((e) => e.offsetParent); if (box) { box.focus({ preventScroll: true }); try { box.setSelectionRange(typing.a, typing.b); } catch (e) { } } }
   if (typeof vivoFloat === 'function') vivoFloat();
 }

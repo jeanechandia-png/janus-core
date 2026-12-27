@@ -26,7 +26,7 @@ const VOICE_KEY = 'janus.assistant.voice.official';
 const voiceId = () => { const V = window.JanusAssistantVoice; if (V?.selected) return V.selected(); try { return localStorage.getItem(VOICE_KEY) === 'janus' ? 'janus' : 'melanie'; } catch (_) { return 'melanie'; } };
 const voiceName = () => (voiceId() === 'janus' ? OWNER : 'Melanie');
 /** Las dos voces oficiales, siempre a la vista y a un toque: la de Melanie y la de Jean. */
-const voiceSeg = () => '<span class="jh-vozs" role="group" aria-label="' + escT('Voz de Janus', 'Stem van Janus') + '"><span>' + escT('Voz', 'Stem') + '</span>' +
+const voiceSeg = () => '<span class="jh-vozs" role="group" aria-label="' + escT('Voz de Janus', 'Stem van Janus') + '"><span><img src="' + iconAsset('🔊') + '" alt="' + escT('Voz', 'Stem') + '"></span>' +
   [['melanie', 'Melanie'], ['janus', OWNER]].map(([id, n]) => '<button type="button" class="jh-voz' + (voiceId() === id ? ' on' : '') + '" data-act="voiceSet" data-arg="' + id + '" aria-pressed="' + (voiceId() === id) + '">' + n + '</button>').join('') + '</span>';
 // Si la voz oficial no responde se dice en claro; la respuesta sigue escrita.
 document.addEventListener('janus:voice-failed', (ev) => {
@@ -42,10 +42,10 @@ const voiceChip = () => {
 window.addEventListener('janus:voice-profile', () => rerender());
 function escTitle() {
   if (ESC.state === 'abre') return escT('Un segundo…', 'Een moment…');
-  if (ESC.state === 'saluda') return escT('Janus te saluda…', 'Janus begroet je…');
-  if (ESC.state === 'piensa') return escT('Janus está pensando…', 'Janus denkt na…');
-  if (ESC.state === 'habla') return escT('Janus te contesta con la voz de ', 'Janus antwoordt met de stem van ') + voiceName() + '…';
-  return ESC.mode === 'dictar' ? escT('Te escucho y lo escribo', 'Ik luister en schrijf mee') : escT('Te escucho, habla', 'Ik luister, praat maar');
+  if (ESC.state === 'saluda') return escT('Saludando…', 'Begroet je…');
+  if (ESC.state === 'piensa') return escT('Pensando…', 'Denkt na…');
+  if (ESC.state === 'habla') return escT('Hablando · ', 'Praat · ') + voiceName();
+  return ESC.mode === 'dictar' ? escT('Escribo…', 'Ik schrijf…') : escT('Te escucho', 'Ik luister');
 }
 const ESC_JS = { abre: 'pensando', escucha: 'escuchando', piensa: 'pensando', habla: 'hablando', saluda: 'saludando' };
 /** Janus en pequeño: escucha, piensa, habla y saluda con la cara, junto a lo que va oyendo. */
@@ -55,8 +55,10 @@ function escStrip() {
     '<span class="esc-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><button type="button" class="b3d jh-cta esc-stop" data-act="escStop">' + escT('Parar', 'Stoppen') + '</button></div>';
 }
 function escPaint() { // solo el texto: sin redibujar la pantalla en cada palabra
+  if (ESC.mode && ESC.state === 'escucha' && escHeard()) chatFull(); // en el teléfono, lo que se transcribe se ve a pantalla completa
   document.querySelectorAll('[data-esc-live]').forEach((p) => { p.textContent = escHeard() || '…'; p.scrollTop = p.scrollHeight; });
-  if (ESC.mode === 'dictar') { UI.draft = joinWords(ESC.base, escHeard()); document.querySelectorAll('[data-f="msg"]').forEach((ta) => { ta.value = UI.draft; ta.scrollTop = ta.scrollHeight; }); }
+  if (ESC.mode === 'dictar') { UI.draft = joinWords(ESC.base, escHeard()); document.querySelectorAll('[data-f="msg"]').forEach((ta) => { ta.value = UI.draft; ta.scrollTop = ta.scrollHeight; }); chatGrow(); }
+  if (THREAD_SCROLL.end) pinThread();
 }
 /** Mientras se escribe no se redibuja la portada: se cambian solo la franja y los mensajes, y el teclado no se cierra. */
 const escTyping = () => document.activeElement?.matches?.('[data-f="msg"]') && document.activeElement.isConnected;
@@ -64,16 +66,18 @@ function escThread() {
   const thr = document.getElementById('thr'), msgs = chatsOf(UI.pSel); if (!thr) return;
   if (!msgs.length || thr.querySelector('.jh-greeting,.empty')) { thr.innerHTML = msgs.map((m) => (m.who === 'me' ? meMsg(m) : jaMsg(m))).join(''); }
   else msgs.slice(thr.querySelectorAll(':scope>.msg:not(.gen)').length).forEach((m) => thr.insertAdjacentHTML('beforeend', m.who === 'me' ? meMsg(m) : jaMsg(m)));
-  openThreadAtEnd();
+  chatLiveSync(); openThreadAtEnd();
 }
 function escSwap() {
   const now = document.querySelector('#app .esc'), box = document.querySelector('.jh-shell .jh-composer,#view .cmp-card,.a2sala textarea[data-f="msg"]');
   if (now) { if (ESC.mode) now.outerHTML = escStrip(); else now.remove(); } else if (ESC.mode && box?.matches('.jh-composer,.cmp-card')) box.insertAdjacentHTML('beforebegin', escStrip());
+  const hero = document.querySelector('.jh-hero'); if (hero) hero.dataset.js = ESC.mode && ESC_JS[ESC.state] || UI.js || 'listo';
+  chatLiveSync();
 }
 function escState(state) {
   ESC.state = state; UI.listening = !!ESC.mode && state === 'escucha';
   if (ESC.mode && state === 'escucha') UI.js = 'escuchando'; else if (UI.js === 'escuchando') UI.js = 'listo';
-  if (escTyping()) escSwap(); else refreshSala();
+  if (escTyping() && !document.querySelector('#view .chx')) escSwap(); else refreshSala();
   if (typeof vivoFloat === 'function') vivoFloat();
 }
 const MIC_ERRORS = {
@@ -152,6 +156,7 @@ async function escSay(text, keep, only) {
   return false;
 }
 async function escStart(mode) {
+  if (mode === 'dictar') chatFull();
   if (ESC.mode === mode) { VIVO.off = mode === 'hablar'; escStop(); return; }
   if (mode === 'dictar') VIVO.back = ESC.mode === 'hablar' && ESC.engine === 'vivo'; else VIVO.off = false;
   if (ESC.mode) escStop();
@@ -168,12 +173,12 @@ async function escStart(mode) {
 /** El botón de conversación: el mismo en la portada, junto al Estado de Janus y en la cabecera de la Sala. */
 const talkLabel = () => (escOn('hablar') ? escT('Terminar de hablar', 'Gesprek stoppen') : escT('Hablar con Janus', 'Met Janus spreken'));
 const wakeLabel = () => escT('Hablar con Janus', 'Met Janus spreken');
-const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '" aria-label="' + talkLabel() + '"><img src="' + IMG.mic + '" alt="">' + (cls === 'mini' ? '' : '<span>' + talkLabel() + '</span>') + '</button>';
+const talkButton = (cls) => '<button type="button" class="b3d jh-cta talk ' + (cls || '') + (escOn('hablar') ? ' on' : '') + '" data-act="hablar" aria-pressed="' + escOn('hablar') + '" aria-label="' + talkLabel() + '"><img src="' + IMG.mic + '" alt="">' + (cls === 'mini' ? '' : '<span>' + (cls === 'corto' ? (escOn('hablar') ? escT('Parar', 'Stop') : escT('Hablar', 'Praten')) : talkLabel()) + '</span>') + '</button>';
 const dictateButton = () => '<button type="button" class="jh-mic dict' + (escOn('dictar') ? ' on' : '') + '" data-act="mic" aria-pressed="' + escOn('dictar') + '" aria-label="' + (escOn('dictar') ? escT('Parar el dictado', 'Dicteren stoppen') : escT('Dictar: escribe lo que dices', 'Dicteren: schrijft wat je zegt')) + '"><img src="' + IMG.mic + '" alt=""><span>' + (escOn('dictar') ? escT('Parar', 'Stop') : escT('Dictar', 'Dicteren')) + '</span></button>';
 const ESC_ACTS = {
-  mic: () => { void escStart('dictar'); }, hablar: () => { void escStart('hablar'); },
+  mic: () => { void escStart('dictar'); }, hablar: () => { if (ESC.mode !== 'hablar') chatFull(); void escStart('hablar'); },
   // Tocar a Janus siempre es para que atienda, nunca lo apaga: para eso están «Terminar» y «Parar».
-  despierta: () => { if (ESC.mode !== 'hablar') void escStart('hablar'); else if (ESC.engine === 'vivo' && ESC.state === 'escucha') { VIVO.auto = false; UI.micMsg = ''; VIVO.it?.wake(); refreshSala(); } }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
+  despierta: () => { chatFull(); if (ESC.mode !== 'hablar') void escStart('hablar'); else if (ESC.engine === 'vivo' && ESC.state === 'escucha') { VIVO.auto = false; UI.micMsg = ''; VIVO.it?.wake(); refreshSala(); } }, escStop: () => { if (ESC.mode === 'hablar') VIVO.off = true; escStop(); },
   voiceSet: (id) => {
     const V = window.JanusAssistantVoice; if (V?.select) V.select(id); else { try { if (id === 'janus') localStorage.setItem(VOICE_KEY, id); else localStorage.removeItem(VOICE_KEY); } catch (_) { } }
   },
