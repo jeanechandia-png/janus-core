@@ -8,7 +8,7 @@
 **No comprobado:** iPhone, Samsung y computador reales.
 **Repaso de todas las órdenes (27-dic):** hecho una a una contra el programa; estado en `prototypes/dashboard/INSTRUCCIONES.md`. Corregido lo que faltaba (`lego/janus-pantalla` 1.2.4): en el teléfono tumbado cada fila de botones ajusta su propia letra.
 **«Más» (orden del 27-dic, con foto):** en tablet, computador y teléfono tumbado, el símbolo va AL LADO del texto, nunca encima, y hay aire entre botones. «Kendra» y «Controles» llevan ya su símbolo. Prueba: `tests/tableta.cjs`, función `mas`. El teléfono de pie no se tocó.
-**CI:** las pruebas de la página usan una ciudad de muestra; nunca deben depender de `local/names.json`, que GitHub no tiene.
+**CI:** las pruebas de la página usan una ciudad de muestra; nunca deben depender de `local/names.json`, que GitHub no tiene. La revisión va en tres trabajos paralelos (`dashboard`, `cabeza`, `pantallas`): en fila superaba los 30 minutos y GitHub la cortaba.
 
 ## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
 
@@ -26,7 +26,7 @@
 **Letra de cada aparato:** el ajuste de letra se comparaba con el ancho de «Inter», que iPhone y Samsung no traen, y alteraba toda la letra. Ahora se mide con la letra del propio aparato. Pasar siempre las pruebas también sin «Inter» instalada (la CI no la tiene).
 **Cabeza libre sin parones (`lego/janus-activity` 1.1.1):** se prepara por partes y en segundo plano; antes el primer giro congelaba la pantalla más de un segundo. En un aparato lento las vueltas de lado usan fotogramas; con el dedo gira en cualquier sentido igual.
 **Unión con las voces propias (27-dic):** integrado `main` con ese módulo; caché v72.
-**(c) Siguiente:** unir a `main` con el visto bueno del Founder.
+**(c) Siguiente:** unir a `main` (PR 116, autorizada por el Founder el 27-dic) con la revisión en verde.
 
 ## 27-dic-2026 · Portada de la tablet APROBADA, en oscuro y en claro
 
@@ -40,7 +40,7 @@
 **(b) Verificado:** `tableta`, `una-pestana`, `letra-grande`, `contraste` y `e2e-en-claude` en teléfono, tablet y computador. La app de Kendra, igual que antes.
 **No comprobado:** Samsung y iPhone reales. El fallo de «hay que pulsar dos o tres veces» no se reprodujo en Chromium; sí la lentitud que lo explicaría.
 **Punto de conexión pendiente:** el módulo de clonación de voz lo hace otro agente y se anexará a Janus por `docs/voice-elevenlabs-provider.md`. No tocar voces hasta entonces.
-**(c) Siguiente:** unir a `main` con el visto bueno del Founder.
+**(c) Siguiente:** unir a `main` (PR 116, autorizada por el Founder el 27-dic) con la revisión en verde.
 
 ## 27-dic-2026 · El chat manda; textos abreviados; idiomas y chat completo en el teléfono
 
