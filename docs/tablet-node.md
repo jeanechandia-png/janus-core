@@ -131,7 +131,7 @@ La clave de ElevenLabs se conecta en la configuración privada del mismo Janus (
 
 ## Voces propias (27 diciembre)
 
-☰ → «Voces propias» → «Preparar el motor». Son 237 MB y se descargan una sola vez, comprobados por huella, en `~/janus-data/voice-engine`. La primera vez se instala también un Linux mínimo (28 MB): el motor corre encerrado en él y solo ve su carpeta. No se da por listo hasta que habla, y mide cuánto tarda en esta tablet. Alternativa manual, en Termux:
+☰ → «Voces propias» → «Preparar». Son 237 MB y se descargan una sola vez, comprobados por huella, en `~/janus-data/voice-engine`. La primera vez se instala también un Linux mínimo (28 MB): el motor corre encerrado en él y solo ve su carpeta. No se da por listo hasta que habla, y mide cuánto tarda en esta tablet. Alternativa manual, en Termux:
 
 ```sh
 cd "$HOME/janus-core"

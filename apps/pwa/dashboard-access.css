@@ -205,117 +205,145 @@
 .janus-eco-note:empty{display:none}
 .janus-eco-body>.janus-agenda-hint{margin:14px 2px 0;font-size:16px;opacity:1;color:#e9e2d3}
 @media(max-width:520px){.janus-eco-dialog{padding:14px!important}.janus-eco-act{inline-size:100%}.janus-eco-act>*{flex:1 1 auto}}
-/* Voces propias: cada tema, una pantalla entera sin nada que desplazar. Marcos y esmalte de la portada aprobada (27-12-2026): A, grafito y oro; B, blanco y azul. */
-.janus-voz{--mt:linear-gradient(145deg,#fff3c9,#d3a044 16%,#6b4612 38%,#f4d68e 56%,#94661f 78%,#ffe7ac);--bz:linear-gradient(180deg,#fff9dc 0,#f0c96c 14%,#a06c18 40%,#5e3a08 52%,#f3d280 66%,#94611a 86%,#ffe7a0);--canto:#8a5c16;--pie:#332005;--filo:#050300;--sombra:#000000d9;--luz:#ffffff38;--fondo:radial-gradient(120% 90% at 50% 0,#25242c,#0b0a0f 72%);--placa:linear-gradient(165deg,#34323a,#1d1c23 45%,#121117);--campo:#0c1220;--raya:#8f9fca;--tinta:#fffaf0;--suave:#e9e2d3;--aviso:#ffe2a0;--bien:#8df0b4;--rotulo:#f6d27c;--guia:linear-gradient(90deg,#2b8fd8,#66759a 50%,#d9a441);--bola:radial-gradient(circle at 34% 26%,#fffbe9,#ffe09a 24%,#dba23c 62%,#7d5110)}
-.janus-voz.b{--mt:linear-gradient(145deg,#fff,#9fb3d6 14%,#1d3a70 38%,#dbe6f8 56%,#23427c 80%,#c5d4ee);--bz:linear-gradient(180deg,#fff 0,#dfe7f3 14%,#8b9bb6 40%,#55657f 52%,#f3f7fd 66%,#8494ae 86%,#fff);--canto:#7b8aa3;--pie:#27324a;--filo:#0a1c40;--sombra:#0a1c4066;--luz:#fff;--fondo:linear-gradient(180deg,#fff,#f4f8ff 55%,#e3ecfb);--placa:linear-gradient(165deg,#fff,#f8fbff 48%,#e9f0fb);--campo:#fff;--raya:#24437c;--tinta:#0b1833;--suave:#33456b;--aviso:#0b37a6;--bien:#0b55d6;--rotulo:#0b37a6;--guia:linear-gradient(90deg,#8db8f2,#24437c);--bola:radial-gradient(circle at 34% 26%,#fff,#9ccbff 24%,#1f6fe0 62%,#0a2f86)}
-.janus-voz{box-sizing:border-box;position:fixed;inset:0;inline-size:100vw;block-size:100dvh;max-inline-size:none;max-block-size:none;margin:0;border:0;overflow:hidden;background:var(--fondo);color:var(--tinta);font:600 17px/1.35 Inter,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 10px) max(12px,(100vw - 1240px)/2) calc(env(safe-area-inset-bottom) + 8px)}
-.janus-voz[open]{display:flex;flex-direction:column;gap:14px}
+/* Voces propias: cada tema, una pantalla entera sin nada que desplazar. Marcos y esmalte de la portada aprobada (27-12-2026): A, grafito y oro; B, blanco y azul.
+   Teléfono: tarjetas que llenan el alto. Tablet y computador: cabecera suelta, sin franja, y un solo marco a toda la pantalla. Botones iguales y centrados en cada grupo (biblioteca, registro de diseños rechazados: A1, A5, B2).
+   Las medidas son las del marco, no las de la ventana: al abrirse el teclado nada se rehace (D4). */
+.janus-voz{--mt:linear-gradient(145deg,#fff3c9,#d3a044 16%,#6b4612 38%,#f4d68e 56%,#94661f 78%,#ffe7ac);--bz:linear-gradient(180deg,#fff9dc 0,#f0c96c 14%,#a06c18 40%,#5e3a08 52%,#f3d280 66%,#94611a 86%,#ffe7a0);--canto:#8a5c16;--pie:#332005;--filo:#050300;--sombra:#000000d9;--luz:#ffffff38;--fondo:radial-gradient(120% 90% at 50% 0,#25242c,#0b0a0f 72%);--placa:linear-gradient(165deg,#34323a,#1d1c23 45%,#121117);--campo:#0c1220;--raya:#8f9fca;--linea:#b98a34;--tinta:#fffaf0;--suave:#e9e2d3;--aviso:#ffe2a0;--bien:#8df0b4;--rotulo:#f6d27c;--guia:linear-gradient(90deg,#2b8fd8,#66759a 50%,#d9a441);--bola:radial-gradient(circle at 34% 26%,#fffbe9,#ffe09a 24%,#dba23c 62%,#7d5110)}
+.janus-voz.b{--mt:linear-gradient(145deg,#fff,#9fb3d6 14%,#1d3a70 38%,#dbe6f8 56%,#23427c 80%,#c5d4ee);--bz:linear-gradient(180deg,#fff 0,#dfe7f3 14%,#8b9bb6 40%,#55657f 52%,#f3f7fd 66%,#8494ae 86%,#fff);--canto:#7b8aa3;--pie:#27324a;--filo:#0a1c40;--sombra:#0a1c4066;--luz:#fff;--fondo:linear-gradient(180deg,#fff,#f4f8ff 55%,#e3ecfb);--placa:linear-gradient(165deg,#fff,#f8fbff 48%,#e9f0fb);--campo:#fff;--raya:#24437c;--linea:#5f7fb8;--tinta:#0b1833;--suave:#33456b;--aviso:#0b37a6;--bien:#0b55d6;--rotulo:#0b37a6;--guia:linear-gradient(90deg,#8db8f2,#24437c);--bola:radial-gradient(circle at 34% 26%,#fff,#9ccbff 24%,#1f6fe0 62%,#0a2f86)}
+.janus-voz{box-sizing:border-box;position:fixed;inset:0;inline-size:100vw;block-size:100dvh;max-inline-size:none;max-block-size:none;margin:0;padding:0;border:0;overflow:hidden auto;background:var(--fondo);color:var(--tinta);font:600 17px/1.35 Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .janus-voz [hidden]{display:none!important}
-.janus-voz :is(header,.jv-engine,.jv-list>li,.jv-card){box-sizing:border-box;border:4px solid transparent;border-radius:20px;background:var(--placa) padding-box,var(--mt) border-box;box-shadow:inset 0 3px 3px var(--luz),0 0 0 1.5px var(--filo),0 6px 0 -1px var(--canto),0 7.5px 0 -.5px var(--filo),0 18px 20px -8px var(--sombra)}
-.janus-voz header{flex:none;display:flex;align-items:center;gap:14px;padding:5px 14px 5px 6px}
-.janus-voz h2{flex:1;min-inline-size:0;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;text-align:end;font:900 clamp(15px,4.3vw,21px)/1.2 Cinzel,serif;text-transform:uppercase;letter-spacing:.02em;color:var(--rotulo);outline:0}
-.jv-body{flex:1;min-block-size:0;overflow:hidden auto;display:flex;flex-direction:column;gap:1.2em;padding:2px 2px 1.2em}
-.jv-body:is(.motor,.uno){justify-content:safe center}
-/* Botones: el principal, esmalte azul; los demás, placa con el mismo marco. */
-.janus-voz :is(button,.jv-act>a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-block-size:max(2.7em,42px);margin:0 0 6px;padding:.3em 1em .4em;border:2.5px solid transparent;border-radius:.85em;color:var(--tinta);font:800 1em/1.2 Inter,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer;background:var(--placa) padding-box,var(--bz) border-box;box-shadow:inset 0 1px 1px var(--luz),0 0 0 1px var(--filo),0 3px 0 var(--canto),0 5px 0 var(--pie),0 6px 0 1px var(--filo),0 12px 14px -3px var(--sombra)}
-.janus-voz :is(button.go,button.jv-back,.jv-act>a,.jv-who>[aria-pressed=true]){color:#fff;text-shadow:0 1px 0 #00164f,0 2px 3px #000c;background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#ffffff4d 0,#ffffff14 38%,#fff0 46%) padding-box,radial-gradient(75% 46% at 50% 106%,#7df0ff 0,#2fb4ffb8 34%,#2fb4ff00 78%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box}
-.janus-voz .jv-back{flex:none;font-size:15.5px;margin-block-end:5px}
+.jv-marco{box-sizing:border-box;container:voz/size;display:flex;flex-direction:column;block-size:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.jv-marco>*{box-sizing:border-box;inline-size:min(100% - 24px,1500px);margin-inline:auto}
+.janus-voz :where(header,.jv-engine,.jv-list>li,.jv-card){box-sizing:border-box;border:4px solid transparent;border-radius:20px;background:var(--placa) padding-box,var(--mt) border-box;box-shadow:inset 0 3px 3px var(--luz),0 0 0 1.5px var(--filo),0 6px 0 -1px var(--canto),0 7.5px 0 -.5px var(--filo),0 18px 20px -8px var(--sombra)}
+.janus-voz header{flex:none;display:flex;align-items:center;gap:10px;min-block-size:62px;margin-block-start:10px;padding:3px 12px 3px 6px}
+.janus-voz header>img{flex:none;inline-size:38px;block-size:38px;margin-inline-start:auto;animation:none}
+.janus-voz h2{min-inline-size:0;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;text-align:end;font:900 clamp(15px,4.2cqi,22px)/1.15 Cinzel,serif;text-transform:uppercase;letter-spacing:.02em;color:var(--rotulo);outline:0}
+.jv-body{flex:1;min-block-size:0;overflow:hidden auto;display:flex;flex-direction:column;gap:1em;margin-block-start:14px;padding:2px 2px 18px}
+/* Botones: el principal, esmalte azul; los demás, placa con el mismo marco. En cada grupo, todos iguales. */
+.janus-voz :where(button,.jv-act>a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:safe center;min-inline-size:0;min-block-size:max(2.7em,44px);margin:0 0 6px;padding:.3em .5em .4em;border:2.5px solid transparent;border-radius:.85em;color:var(--tinta);font:800 1em/1.2 Inter,system-ui,sans-serif;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;touch-action:manipulation;background:var(--placa) padding-box,var(--bz) border-box;box-shadow:inset 0 1px 1px var(--luz),0 0 0 1px var(--filo),0 3px 0 var(--canto),0 5px 0 var(--pie),0 6px 0 1px var(--filo),0 12px 14px -3px var(--sombra)}
+.janus-voz :where(button.go,button.jv-back,.jv-act>a,.jv-who>[aria-pressed=true]){color:#fff;text-shadow:0 1px 0 #00164f,0 2px 3px #000c;background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#ffffff4d 0,#ffffff14 38%,#fff0 46%) padding-box,radial-gradient(75% 46% at 50% 106%,#7df0ff 0,#2fb4ffb8 34%,#2fb4ff00 78%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box}
+.janus-voz .jv-back{flex:none;padding-inline:1em;font-size:15.5px}
 .janus-voz button:active{transform:translateY(4px);filter:brightness(.92)}
-.janus-voz button:disabled{opacity:.55;cursor:progress}
+.janus-voz button:disabled{opacity:.55;cursor:default}
+/* Un botón que cambia de palabra mide siempre lo que la más larga; un aviso ocupa el sitio que ya tiene guardado: al pulsar, nada se mueve (E10). */
+.janus-voz button[data-hueco]{flex-direction:column}
+.janus-voz button[data-hueco]::after{content:attr(data-hueco);block-size:0;visibility:hidden}
+.jv-di,.jv-tx{display:grid}.jv-di{align-items:start}.jv-tx{align-items:center}
+:is(.jv-di,.jv-tx)>*,:is(.jv-di,.jv-tx)::after{grid-area:1/1;min-inline-size:0}
+:is(.jv-di,.jv-tx)[data-hueco]::after{content:attr(data-hueco);visibility:hidden}
+:not(.jv-one)>.jv-tx::after{padding-block-start:1.5em}
+.jv-di:has(>.jv-note:not(:empty))>div{visibility:hidden}
 .janus-voz :is(button,a,input,select):focus-visible{outline:3px solid var(--rotulo);outline-offset:2px}
-.jv-act{display:flex;flex-wrap:wrap;gap:.65em .8em}
-/* El motor, los dos caminos y las voces: en el teléfono, una columna; con ancho de sobra, dos. */
+.jv-act,.jv-new{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-content:center;gap:.8em;inline-size:100%}
+/* El dibujo: pequeño en las filas; donde hay sitio, grande, y se retira solo cuando no lo hay. */
+.jv-pic{flex:none;display:grid;place-items:center;inline-size:3em;block-size:3em}
+.jv-pic>img{inline-size:100%;block-size:100%;object-fit:contain}
+.janus-voz :where(.motor .jv-engine,.jv-card,.jv-one,.jv-solo)>.jv-pic{flex:1 1 230px;min-block-size:0;max-block-size:260px;inline-size:100%;block-size:auto;container-type:size}
+.janus-voz :where(.motor .jv-engine,.jv-card,.jv-one,.jv-solo)>.jv-pic>img{inline-size:min(100cqi,100cqb,300px);block-size:min(100cqi,100cqb,300px)}
+@container (max-height:39px){.jv-pic>img{display:none}}
+/* El motor, los dos caminos y las voces: de pie, una columna; tumbado, dos. */
 .jv-side,.jv-main{display:contents}
-.jv-engine{display:flex;flex-wrap:wrap;align-items:center;gap:.6em 1em;padding:.8em 1em}
-.janus-voz .jtp-icon{flex:none;inline-size:3em;block-size:3em}
-.jv-engine p{flex:1 1 11em;min-inline-size:0;margin:0;overflow-wrap:anywhere}
+.jv-engine{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.5em 1em;padding:.7em 1em}
+.jv-engine p,.jv-tx{flex:1 1 11em;min-inline-size:0;margin:0;overflow-wrap:anywhere}
 .jv-engine strong,.jv-tx strong{display:block;font-weight:800;font-size:1.15em;line-height:1.3}
 .jv-engine span,.janus-voz small{font-size:.95em;color:var(--suave);overflow-wrap:anywhere}
 .jv-engine span.ok,.jv-tx small.ok{color:var(--bien)}
-.jv-engine progress{flex:1 1 100%;block-size:14px;accent-color:#1f86f5}
-.jv-body.motor .jv-engine{flex-direction:column;text-align:center;padding:1.4em 1em 1.6em}
-.jv-body.motor .jv-engine>*{flex:none;max-inline-size:min(100%,30em)}
-.jv-body.motor .jv-engine>progress{inline-size:100%}
-.jv-body.motor .jv-engine .jtp-icon{inline-size:min(46vw,200px);block-size:min(46vw,200px)}
-.jv-new{display:flex;flex-wrap:wrap;gap:.8em}
-.jv-new>button{flex:1 1 8em;min-block-size:3em}
-.jv-new:not(:has(:not(:empty))){display:none}
-.jv-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1.1em}
-.jv-list:empty{display:none}
-.jv-body:is(.todo,.mas) .jv-list{flex:1 0 auto}
-.jv-body:is(.todo,.mas) .jv-list>li{flex:1 0 auto;min-block-size:min-content;max-block-size:8.6em}
-.jv-list>li{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:.6em .9em;padding:.7em .9em}
-.jv-tx{flex:1 1 11em;min-inline-size:0;overflow-wrap:anywhere}
+.jv-engine .jv-di>span{font-size:1em}
 .jv-tx small{display:block}
-.jv-list p,.jv-form p{margin:0}
-.jv-note{flex:1 1 100%;margin:0;color:var(--aviso);overflow-wrap:anywhere}
+.jv-engine progress{flex:none;appearance:none;box-sizing:border-box;inline-size:100%;block-size:16px;border:1px solid var(--raya);border-radius:9px;overflow:hidden;background:var(--campo)}
+.jv-engine progress:not([value]){background:linear-gradient(90deg,var(--campo),#2fb4ff,var(--campo))}
+.jv-engine progress::-webkit-progress-bar{background:none}
+.jv-engine progress::-webkit-progress-value{border-radius:7px;background:linear-gradient(90deg,#1f86f5,#7df0ff)}
+.jv-engine progress::-moz-progress-bar{border-radius:7px;background:linear-gradient(90deg,#1f86f5,#7df0ff)}
+.jv-new>:not(button){grid-column:1/-1}
+.jv-new:not(:has(:not(:empty))){display:none}
+.jv-list{flex:1 0 auto;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1em}
+.jv-list:empty{display:none}
+.jv-list>li{flex:1 0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:.6em .9em;padding:.7em .9em}
+.jv-list>li>.jv-act{grid-column:1/-1}
+.jv-note{margin:0;color:var(--aviso);overflow-wrap:anywhere}
+.jv-new>.jv-note{text-align:center}
 .jv-note:empty{display:none}
-.jv-more{flex:none;align-self:center;min-inline-size:8em}
-.jv-foot{order:1;margin:auto 2px 0;font-size:.85em;color:var(--suave)}
-/* Formularios: una ficha, y dentro solo lo del paso. */
-.jv-card{flex:1 1 100%;min-inline-size:0;padding:1em 1.1em}
-.jv-card>.jtp-icon{display:none}
-.jv-form,.jv-form fieldset{display:flex;flex-wrap:wrap;gap:.8em;min-inline-size:0;margin:0;padding:0;border:0}
-.jv-form>*,.jv-form fieldset>*{flex:1 1 100%;min-inline-size:0}
-.jv-list .jv-form{flex:1 1 100%}
-.jv-form label{display:grid;gap:.35em;align-content:start}
+.janus-voz .jv-more{flex:none;align-self:center;min-inline-size:9em}
+.jv-foot{order:1;flex:none;margin:auto 2px 0;font-size:.85em;color:var(--suave);text-align:center}
+/* Un solo tema: su tarjeta llena la pantalla. */
+.jv-body:is(.uno,.motor) :is(.jv-list:not(:empty),.jv-new:has(>.jv-card)),.jv-list:has(>.jv-solo){flex:1 1 0;min-block-size:0;display:flex;flex-direction:column}
+.janus-voz :is(.motor .jv-engine,.jv-card,.jv-one,.jv-solo){flex:1 1 0;min-block-size:0;display:flex;flex-flow:column;align-items:center;justify-content:safe center;gap:clamp(.6em,1.7cqb,1.1em);padding:1em;text-align:center}
+.janus-voz :is(.motor .jv-engine,.jv-card,.jv-one,.jv-solo)>:is(p,.jv-tx){flex:none;justify-self:center;max-inline-size:34em}
+.motor .jv-engine>button{min-inline-size:9em}.motor .jv-engine>progress{margin-block:calc((max(2.7em,44px) - 10px)/2)}
+.jv-one>.jv-tx strong{display:none}
+.jv-form,.jv-form fieldset{box-sizing:border-box;display:grid;gap:clamp(.5em,1.4cqb,.85em);inline-size:100%;min-inline-size:0;margin:0;padding:0;border:0}
+.jv-form p{margin:0}
+.janus-voz :is(p,small){text-wrap:balance}
+.jv-par{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11em,100%),1fr));gap:.85em}
+.jv-form label{display:grid;gap:.35em;align-content:start;text-align:start}
 .jv-form :is(input,select){box-sizing:border-box;inline-size:100%;min-inline-size:0;min-block-size:max(2.8em,44px);margin:0;padding:.4em .8em;border:1.5px solid var(--raya);border-radius:.8em;background:var(--campo);color:var(--tinta);color-scheme:dark;font:600 max(1em,16px)/1.3 Inter,system-ui,sans-serif}
 .janus-voz.b .jv-form :is(input,select){color-scheme:light}
-.jv-axis{display:grid;grid-template-columns:1fr 1fr}
+.jv-form input::placeholder{color:var(--suave);opacity:.75}
+.jv-axis{display:grid;grid-template-columns:1fr 1fr;text-align:start}
 .jv-axis>:last-child{text-align:end}
-.jv-form .jv-axis>input{order:1;grid-column:1/-1;appearance:none;min-block-size:42px;margin-block-start:-8px;padding:0;border:0;border-radius:4px;box-shadow:none;cursor:pointer;background:var(--guia) center/100% 8px no-repeat}
+.jv-form .jv-axis>input{order:1;grid-column:1/-1;appearance:none;--alto:clamp(34px,5.6cqb,42px);min-block-size:var(--alto);margin-block-start:calc(13px - var(--alto)/2);padding:0;border:0;border-radius:4px;box-shadow:none;cursor:pointer;background:var(--guia) center/100% 8px no-repeat}
 .jv-axis>input::-webkit-slider-thumb{appearance:none;inline-size:30px;block-size:30px;border:0;border-radius:50%;background:var(--bola);box-shadow:0 3px 7px var(--sombra)}
 .jv-axis>input::-moz-range-thumb{inline-size:30px;block-size:30px;border:0;border-radius:50%;background:var(--bola);box-shadow:0 3px 7px var(--sombra)}
-.jv-script{margin:0;padding:.75em .95em;border:1.5px solid var(--raya);border-radius:.8em;background:var(--campo);font-size:1.08em;line-height:1.5}
+.jv-script{margin:0;padding:.75em .95em;border:1.5px solid var(--raya);border-radius:.8em;background:var(--campo);font-size:1.08em;line-height:1.5;text-align:start}
 .jv-script:empty{display:none}
+.jv-level:not(.on){visibility:hidden}
 .jv-level{box-sizing:border-box;block-size:14px;padding:2px;border-radius:9px;border:1px solid var(--raya);background:var(--campo)}
 .jv-level i{display:block;inline-size:0;block-size:100%;border-radius:7px;background:linear-gradient(90deg,#1f86f5,#7df0ff)}
 .jv-checks{display:grid;gap:.3em}
 .jv-form .jv-check{display:flex;align-items:center;gap:.8em;min-block-size:44px;cursor:pointer}
 .jv-form .jv-check input{flex:none;inline-size:28px;block-size:28px;min-block-size:28px;padding:0;accent-color:#1f86f5}
-.jv-steps{display:grid;gap:.8em;margin:0;padding:0}
-.jv-steps li{margin-inline-start:1.3em}
-.jv-steps li>span{display:block;margin-block-end:.45em}
-@media(max-width:639px){
-  .jv-list>li>.jv-act{inline-size:100%}.jv-list>li>.jv-act>*,.jv-form .jv-act>*{flex:1 1 auto}
-  .jv-one>.jtp-icon,.jv-one>.jv-tx>strong{display:none}
+.jv-steps{display:grid;gap:.8em;margin:0;padding:0;list-style:none;counter-reset:paso;text-align:start}
+.jv-steps :is(li,label){display:grid;gap:.45em}
+.jv-steps li{counter-increment:paso}.jv-steps span::before{content:counter(paso) ". "}
+@container voz (min-width:640px){
+  .jv-form .jv-act,.jv-one>.jv-act,.jv-solo>.jv-act{inline-size:fit-content;max-inline-size:100%;margin-inline:auto;grid-auto-columns:1fr}
+  .janus-voz .jv-act>*{padding-inline:.8em}.janus-voz .jv-act>:only-child{min-inline-size:9em}
+  .jv-steps{grid-template-columns:repeat(3,1fr);gap:1.2em}.jv-steps .jv-act{inline-size:100%}
+  .jv-steps :is(li,label){grid-row:span 2;grid-template-rows:subgrid}
 }
-@media(min-width:640px){
-  .jv-form :is(label+label,.jv-who~label,.jv-checks~label){flex:1 1 40%}
-  .jv-form p:has(+.jv-who){flex:0 1 auto;align-self:center}.jv-form .jv-who{flex:1 1 50%}
-  .jv-checks~.jv-act,.jv-steps~.jv-act{flex:0 0 auto;align-self:end}.jv-steps~small{flex:1 1 50%;align-self:center}
-  .jv-steps{grid-template-columns:repeat(3,1fr);gap:1.2em}
-}
-/* Tablet y computador: los mandos, en una línea. */
-@media(min-width:640px) and (min-height:501px){
-  .jv-axis{grid-template-columns:5.4em 1fr 5.4em;align-items:center;gap:.8em}.jv-axis>:first-child{text-align:end}.jv-axis>:last-child{text-align:start}
+/* Tablet y computador: la cabecera, suelta; dentro del marco, separaciones marcadas y ninguna caja más. */
+@container voz (min-width:760px) and (min-height:501px){
+  .janus-voz header{min-block-size:56px;padding:0 6px;border:0;background:none;box-shadow:none}
+  .janus-voz header>img{inline-size:46px;block-size:46px}.janus-voz h2{font-size:clamp(22px,3.2cqi,32px)}
+  .jv-body{margin-block:8px 18px;padding:1.2em 1.5em;border:4px solid transparent;border-radius:22px;background:var(--placa) padding-box,var(--mt) border-box;box-shadow:inset 0 3px 3px var(--luz),0 0 0 1.5px var(--filo),0 6px 0 -1px var(--canto),0 7.5px 0 -.5px var(--filo),0 18px 20px -8px var(--sombra)}
+  .janus-voz :is(.jv-engine,.jv-list>li,.jv-card){padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+  .jv-list{gap:0}.jv-body.todo .jv-list{padding-block-start:.4em;border-block-start:2px solid var(--linea)}.jv-list>li:not(.jv-one,.jv-solo){grid-template-columns:auto minmax(0,1fr) auto;padding-block:.5em}.jv-list>li>.jv-act{grid-column:auto}
+  .jv-list>li:not([hidden])~li{border-block-start:2px solid var(--linea)}
+  .jv-axis{grid-template-columns:5.6em 1fr 5.6em;align-items:center;gap:.9em}.jv-axis>:first-child{text-align:end}.jv-axis>:last-child{text-align:start}
   .jv-form .jv-axis>input{order:0;grid-column:auto;margin:0}
+  .jv-form,.jv-form fieldset{gap:1.1em}
 }
-/* Con ancho de sobra: el motor a un lado y las voces al otro; dentro de un tema, quién es a un lado y qué se hace al otro. */
-@media(min-width:640px) and (max-height:500px),(min-width:860px){
-  .jv-body.todo{display:grid;grid-template:minmax(min-content,1fr)/minmax(15em,5fr) 9fr;gap:1.4em}
-  .jv-body.todo>:is(.jv-side,.jv-main){display:flex;flex-direction:column;gap:1.2em;min-inline-size:0}
-  .jv-body.todo .jv-new{flex-direction:column}.jv-body.todo .jv-new>button{flex:none}
-  .jv-list>.jv-one{display:grid;grid-template:auto auto 1fr auto/minmax(12em,4fr) 8fr;gap:.6em 1.6em;padding:1.1em 1.3em}
-  .jv-one>.jtp-icon{justify-self:center}.jv-one>.jv-tx{text-align:center}.jv-one>.jv-act{justify-content:center;align-content:start}.jv-one>.jv-form{grid-area:1/2/span 4/2;align-content:center}.jv-one>.jv-note{grid-area:4/1;text-align:center}
+/* Tumbado: el motor a un lado y las voces al otro; dentro de un tema, quién es a un lado y qué se hace al otro. */
+@container voz (min-width:640px) and (orientation:landscape){
+  .jv-body.todo{display:grid;grid-template:minmax(0,1fr)/minmax(14em,4fr) 9fr;gap:1.4em}
+  .jv-body.todo>:is(.jv-side,.jv-main){display:flex;flex-direction:column;gap:1em;min-inline-size:0;min-block-size:0}
+  .jv-body.todo .jv-new{grid-auto-flow:row}
+  .janus-voz :is(.jv-one,.jv-card):has(>.jv-form){display:grid;grid-template:minmax(0,1fr) minmax(0,300px) auto auto minmax(0,1fr)/minmax(11em,4fr) 8fr;gap:.7em 1.8em}
+  .janus-voz :is(.jv-one,.jv-card)>.jv-pic{grid-area:2/1;align-self:stretch;max-block-size:none}
+  .janus-voz .jv-one>.jv-tx{grid-area:3/1}.janus-voz .jv-one>.jv-act{grid-area:4/1}
+  .jv-one>.jv-form{grid-area:1/2/-1/3;align-self:center}
+  .janus-voz .jv-card:has(>.jv-form){grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}.janus-voz .jv-card>.jv-pic{grid-area:1/1/-1/2}.jv-card>.jv-form{grid-area:2/2}.jv-card>.jv-di{grid-area:3/2}
 }
-@media(min-width:860px) and (min-height:501px){
-  .janus-voz :is(.jv-one,.jv-card)>.jtp-icon{display:block;inline-size:min(10em,26dvh);block-size:min(10em,26dvh)}
-  .jv-card{display:grid;grid-template-columns:minmax(12em,4fr) 8fr;gap:1.6em;align-items:center;justify-items:center;padding:1.3em}.jv-card>form{inline-size:100%}
+@container voz (min-width:760px) and (min-height:501px) and (orientation:landscape){
+  .jv-body.todo .jv-engine{flex:1 1 0;min-block-size:0;flex-flow:column;justify-content:safe center;text-align:center}.jv-body.todo .jv-engine>p{flex:none}
+  .jv-body.todo .jv-engine>.jv-pic{flex:0 1 170px;min-block-size:0;inline-size:100%;block-size:auto;container-type:size}.jv-body.todo .jv-engine>.jv-pic>img{inline-size:min(100cqi,100cqb);block-size:min(100cqi,100cqb)}
+  .jv-body.todo>.jv-main{padding-inline-start:1.4em;border-inline-start:3px solid var(--linea)}.jv-body.todo .jv-list{padding:0;border:0}
+  .janus-voz :is(.jv-one,.jv-card):has(>.jv-form){grid-template-columns:minmax(11em,5fr) 8fr}
 }
-/* Teléfono tumbado: sin placa en la cabecera y todo más ceñido, para que el tema quepa entero. */
-@media(max-height:500px){
-  .janus-voz{padding-block:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-bottom) + 4px)}
-  .janus-voz[open]{gap:6px}
-  .janus-voz[open]>header{padding:0 4px;border:0;background:none;box-shadow:none}
-  .jv-body{gap:.8em;padding-block-end:.8em}
-  .jv-body.todo{gap:1.2em}.jv-body.todo>:is(.jv-side,.jv-main){gap:.7em}
-  .jv-body.motor .jv-engine{flex-flow:row wrap;justify-content:center;gap:.8em 1.6em;padding:1em;text-align:start}
-  .jv-body.motor .jv-engine>*{flex:0 1 auto}.jv-body.motor .jv-engine>progress{flex:1 1 100%}
-  .jv-body.motor .jv-engine .jtp-icon{flex:none;inline-size:min(130px,32dvh);block-size:min(130px,32dvh)}
-  .jv-engine{padding:.5em .8em}.jv-list{gap:.8em}.jv-list>li,.jv-list>.jv-one,.jv-card{padding:.6em .8em}
-  .jv-body.todo .jtp-icon,.jv-one>.jtp-icon{display:none}.jv-body.todo .jv-tx{flex-basis:7em}.jv-body.todo .jv-act>button{padding-inline:.7em}
-  .jv-form,.jv-form fieldset{gap:.55em .8em}.jv-axis{flex:1 1 40%!important}
+/* Teléfono tumbado: todo más ceñido, para que el tema quepa entero. */
+@container voz (max-height:500px){
+  .janus-voz header{min-block-size:46px;margin-block-start:4px;padding:0 4px;border:0;background:none;box-shadow:none}
+  .janus-voz header>img{inline-size:32px;block-size:32px}.janus-voz h2{font-size:18px}
+  .jv-body{gap:.7em;margin-block-start:4px;padding-block-end:14px}
+  .jv-list{gap:.8em}.janus-voz :is(.jv-engine,.jv-list>li,.jv-card){padding:.55em .8em}
+  .todo .jv-engine>.jv-pic,.jv-body:is(.todo,.mas) .jv-list>li:not(.jv-solo)>.jv-pic,.jv-card:has(>[data-step]:not([data-step^="1"]))>.jv-pic{display:none}
+  .jv-body:is(.todo,.mas) .jv-list>li:not(.jv-solo){grid-template-columns:minmax(0,1fr) auto}.jv-list>li>.jv-act{grid-column:auto}
+  .janus-voz .jv-one>.jv-act{grid-auto-flow:row;gap:.35em;inline-size:min(100%,11em)}
+  .jv-form:has(.jv-axis){grid-template-columns:1fr 1fr;gap:.4em 1em}.jv-form:has(.jv-axis)>:not(.jv-axis){grid-column:1/-1}
+  .janus-voz .jv-card>[data-step]:not([data-step^="1"]),.jv-card>[data-step]:not([data-step^="1"])~.jv-di{grid-column:1/-1}
+  .jv-form fieldset:has(.jv-script){display:flex;flex-wrap:wrap;justify-content:center;gap:.7em 1.8em}.jv-form fieldset:has(.jv-script)>:not(.jv-act){flex:0 0 100%;box-sizing:border-box}.janus-voz fieldset:has(.jv-script)>.jv-act{margin:0}.janus-voz fieldset:has(.jv-script)>.jv-act>*{min-inline-size:7em}
+  .jv-form fieldset:has(.jv-checks){grid-template-columns:1fr 1fr;column-gap:1.8em}.jv-checks{grid-row:span 2}
 }
 /* El menú ☰ abierto queda siempre por delante de las tarjetas y entero en pantalla, también con el teléfono tumbado. */
 #dash .a2h:has(.janus-access-menu[open],.janus-approvals[open]){z-index:30}
