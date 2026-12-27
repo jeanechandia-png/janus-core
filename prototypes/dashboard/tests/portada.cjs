@@ -46,10 +46,10 @@ const lateral = () => { const bad = []; if (document.documentElement.scrollWidth
     ok(await p.locator('.jh-shell .jh3:visible').count() === 1 && await p.locator('.jh-robot .jh3').isVisible(), skin + ': la cabeza de Janus se ve mientras escucha');
     await end('aborted'); await p.waitForTimeout(400); ok(await live() === 1 && !(await p.locator('.jh-shell .mmsg').count()), skin + ': «aborted» no se enseña y sigue escuchando');
     await speak('y leche'); ok(await box.inputValue() === 'compra pan y leche', skin + ': la frase siguiente se suma');
-    await mic.click(); ok(await live() === 0 && await box.inputValue() === 'compra pan y leche' && !(await p.locator('.jh-thread .msg').count()), skin + ': segundo toque para, conserva el texto y no envía nada');
+    await mic.click(); ok(await live() === 0 && await box.inputValue() === 'compra pan y leche' && !(await p.locator('.jh-thread .msg.me').count()), skin + ': segundo toque para, conserva el texto y no envía nada');
     await box.fill('');
     await p.locator('.jh-shell .jh-robot').click(); ok(await live() === 1 && await p.locator('.jh-shell .talk.on').count() === 1, skin + ': tocar a Janus empieza a hablar con él');
-    await speak('qué tengo hoy'); await p.waitForTimeout(1900); ok(await p.locator('.jh-thread .msg').count() >= 1, skin + ': al callar, lo dicho se envía solo');
+    await speak('qué tengo hoy'); await p.waitForTimeout(1900); ok(await p.locator('.jh-thread .msg.me').count() >= 1, skin + ': al callar, lo dicho se envía solo');
     ok(await p.waitForFunction(() => window.__sr.filter((r) => r.on).length === 1 && document.querySelectorAll('.jh-thread .msg').length >= 2, null, { timeout: 15000 }).then(() => true, () => false), skin + ': contesta y vuelve a escuchar');
     await p.locator('.jh-shell .talk').click(); ok(await live() === 0, skin + ': otro toque apaga el micrófono');
     await mic.click(); await end('not-allowed'); ok(/Permisos/.test(await p.locator('.jh-shell .mmsg').textContent()), skin + ': permiso negado se explica en claro');
