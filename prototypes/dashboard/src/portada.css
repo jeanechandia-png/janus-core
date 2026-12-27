@@ -521,4 +521,13 @@
     0 1px 0 var(--w1),0 2px 0 var(--w1),0 3px 0 var(--w2),0 4px 0 var(--w2),0 5px 0 var(--w3),0 6px 0 var(--w4),0 7px 0 1px #050300,0 9px 5px 0 #000000e0,0 16px 18px -2px #000000b8,0 0 20px #1a8cff59}
 #app :is(.jh-shell .b3d.jh-cta,.jh-shell .jh-more>summary.b3d.jh-cta,.chx .talk.b3d,.chx .esc-stop):not(.off):not(.x):active,#janus-float .esc-stop.esc-stop:active{transform:translateY(5px);filter:brightness(.93);box-shadow:inset 0 3px 7px #00103cc0,inset 0 0 0 1px #00103c99,0 0 0 1px #1a0f00,0 1px 0 var(--w3),0 2px 0 1px #050300,0 3px 4px #000000d0,0 0 24px #59e7ff80}
 /* La barra del chat se apoya siempre en el borde de abajo, sin hueco negro debajo. */
-@media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){.jh-shell:has(>.jh-bar){display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}.jh-shell>.jh-bar{margin-top:auto}}
+@media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){.jh-shell:has(>.jh-bar){display:flex;flex-direction:column;justify-content:space-between;min-height:100dvh;box-sizing:border-box}}
+/* Aire entre tarjetas: cada una con su sitio, nada pegado. En el teléfono, el espacio que sobra se reparte por igual (Jean, 27-12-2026). */
+.jh-shell.jh-shell.jh-shell{gap:max(20px,calc(1.7*var(--u)))}
+@media ((max-width:47.5em) and (max-aspect-ratio:1/1)) or (max-height:31.25em){
+  .jh-shell.jh-shell.jh-shell{gap:20px;padding-top:9px}
+  .jh-shell.jh-shell .jh-header{row-gap:9px;padding-block:7px 3px}
+  .jh-shell.jh-shell .jh-hero{padding:8px 11px 2px;row-gap:4px}.jh-shell.jh-shell .jh-quick{gap:9px}
+  .jh-shell.jh-shell .jh-nav.jh-nav{row-gap:20px;padding-block:0 9px}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:5px 13px 6px}.jh-shell .jh-wx.jh-wx.jh-wx{row-gap:4px}
+}
