@@ -10,10 +10,10 @@ let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '
   const p = await br.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(20000);
   await p.route('**/api.open-meteo.com/**', (r) => r.abort());
   const errs = []; p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
-  await p.goto(F); await p.waitForSelector('#thr');
+  await p.goto(F); await p.waitForSelector('#thr', { state: 'attached' });
   const look = () => p.evaluate(() => { const t = document.getElementById('thr'); return { top: Math.round(t.scrollTop), gap: Math.round(t.scrollHeight - t.scrollTop - t.clientHeight), room: t.scrollHeight - t.clientHeight }; });
   const redraw = async () => { await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:founder-session-changed'))); await p.waitForTimeout(120); return look(); };
-  for (let i = 0; i < 6; i++) { await p.fill('textarea[data-f="msg"]', 'Mensaje de prueba ' + i + ' ' + 'texto '.repeat(12)); await p.click('[data-act="send"]'); await p.waitForTimeout(150); }
+  for (let i = 0; i < 10; i++) { await p.fill('textarea[data-f="msg"]', 'Mensaje de prueba ' + i + ' ' + 'texto '.repeat(12)); await p.click('[data-act="send"]'); await p.waitForTimeout(150); }
   await p.waitForTimeout(5000); // respuestas simuladas de la vista previa
   let s = await redraw();
   ok(s.room > 200, 'hay conversación suficiente para desplazarse (' + s.room + ' px)');
@@ -30,7 +30,7 @@ let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? '  ✓ ' : '
     await p.evaluate((h) => { location.hash = h; }, r); await p.waitForTimeout(500); s = await look();
     ok(s.gap < 5, 'al abrir ' + (r === '#' ? 'la portada' : 'la Sala') + ' se ve lo último (faltan ' + s.gap + ' px)');
   }
-  await p.reload(); await p.waitForSelector('#thr'); await p.waitForTimeout(900); s = await look();
+  await p.reload(); await p.waitForSelector('#thr', { state: 'attached' }); await p.waitForTimeout(900); s = await look();
   ok(s.gap < 5, 'al volver a abrir Janus se ve lo último (faltan ' + s.gap + ' px)');
   for (const [width, height] of [[900, 520], [1340, 620], [2680, 1240]]) { // zoom de Chrome 150 %, 100 % y 50 %
     await p.setViewportSize({ width, height }); await p.waitForTimeout(250);

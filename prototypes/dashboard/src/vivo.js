@@ -69,7 +69,7 @@ const NO_VOICE = { no_key: 1, no_permission: 1, no_agent: 1, daily_limit: 1 };
 function vivo() {
   if (VIVO.it || !window.JanusLive || !onCore()) return VIVO.it;
   let open = null; // el turno que se está escribiendo
-  const push = (m) => { chatsOf(UI.pSel).push(Object.assign({ at: hhmm() }, m)); saveState(); if (escTyping()) escThread(); else refreshSala(); };
+  const push = (m) => { chatsOf(UI.pSel).push(Object.assign({ at: hhmm() }, m)); saveState(); if (m.who === 'me') chatFull(); if (escTyping()) escThread(); else refreshSala(); };
   const res = (text) => { VIVO.result = text; return text; }; // lo hecho en este turno, por si el servicio de voz no llega a contarlo
   VIVO.it = window.JanusLive.create({
     briefing: () => vivoContexto(false),
@@ -195,7 +195,7 @@ function vivoCara(text) {
   moods.slice(0, 4).forEach((mood, i) => setTimeout(() => JanusActivity.head.mood(mood, 3600), i * 3400));
 }
 function vivoFloat() {
-  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1), inline = [...document.querySelectorAll('#app .esc')].some((e) => e.offsetParent && !dialog);
+  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1), inline = [...document.querySelectorAll('#app .esc')].some((e) => e.offsetParent && !dialog) || (!dialog && !UI.chatMenu && !!document.querySelector('#view:not([hidden]) .chx')); // el chat del teléfono ya lo dice en su barra
   let f = VIVO.float;
   if (!ESC.mode || inline) { f?.remove(); return; }
   if (!f) {

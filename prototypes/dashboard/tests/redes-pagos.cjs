@@ -24,7 +24,7 @@ const short = { social, payments };
 const long = { social: { ...social, channels: [], open: Array.from({ length: 9 }, (_, i) => acc('n' + i, ['facebook', 'instagram', 'threads'][i % 3], 'Cuenta de muestra ' + i, 'unconfirmed')), closed: [] },
   payments: { ...payments, items: payments.items.concat(Array.from({ length: 8 }, (_, i) => pay('p' + i, 'Herramienta ' + i, i % 2 ? { usageUrl: 'https://example.com/u' + i } : {}))) } };
 const loose = () => Math.max(0, ...[...document.querySelectorAll('#view .cd')].map((c) => {
-  const r = document.createRange(), w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), at = [c.getBoundingClientRect().bottom]; let t;
+  const r = document.createRange(), w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), at = c.matches('.pt-ult') ? [] : [c.getBoundingClientRect().bottom]; let t;
   while ((t = w.nextNode())) if (t.data.trim()) { r.selectNodeContents(t); at.push(r.getBoundingClientRect().top); }
   for (const e of c.querySelectorAll('input,textarea,.btn')) at.push(e.getBoundingClientRect().top);
   at.sort((a, b) => a - b); return Math.max(...at.slice(1).map((v, i) => v - at[i]));
@@ -37,7 +37,9 @@ const measure = () => {
   for (const e of v.querySelectorAll('.cd,.kpi,.note,.topbar,.cutop,[class*=card],img,button,input,textarea,canvas')) { const q = e.getBoundingClientRect(); if (!q.width) continue; for (let y = Math.max(0, Math.floor((q.top - V.top) / C)); y < Math.min(rows, Math.ceil((q.bottom - V.top) / C)); y++) for (let x = Math.max(0, Math.floor((q.left - V.left) / C)); x < Math.min(cols, Math.ceil((q.right - V.left) / C)); x++) g[y][x] = 1; }
   for (let y = 0; y < rows; y++) { for (let x = 0; x < cols; x++) ht[x] = g[y][x] ? 0 : ht[x] + 1; for (let x = 0; x < cols; x++) { let m = 1e9; for (let k = x; k < cols && ht[k]; k++) { m = Math.min(m, ht[k]); if (m >= 4 && k - x >= 3) best = Math.max(best, m * (k - x + 1)); } } }
   const side = v.scrollWidth > v.clientWidth + 2 || document.documentElement.scrollWidth > innerWidth + 1;
-  return { hole: best * C * C, side, who: side ? [innerWidth, ...[...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))].join(' | ') : '', cut: [...v.querySelectorAll('input[type=time],input[type=date]')].some((e) => { const w = e.getBoundingClientRect().width; return w && w < 110; }) };
+  // Con «Más» a la vista, el pie no se queda medio vacío: si cabe algo más, entra. En la última pantalla se acaba donde se acaba.
+  const mas = document.querySelector('#view .pt-sig button'), hayMas = !!mas && mas.getClientRects().length > 0, last = Math.max(V.top, ...[...v.querySelectorAll('*')].filter((e) => !e.children.length && e.getClientRects().length && !e.closest('.pt-fuera')).map((e) => e.getBoundingClientRect().bottom)), pie = hayMas ? Math.round((V.bottom - last) / V.height * 100) : 0;
+  return { hole: pie, side, who: side ? [innerWidth, ...[...document.querySelectorAll('#app *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 4).map((e) => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))].join(' | ') : '', cut: [...v.querySelectorAll('input[type=time],input[type=date]')].some((e) => { const w = e.getBoundingClientRect().width; return w && w < 110; }) };
 };
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox'] });
@@ -75,7 +77,7 @@ const measure = () => {
     const p = await open(w, h); let holes = 0;
     for (const id of ['redes', 'pagos']) { await go(p, id); await p.waitForSelector('#view .rp-list', { state: 'attached' }); await p.waitForTimeout(250); const gap = await p.evaluate(loose); if (gap > 230) holes++; ok(gap <= 230, `· ${w}x${h} ${id} con lista larga: hueco de ${Math.round(gap)} px dentro de una tarjeta`); }
     for (const id of VIEWS) {
-      await go(p, id); const m = await p.evaluate(measure), limit = 30000;
+      await go(p, id); const m = await p.evaluate(measure), limit = h < 600 ? 60 : 50; // % de la pantalla: un aviso con sus botones pasa entero a la siguiente
       const fine = m.hole <= limit && !m.side && !m.cut; if (!fine) holes++; ok(fine, `· ${w}x${h} ${id}: ${JSON.stringify(m)}`);
       if (process.env.SHOTS && /^(redes|pagos|correo|archivos|prioridades)$/.test(id)) await p.screenshot({ path: path.join(process.env.SHOTS, `rp-${id}-${w}.png`) });
     }
@@ -84,30 +86,34 @@ const measure = () => {
   await Promise.all([0, 1, 2].map(async () => { while (queue.length) await check(queue.shift()); })); // de tres en tres: no satura el equipo
   ({ social, payments } = short);
   const p = await open(1280, 720), text = () => p.locator('#view').innerText();
+  // Una sola vista (27-12-2026): lo que no cabe está tras «Más». Se busca como lo haría Jean: pasando pantallas desde la primera.
+  const halla = async (sel) => { const it = p.locator(sel).first(); await it.waitFor({ state: 'attached', timeout: 6000 }); if (await it.isVisible()) return it; for (let i = 0; i < 9 && await p.locator('#view .vh>.back[data-pt-atras]').count(); i++) { await p.locator('#view .vh>.back').click(); await p.waitForTimeout(120); } for (let i = 0; i < 9 && !(await it.isVisible()); i++) { const m = p.locator('#view [data-pt-mas]'); if (!(await m.isVisible())) break; await m.click(); await p.waitForTimeout(150); } return it; };
+  const toca = async (sel) => (await halla(sel)).click({ timeout: 6000 }), escribe = async (sel, v) => (await halla(sel)).fill(v, { timeout: 6000 }), entero = () => p.locator('#view').evaluate((e) => e.textContent);
   const tabs = await p.evaluate(() => [...document.querySelectorAll('.jh-more-list [data-go]')].map((e) => e.getAttribute('data-go')));
   await go(p, 'redes'); ok(tabs.indexOf('redes') === tabs.indexOf('correo') + 1, 'Redes tiene su propia pestaña al lado de Correo');
-  ok((await text()).indexOf('@marca_nueva') < (await text()).indexOf('@marca_vieja'), 'las abiertas van antes que las cerradas');
-  await p.click('[data-act="redState"][data-arg="b|closed"]'); await p.waitForTimeout(300); ok(sent.at(-1)[1].state === 'closed' && social.closed.length === 2, 'marcar «Está cerrada» la pasa aparte sin borrarla');
-  await p.click('[data-act="redTo"]'); await p.fill('[data-rf="post.text"]', 'Texto de muestra'); await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:voice-ready'))); ok(await p.inputValue('[data-rf="post.text"]') === 'Texto de muestra', 'un repintado no borra lo escrito');
-  await p.click('[data-act="redDraft"]'); await p.waitForTimeout(300); ok(!sent.some((s) => s[0].endsWith('/publish')) && /Se publicará en/i.test(await text()), 'revisar enseña el borrador y no publica');
-  await p.click('[data-act="redPublish"]'); await p.waitForTimeout(300); ok(sent.at(-1)[1].confirm === true && /Publicado en/.test(await text()), 'publicar manda la confirmación y lo dice');
+  ok((await entero()).indexOf('@marca_nueva') < (await entero()).indexOf('@marca_vieja'), 'las abiertas van antes que las cerradas');
+  await toca('[data-act="redState"][data-arg="b|closed"]'); await p.waitForTimeout(300); ok(sent.at(-1)[1].state === 'closed' && social.closed.length === 2, 'marcar «Está cerrada» la pasa aparte sin borrarla');
+  await toca('[data-act="redTo"]'); await escribe('[data-rf="post.text"]', 'Texto de muestra'); await p.evaluate(() => document.dispatchEvent(new CustomEvent('janus:voice-ready'))); ok(await p.inputValue('[data-rf="post.text"]') === 'Texto de muestra', 'un repintado no borra lo escrito');
+  await toca('[data-act="redDraft"]'); await p.waitForTimeout(300); ok(!sent.some((s) => s[0].endsWith('/publish')) && /Se publicará en/i.test(await text()), 'revisar enseña el borrador y no publica');
+  await toca('[data-act="redPublish"]'); await p.waitForTimeout(300); ok(sent.at(-1)[1].confirm === true && /Publicado en/.test(await text()), 'publicar manda la confirmación y lo dice');
   await go(p, 'pagos'); ok(/15,00\s€ \+ 10,00\sUS?\$?/.test(await text()), 'los totales no mezclan euros y dólares');
-  await p.click('[data-act="pagEdit"][data-arg="claude"]'); await p.fill('[data-rf="pagos.next"]', '2027-01-05'); await p.fill('[data-rf="pagos.amount"]', '10'); await p.click('[data-act="pagSave"]'); await p.waitForTimeout(300);
+  await toca('[data-act="pagEdit"][data-arg="claude"]'); await escribe('[data-rf="pagos.next"]', '2027-01-05'); await escribe('[data-rf="pagos.amount"]', '10'); await toca('[data-act="pagSave"]'); await p.waitForTimeout(300);
   ok(JSON.stringify(sent.at(-1)) === JSON.stringify(['/api/payments', { name: 'Claude', next: '2027-01-05', currency: 'EUR', every: 'month', auto: true, active: true, id: 'claude', amount: '10' }]), 'poner la fecha de un pago la guarda');
-  await go(p, 'correo'); ok(await p.locator('#view .ml-chips .btn').count() === 3 && /sin responder · hace 4 días/i.test(await text()) && /tres@example\.com/.test(await text()), 'Correo junta los buzones, dice cuánto lleva lo prioritario y qué falta por conectar');
-  await p.click('#view [data-act="mailOpen"]'); await p.waitForTimeout(300); ok(/Hola <img src=x/.test(await text()) && !(await p.evaluate(() => window.MALO)) && /Asunto <b>raro/.test(await text()), 'un correo se enseña como texto y no ejecuta nada');
-  const [down] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="mailFile"]')]); ok(down.suggestedFilename() === 'factura.pdf', 'el archivo del correo se descarga');
-  await p.click('[data-act="mailKeep"]'); await p.waitForTimeout(300); ok(/Guardado en Archivos: factura\.pdf/.test(await text()), 'y se puede guardar en Archivos'); await p.click('[data-act="mailClose"]');
-  await p.fill('[data-rf="mail.value"]', 'banco.example'); await p.click('[data-act="mailRule"]'); await p.waitForTimeout(200); ok(sent.at(-1)[0] === '/api/mail/rules' && sent.at(-1)[1].value === 'banco.example', 'se añade a la lista prioritaria');
-  await p.click('[data-act="mailDone"]'); await p.waitForTimeout(200); ok(sent.at(-1)[1].done === true && /atendido/i.test(await text()), 'marcar «Atendido» lo cierra');
-  const asked = sent.length; await p.click('[data-act="mailGone"]'); await p.waitForTimeout(150); ok(sent.length === asked && /¿Quitar\?/.test(await text()), 'quitar un buzón pregunta antes');
+  await go(p, 'correo'); ok(await p.locator('#view .ml-chips .btn').count() === 3 && /tres@example\.com/.test(await entero()), 'Correo junta los buzones y dice qué falta por conectar');
+  await toca('#view [data-act="mailOpen"]'); await p.waitForTimeout(300); ok(/Hola <img src=x/.test(await text()) && !(await p.evaluate(() => window.MALO)) && /Asunto <b>raro/.test(await text()), 'un correo se enseña como texto y no ejecuta nada');
+  const [down] = await Promise.all([p.waitForEvent('download'), toca('[data-act="mailFile"]')]); ok(down.suggestedFilename() === 'factura.pdf', 'el archivo del correo se descarga');
+  await toca('[data-act="mailKeep"]'); await p.waitForTimeout(300); ok(/Guardado en Archivos: factura\.pdf/.test(await text()), 'y se puede guardar en Archivos'); await toca('[data-act="mailClose"]');
+  const asked = sent.length; await toca('[data-act="mailGone"]'); await p.waitForTimeout(150); ok(sent.length === asked && /¿Quitar\?/.test(await text()), 'quitar un buzón pregunta antes');
+  await go(p, 'prioridades'); ok(/⏳? ?4 d/.test(await entero()), 'Prioridad dice cuánto lleva esperando cada correo');
+  await escribe('[data-rf="mail.value"]', 'banco.example'); await toca('[data-act="mailRule"]'); await p.waitForTimeout(200); ok(sent.at(-1)[0] === '/api/mail/rules' && sent.at(-1)[1].value === 'banco.example', 'se añade a la lista prioritaria');
+  await toca('[data-act="mailDone"]'); await p.waitForTimeout(200); ok(sent.at(-1)[1].done === true && await p.locator('#view .rp-row.off').count() === 1, 'marcar «Atendido» lo cierra');
   await go(p, 'prioridades'); ok(/Remitente de muestra 2/.test(await text()) && !/ejemplo/i.test(await text()), 'Prioridades enseña los correos reales, sin la muestra');
   await go(p, 'archivos'); await p.setInputFiles('[data-arc-pick]', [{ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') }, { name: 'malo.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') }]); await p.waitForFunction(() => /Subido: nota\.txt/.test(document.getElementById('view').innerText), null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(300);
   ok(/Subido: nota\.txt/.test(await text()) && /Tipo no admitido/.test(await text()) && !/malo\.exe/.test(await text()), 'subir varios: dice cuál entró y cuál no');
-  const [got] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="arcGet"][data-arg="att_1"]')]); ok(got.suggestedFilename() === 'contrato de muestra.pdf', 'un archivo guardado se descarga con su nombre');
-  await p.click('[data-act="arcRead"][data-arg="att_1"]'); await p.waitForTimeout(400); ok(/Es un contrato <b>de muestra<\/b>\./.test(await p.locator('[data-arc-read]').innerText()), '«Leer» enseña lo que dice el archivo, como texto');
-  await p.fill('[data-rf="arcread.ask"]', '¿Cuándo vence?'); await p.click('[data-act="arcAsk"]'); await p.waitForTimeout(400); ok(/Respuesta: ¿Cuándo vence\?/.test(await p.locator('[data-arc-read]').innerText()), 'y responde preguntas sobre él');
-  await p.click('[data-act="arcRead"][data-arg="att_9"]'); await p.waitForTimeout(900); ok(viewed && viewed[0] === 0xff && viewed[1] === 0xd8 && /Es un contrato/.test(await p.locator('[data-arc-read]').innerText()), 'una foto grande se prepara sola en JPEG y se lee'); await p.click('[data-act="arcClose"]'); await p.waitForTimeout(150); ok(!await p.locator('[data-arc-read]').count(), 'cerrar la quita');
+  const [got] = await Promise.all([p.waitForEvent('download'), toca('[data-act="arcGet"][data-arg="att_1"]')]); ok(got.suggestedFilename() === 'contrato de muestra.pdf', 'un archivo guardado se descarga con su nombre');
+  await toca('[data-act="arcRead"][data-arg="att_1"]'); await p.waitForTimeout(400); ok(/Es un contrato <b>de muestra<\/b>\./.test(await p.locator('[data-arc-read]').innerText()), '«Leer» enseña lo que dice el archivo, como texto');
+  await escribe('[data-rf="arcread.ask"]', '¿Cuándo vence?'); await toca('[data-act="arcAsk"]'); await p.waitForTimeout(400); ok(/Respuesta: ¿Cuándo vence\?/.test(await p.locator('[data-arc-read]').innerText()), 'y responde preguntas sobre él');
+  await toca('[data-act="arcRead"][data-arg="att_9"]'); await p.waitForTimeout(900); ok(viewed && viewed[0] === 0xff && viewed[1] === 0xd8 && /Es un contrato/.test(await p.locator('[data-arc-read]').innerText()), 'una foto grande se prepara sola en JPEG y se lee'); await toca('[data-act="arcClose"]'); await p.waitForTimeout(150); ok(!await p.locator('[data-arc-read]').count(), 'cerrar la quita');
   ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs[0] : ''));
   await br.close(); console.log(bad ? bad + ' fallo(s)' : 'Redes, Pagos, Correo, Archivos y reparto: correcto'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,209 @@
+/* Pieza Lego janus-pantalla · tablet y computador (Jean, 27-12-2026). El teléfono de pie no pasa por aquí; tumbado, su portada es esta misma, a escala. */
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
+  .stage :is(button,summary,a,[data-act],[data-go]){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  /* ---- Portada: Janus grande, el chat ancho y el clima en una tarjeta pequeña junto a la cabecera ---- */
+  .jh-shell{--bw:clamp(min(104px,(100vw - 104px)/8),9.7vw,150px)}
+  .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+  .jh-shell>.jh-header.jh-header{grid-column:1;grid-row:1}
+  .jh-shell.jh-shell>.jh-cards.jh-cards.jh-cards{grid-column:2;grid-row:1;display:flex;align-self:stretch}
+  .jh-shell>.jh-hero{grid-column:1/-1;grid-row:2}.jh-shell>.jh-nav.jh-nav{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(8,var(--bw))!important;justify-content:center}
+  .jh-brand>div{display:grid;gap:3px}.jh-shell .jh-brand .jh-wordmark{width:calc(11*var(--u))}
+  .jh-shell .jh-brand time{font:800 max(19px,calc(2*var(--u)))/1.1 Inter,system-ui,sans-serif;letter-spacing:0;color:#fff6dc;text-shadow:0 1px 2px #000}.stage.b .jh-shell .jh-brand time{color:#0b1833;text-shadow:none}
+  .jh-shell.jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card{width:auto;height:100%;justify-content:center;background:var(--jh-surface) padding-box,var(--mt) border-box}
+  .jh-shell .jh-card[data-home-card="clima"]>header{display:none}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{flex:none;padding:5px 14px}
+  .jh-shell .jh-card .jh-wx.jh-wx.jh-wx{display:grid;grid-template-columns:auto auto;gap:3px 12px;align-items:center;width:auto}
+  .jh-shell .jh-wx.jh-wx .wx-now{gap:8px}.jh-shell .jh-wx.jh-wx .wx-now img{width:36px;height:36px}.jh-shell .jh-wx.jh-wx .wx-now strong{font-size:28px}.jh-shell .jh-wx.jh-wx .wx-now p b{font-size:16px}.jh-shell .jh-wx.jh-wx .wx-now p small{display:none}
+  .jh-shell .jh-wx.jh-wx .wx-air{grid-column:1/-1;grid-row:3;display:flex;gap:10px;justify-self:center;font-size:15px}
+  /* En la tarjeta, la lluvia; el aviso de la carpa sigue en la pestaña Clima. */
+  .jh-shell .jh-wx.jh-wx .jh-wind{display:none}
+  /* Sin internet se dice de cuándo es la lectura, en el sitio de la lluvia. */
+  .jh-shell .jh-wx.jh-wx:has(.jh-note) .wx-air{display:none}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx .jh-note{display:block;grid-column:1/-1;grid-row:3;justify-self:center;margin:0;font-size:12.5px;font-weight:700;line-height:1.2;white-space:nowrap}
+ .jh-shell .jh-wx.jh-wx .wx-air b{font-size:15px}
+  .jh-shell .jh-wx.jh-wx .wx-next{grid-column:1/-1;justify-content:space-between;gap:12px}.jh-shell .jh-wx.jh-wx .wx-next>span{gap:3px}.jh-shell .jh-wx.jh-wx .wx-next small{font-size:13.5px}.jh-shell .jh-wx.jh-wx .wx-next img{width:22px;height:22px}.jh-shell .jh-wx.jh-wx .wx-next b{font-size:14.5px}
+  /* La cabeza es la protagonista, también mientras se conversa: ella a la izquierda, la conversación ancha y alta a su lado. */
+  /* Ninguna franja de lado a lado: la mitad es Janus; la otra, un bloque compacto para hablar y escribir (Jean, 27-12-2026). */
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)){display:grid;grid-template-columns:minmax(0,1fr) min(47%,calc(62*var(--u)));grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr);gap:calc(1.6*var(--u)) calc(2*var(--u));padding-inline-end:calc(4*var(--u))}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-presence{display:contents}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-robot{grid-column:1;grid-row:1/-1;place-self:stretch;height:100%;width:100%;max-width:none;max-height:none;aspect-ratio:auto;display:grid;place-items:center;container-type:size}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-robot>*{width:min(100cqw,104cqh)!important;height:min(100cqw,104cqh)!important;max-width:none!important;max-height:none!important}
+  .jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-who{grid-column:2;grid-row:1;align-self:end}
+  .jh-shell .jh-hero:not(:has(.jh-thread *)) :is(.jh-go,.jh-auth){grid-column:2;grid-row:2;width:100%}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat{grid-column:2;grid-row:3;min-width:0}
+  .jh-shell .jh-hero:has(.jh-thread *) .jh-chat>:not(.jh-thread){width:min(100%,calc(66*var(--u)));margin-inline:auto}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *){flex-direction:row;gap:calc(1.2*var(--u))}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-presence{flex:none;width:clamp(200px,21vw,380px);flex-flow:column;align-items:stretch;justify-content:center;gap:calc(1*var(--u));padding:0 calc(1.2*var(--u)) 0 0;border:0;border-inline-end:2px solid var(--jh-line);text-align:center}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-robot{flex:0 1 auto;width:100%;height:auto;aspect-ratio:1;min-height:0}
+  .jh-shell .jh-hero:has(.jh-thread *) .jh-who{flex:none;flex-flow:column;gap:calc(.8*var(--u))}.jh-shell .jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:max(17px,calc(1.7*var(--u)));line-height:1.2}
+  .jh-shell .jh-hero:has(.jh-thread *) .jh-go{width:100%;gap:10px}.jh-shell .jh-hero:has(.jh-thread *) .jh-go .jh-cta.b3d:not(.off){flex:1 1 0;min-width:0;padding-inline:4px;font-size:max(16px,calc(1.45*var(--u)));gap:4px}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-chat{flex:1 1 0;min-width:0}
+  .jh-shell .jh-thread .msg{max-width:92%}.jh-shell.jh-shell .jh-thread{gap:7px}.jh-shell.jh-shell .jh-thread .msg .bub{font-size:max(15px,calc(1.3*var(--u)))!important;line-height:1.35;padding:6px 12px}
+  /* Dictar y Enviar: finos, macizos, con bisel de metal, canto y brillo. */
+  .jh-shell.jh-shell .jh-composer.jh-composer{align-items:center;padding:6px 8px 11px}
+  .jh-shell.jh-shell .jh-composer textarea{height:44px;padding-block:9px;font-size:18px;line-height:1.35}.jh-shell.jh-shell .jh-composer .attp{width:42px;height:42px}
+  .stage :is(.jh-composer .b3d.jh-send,.jh-composer .jh-mic.dict,.chx-c .jh-mic.dict,.chx-c .chx-s).jh-send.jh-send:not(.off),.stage .jh-composer .jh-mic.dict.dict.dict,#view .chx-c .jh-mic.dict.dict.dict,#view .chx-c .chx-s.chx-s{
+    box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:104px;height:38px;min-height:38px;margin:0;padding:0 14px 2px;border:2.5px solid transparent!important;border-radius:12px;color:#fff!important;font:800 16px/1 Inter,system-ui,sans-serif!important;text-shadow:0 1px 0 #00164f,0 2px 3px #000c;
+    background:radial-gradient(46% 20% at 50% 10%,#ffffffe6 0,#ffffff7a 48%,#fff0 100%) padding-box,linear-gradient(180deg,#ffffff59 0,#ffffff14 40%,#fff0 47%) padding-box,radial-gradient(75% 46% at 50% 106%,#7df0ff 0,#2fb4ffb8 34%,#2fb4ff00 78%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box!important;
+    box-shadow:inset 0 1px 1px #ffffffe0,inset 0 0 0 1px #00103c99,inset 0 -3px 6px #00103c80,0 0 0 1px var(--pt-filo,#1a0f00),0 2px 0 var(--w1),0 4px 0 var(--w2),0 6px 0 var(--w3),0 8px 0 var(--w4),0 9px 0 1px var(--pt-filo,#050300),0 16px 16px -2px var(--mt-drop)!important}
+  .stage .jh-composer .jh-mic.dict.dict.dict:not(.on),#view .chx-c .jh-mic.dict.dict.dict:not(.on){text-shadow:0 1px 0 #000,0 2px 3px #000;
+    background:radial-gradient(46% 20% at 50% 10%,#ffffffb8 0,#ffffff4d 48%,#fff0 100%) padding-box,linear-gradient(180deg,#ffffff33 0,#ffffff0d 40%,#fff0 47%) padding-box,radial-gradient(75% 46% at 50% 106%,#f0c96c66 0,#f0c96c00 78%) padding-box,linear-gradient(180deg,#4a4650,#211f27 48%,#0c0b0f) padding-box,var(--bz) border-box!important}
+  .stage.b .jh-composer .jh-mic.dict.dict.dict:not(.on),.stage.b #view .chx-c .jh-mic.dict.dict.dict:not(.on){color:#0b1833!important;text-shadow:0 1px 0 #fff;background:linear-gradient(180deg,#fff 0,#f4f8ff 45%,#c9d8f0 52%,#e8f0fc) padding-box,var(--bz) border-box!important}
+  .stage :is(.jh-composer .jh-mic.dict,.chx-c .jh-mic.dict) img{width:24px!important;height:28px!important;filter:drop-shadow(0 2px 2px #000a)}
+  .stage :is(.jh-composer .b3d.jh-send,.jh-composer .jh-mic.dict,.chx-c .jh-mic.dict,.chx-c .chx-s):active{transform:translateY(6px)!important;filter:brightness(.93)}
+  .jh-shell .jh-composer .jh-send>i{display:none}
+  .jh-shell.jh-shell .jh-quick.jh-quick button{min-height:42px;padding-block:3px;font-size:17px}
+  .jh-shell .jh-quick button :is(.jh-symbol,.jh-icon){width:28px!important;height:28px!important;inline-size:28px!important;block-size:28px!important}
+}
+@media (min-width:47.51em) and (min-height:31.26em){
+  /* ---- Pestañas: un solo cuadro, a toda la pantalla ---- */
+  #view:not([hidden]):not(:has(.chx)){padding:10px 14px 0!important}
+  #view .vh.vh,.stage.b #view .vh.vh{min-height:56px;padding:0 6px!important;margin:0;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}#view .vh.vh::before,#view .vh.vh::after{display:none}
+  #view .vh>.back,.jh-shell .pt-mas .back{min-height:44px;padding:3px 18px 5px;font-size:17px!important}
+  #view .vh>.bb.m{width:46px;height:46px}#view .vh>.bb.m :is(img,.jiw,svg){width:46px!important;height:46px!important}#view .vh>h1.vt.vt{font-size:32px!important;min-width:0!important}
+  /* El marco es la pestaña entera; dentro, su tema seguido, sin cajas sueltas. */
+  #view .vb.vb:not(.vb-trabajo){gap:0;padding:0!important;margin:8px 2px 12px!important;border:4px solid transparent!important;border-radius:22px;background:linear-gradient(165deg,#34323a,#1d1c23 45%,#121117) padding-box,var(--mt) border-box;box-shadow:inset 0 0 0 1px var(--mt-in),0 0 0 1.5px var(--mt-out),0 5px 0 -1px var(--canto)}
+  .stage.b #view .vb.vb:not(.vb-trabajo){background:linear-gradient(165deg,#fff,#f8fbff 48%,#e9f0fb) padding-box,var(--mt) border-box}
+  .stage #view .vb.vb.vb:not(.vb-trabajo) .cd:not(.amp-open){padding:18px 26px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;transform:none!important}
+  .stage #view .vb:not(.vb-trabajo) .cd:not(.amp-open)::before{display:none}
+  #view .vb.vb:not(.vb-trabajo)>.cd:first-child:not(:only-child):not(.amp-open){flex:none!important}
+  #view .vb .cd :is(.li2,.ec-l,.rp-row,.kvr,.ec-ev){font-size:18px;line-height:1.4}#view .vb .cd :is(.li2,.ec-l,.rp-row,.kvr) :is(b,span,small,em){font-size:max(16px,1em)}
+#view .ec-tiles{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}#view .ec-tiles>div{padding:12px 6px;gap:6px}#view .ec-tiles b{font-size:24px}#view .ec-tiles small{font-size:16px}#view .ec-tiles :is(.bb,.jiw,img,svg){width:36px!important;height:36px!important;margin:0!important}#view .ec-tiles .bb{display:grid;place-items:center}
+
+  #view .vb .cd.pt-vacia:only-child>.lb .bb::before,#view .vb .cd.pt-vacia:only-child>.lb .bb::after{display:none}
+}
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
+  .stage.b.stage.b .jh-shell .jh-go .jh-sala.b3d:not(.off){border-color:transparent!important;background:radial-gradient(46% 17% at 50% 9%,#ffffffd9 0,#ffffff70 48%,#fff0 100%) padding-box,linear-gradient(180deg,#1f86f5 0,#0b55d6 36%,#0536a6 54%,#0a4fd0 78%,#0d6cf0) padding-box,var(--bz) border-box!important;outline:0}
+  /* ---- Conversación: los mismos globos en la portada y en la Sala, en la tablet y en el teléfono tumbado ---- */
+  #view .chx .msg{max-width:88%}#view .chx .msg .bub{font-size:15.5px;line-height:1.35;padding:7px 13px}#view .chx .thr{padding:12px 22px;gap:8px}
+  /* Láminas de cristal: transparentes, de canto marcado y flotando. Sin desenfoque de fondo, que en la tablet cuesta caro. */
+  #app.stage :is(.jh-thread,.chx .thr) .msg:is(.me,.ja) .bub{--lz:linear-gradient(112deg,#fff0 16%,#ffffff24 16.4% 27%,#fff0 27.4% 33%,#ffffff17 33.4% 36%,#fff0 36.4%);position:relative;border:2px solid;border-radius:16px;font-size:max(15px,calc(1.3*var(--u,11px)))!important;font-weight:550;line-height:1.35}
+  #app.stage :is(.jh-thread,.chx .thr) .msg.ja .bub{color:#fffdf7;border-color:#fff0c9 #e2b65c #b27c25 #e2b65c;background:var(--lz),linear-gradient(180deg,#ffffff38,#ffffff14 42%,#ffffff24)!important;text-shadow:0 1px 2px #000c;
+    box-shadow:inset 0 2px 0 #ffffff80,inset 0 0 0 1px #ffffff1f,inset 0 -12px 16px -12px #ffe2a08c,0 4px 0 -1px #7d5313,0 5px 1px -1px #ffe9b833,0 18px 20px -5px #000,0 26px 34px -8px #000d!important}
+  #app.stage :is(.jh-thread,.chx .thr) .msg.me .bub{color:#fff;border-color:#e4f6ff #74c4ff #2f7fe0 #74c4ff;background:var(--lz),linear-gradient(180deg,#3f9bffa6,#0f5fdc99 45%,#2b86f5a6)!important;text-shadow:0 1px 2px #001a4d;
+    box-shadow:inset 0 2px 0 #ffffffa6,inset 0 0 0 1px #ffffff26,inset 0 -12px 16px -12px #a9dcff,0 4px 0 -1px #0a3f9c,0 18px 20px -5px #000,0 24px 32px -8px #0a4fc466!important}
+  #app.stage.b :is(.jh-thread,.chx .thr) .msg.ja .bub{--lz:linear-gradient(112deg,#fff0 16%,#ffffffd9 16.4% 27%,#fff0 27.4% 33%,#ffffffb3 33.4% 36%,#fff0 36.4%);color:#0b1833;text-shadow:none;border-color:#7fa6e6 #3f6fc4 #1d3a70 #3f6fc4;background:var(--lz),linear-gradient(180deg,#ffffffb3,#c4d9fb80 45%,#e9f1ffa6)!important;
+    box-shadow:inset 0 2px 0 #fff,inset 0 0 0 1px #ffffffb3,inset 0 -12px 16px -12px #6d9df0b3,0 4px 0 -1px #55759f,0 18px 20px -6px #0a1c4080,0 26px 34px -8px #0a1c4059!important}
+  #app.stage.b :is(.jh-thread,.chx .thr) .msg.me .bub{border-color:#b9dcff #2f7fe0 #0a3f9c #2f7fe0;background:var(--lz),linear-gradient(180deg,#1f74e8e6,#0b55c8e0 45%,#1a6fe6e6)!important;
+    box-shadow:inset 0 2px 0 #ffffffb3,inset 0 0 0 1px #ffffff33,inset 0 -12px 16px -12px #a9dcff,0 4px 0 -1px #0a357f,0 18px 20px -6px #0a1c4080,0 26px 34px -8px #0b55c859!important}
+  .stage.stage :is(.jh-thread,.chx .thr){gap:15px!important;padding:14px 18px 30px!important;-webkit-mask-image:linear-gradient(#0000,#000 12px,#000 calc(100% - 18px),#0000);mask-image:linear-gradient(#0000,#000 12px,#000 calc(100% - 18px),#0000)}
+  /* La hora, al lado del globo: no gasta una línea por mensaje. */
+  .stage :is(.jh-thread,.chx .thr) .msg:is(.me,.ja):not(.gen){flex-direction:row;align-items:flex-end;gap:8px}.stage :is(.jh-thread,.chx .thr) .msg.me:not(.gen){flex-direction:row-reverse}.stage :is(.jh-thread,.chx .thr) .msg:not(.gen)>small{flex:none;margin:0 0 3px;font-size:12.5px!important}.stage :is(.jh-thread,.chx .thr) .msg:not(.gen)>.bub{min-width:0}
+  .chx-c{width:min(calc(100% - 24px),860px);margin:0 auto 14px;border:0;border-radius:24px;flex-wrap:nowrap!important;align-items:center;gap:12px;padding:9px 16px calc(env(safe-area-inset-bottom) + 16px)}#view .chx-c .inp{order:0!important;flex:1 1 0!important}#view .chx-c textarea{font-size:19px;border-width:2px}
+  .chx-h{padding:8px 18px 12px}.chx-id b{font-size:22px}
+
+  /* ---- Ligera: nada se anima si no se ve ---- */
+  .stage::before,.stage::after,.jh-shell .jh-more:not([open])>.jh-more-list,.jh-shell .jh-more:not([open])>.jh-more-list *,.jh-shell .jh-more:not([open])>.jh-more-list *::before,.jh-shell .jh-more:not([open])>.jh-more-list *::after,#view.enter .vh,#view.enter .vb>.cd,#view.enter .vb>div>.cd{animation:none!important}
+  .jh-logo[data-core-ready] img,.jh-logo img{animation-timing-function:steps(180)!important}.jh-logo::after{animation-timing-function:steps(60)!important}
+  .jh-shell .jh-robot .jh3{will-change:transform}
+  .stage .pt-pulsa.pt-pulsa{transform:translateY(5px)!important;filter:brightness(1.18)!important;transition:none!important}
+}
+/* Al hablar o dictar nada se mueve bajo el dedo: «Te escucho» ocupa el sitio de los cuatro atajos mientras dura, con su misma altura. */
+@media (min-width:47.51em) and (min-height:31.26em), (min-width:37.5em) and (max-height:31.25em){
+  .jh-shell .jh-chat:has(>.esc){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
+  .jh-shell .jh-chat:has(>.esc)>.jh-thread{grid-row:1}.jh-shell .jh-chat:has(>.esc)>:is(.jh-quick,.esc){grid-row:2;grid-column:1}.jh-shell .jh-chat:has(>.esc)>.jh-composer{grid-row:3}
+  .jh-shell .jh-chat:has(>.esc)>.jh-quick{visibility:hidden}
+  .jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc){grid-template-rows:auto auto}.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc)>:is(.jh-quick,.esc){grid-row:1}.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat:has(>.esc)>.jh-composer{grid-row:2}
+  .jh-shell.jh-shell .jh-chat>.esc{contain:size;min-height:0;align-self:stretch;box-sizing:border-box;padding:0 10px;gap:10px;margin-block:0}
+  .jh-shell.jh-shell .jh-chat>.esc .mjw{width:40px!important;height:40px!important}
+  .jh-shell.jh-shell .jh-chat>.esc .esc-tx p{margin:0;max-height:1.25em;overflow:hidden}
+  .jh-shell.jh-shell .jh-chat>.esc .esc-stop{display:none} /* un solo «Parar»: el del botón que se pulsó */
+  .jh-shell .jh-composer .jh-mic.dict>span{display:inline-block;text-align:center}.jh-shell .jh-composer .jh-mic.dict>span::after{content:attr(data-otro);display:block;height:0;overflow:hidden;visibility:hidden} /* mide lo mismo diciendo «Dictar» que «Parar», con cualquier letra */
+  /* «Mi equipo» es un botón más de la fila: mismo alto, canto, letra, icono y línea que sus vecinos. */
+  .jh-shell.jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d:not(.off){box-sizing:border-box;height:var(--bh);min-height:0;min-block-size:0;flex-direction:column;justify-content:center;gap:1px;padding:3px 6px 5px;border-radius:14px}
+  .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-icon{width:var(--bi);height:var(--bi);inline-size:var(--bi);block-size:var(--bi)}
+  .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-title{font-size:calc(var(--bf)*var(--fit-b,1))!important;line-height:1.15;letter-spacing:-.02em}
+  .jh-shell .jh-header>.janus-header-tools{padding-bottom:10px;margin-inline-start:12px;gap:8px}
+}
+@media (min-width:75em) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  .jh-shell.jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d:not(.off){width:var(--bw)}
+}
+/* Vertical: Janus arriba y su bloque debajo; los ocho botones, en dos filas. */
+@media (min-width:47.51em) and (min-height:31.26em) and (max-aspect-ratio:1/1){
+  .jh-shell>.jh-nav.jh-nav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto auto;padding:18px 40px 30px;gap:16px}
+  .jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-robot{grid-row:1}.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-who{grid-column:1;grid-row:2}.jh-shell .jh-hero:not(:has(.jh-thread *)) :is(.jh-go,.jh-auth){grid-column:1;grid-row:3}.jh-shell.jh-shell .jh-hero:not(:has(.jh-thread *)) .jh-chat{grid-column:1;grid-row:4}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *){flex-direction:column}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-presence{width:auto;display:grid;grid-template-columns:240px minmax(0,1fr);align-items:center;padding:0 0 14px;border-inline-end:0;border-bottom:2px solid var(--jh-line)}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-robot{grid-row:1/3;width:240px}.jh-shell .jh-hero:has(.jh-thread *) .jh-chat>:not(.jh-thread){width:100%}
+}
+/* Tablet pequeña: cabecera más recogida. */
+@media (min-width:47.51em) and (max-width:1240px) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  .jh-shell .jh-header>.jh-alerts>.jh-cta.b3d:not(.off){min-width:0;width:auto;flex:1 1 0;padding-inline:4px}.jh-shell .jh-header{gap:8px}.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:5px 9px}.jh-shell .jh-wx.jh-wx .wx-next{gap:7px}.jh-shell .jh-wx.jh-wx .wx-next>span{gap:1px}.jh-shell .jh-wx.jh-wx .wx-next img{width:18px;height:18px}
+}
+/* Tablet muy pequeña o ventana estrecha: la cabecera reparte su sitio y el clima dice lo justo. */
+@media (min-width:47.51em) and (max-width:1000px) and (min-height:31.26em) and (max-aspect-ratio:1/1){
+  .jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.b3d.b3d:not(.off){font-size:14px;padding-inline:2px}
+}
+@media (min-width:47.51em) and (max-width:1000px) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr) 150px}.jh-shell .jh-header.jh-header{min-width:0;gap:6px;flex-wrap:nowrap}
+  .jh-shell .jh-header .jh-logo.jh-logo{width:46px;height:46px;inline-size:46px;block-size:46px}.jh-shell .jh-brand .jh-wordmark{width:78px}.jh-shell .jh-brand time{font-size:15px}
+  .jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;gap:7px}.jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.b3d:not(.off){min-width:0;width:auto;flex:1 1 0;padding-inline:2px;font-size:12.5px}
+  .jh-shell .jh-header .janus-language-switch.janus-language-switch{gap:5px}.jh-shell .jh-header .janus-language-switch .janus-language-button.janus-language-button{inline-size:34px;block-size:34px;width:34px;height:34px;min-inline-size:0;min-block-size:0}
+  .jh-shell .jh-wx.jh-wx .wx-next{display:none!important}.jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:4px 8px}
+  .jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button.go,.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{font-size:12.5px;padding-inline:3px;gap:3px;letter-spacing:-.02em}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button .jh-icon{width:20px;height:20px}
+  .jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){padding-block:8px 14px;gap:8px 14px;grid-template-rows:minmax(max-content,1fr) auto auto minmax(0,.4fr)}.jh-shell .jh-who [data-founder-welcome]{font-size:17px}.jh-shell .jh-vozs .jh-voz.jh-voz{min-height:30px}
+  .jh-shell.jh-shell .jh-nav .b3d.jh-cta:not(.off){font-size:13.5px;padding-inline:2px}
+}
+/* Teléfono tumbado: la portada aprobada de la tablet, con las mismas piezas en el mismo sitio, a escala. Nada propio (Jean, 27-12-2026). */
+@media (min-width:37.5em) and (max-height:31.25em){
+  .stage.janus-home-layout.janus-home-layout{--u:8px;overflow:hidden!important}
+  .jh-shell{--bh:43px;--bi:20px;--bf:12px;--bw:clamp(66px,calc((100vw - 90px)/8),92px)}
+  .jh-shell.jh-shell.jh-shell.jh-shell{height:100dvh;min-height:0;box-sizing:border-box;gap:11px 12px;padding:6px max(9px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom)*.5 + 7px) max(9px,env(safe-area-inset-left))}
+  .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{min-width:0;min-height:0;margin:0;padding:3px 9px 6px;gap:9px;flex-wrap:nowrap}
+  .jh-shell .jh-header .jh-logo.jh-logo{width:38px;height:38px;inline-size:38px;block-size:38px}.jh-shell .jh-brand.jh-brand{flex:none;gap:6px}.jh-shell .jh-brand .jh-wordmark{width:70px}.jh-shell .jh-brand time{font-size:13px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .jh-shell.jh-shell.jh-shell :is(.jh-header>.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-nav>.jh-more>summary).jh-cta:not(.off){min-width:0;width:100%;height:var(--bh);min-height:0;padding:1px 1px 3px;border-radius:12px;font-size:calc(var(--bf)*var(--fit-b,1))}
+  .jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.jh-cta:not(.off){font-size:calc(var(--bf)*var(--fit-a,1));letter-spacing:-.035em}
+  .jh-shell .jh-badge.jh-badge{top:-5px;min-width:19px;height:19px;font-size:11px;padding:0 4px}
+  .jh-shell .janus-language-switch.janus-language-switch{gap:7px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{position:relative;inline-size:29px;block-size:29px;min-inline-size:0;min-block-size:0;width:29px;height:29px;padding:2px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button::after{content:"";position:absolute;inset:-7px -3px;border:0;background:none;box-shadow:none;border-radius:0}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 9px}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx{gap:0 8px}
+  .jh-shell .jh-wx.jh-wx .wx-now{gap:6px}.jh-shell .jh-wx.jh-wx .wx-now img{width:21px;height:21px}.jh-shell .jh-wx.jh-wx .wx-now strong{font-size:18px;line-height:1.1}.jh-shell .jh-wx.jh-wx .wx-now p b{font-size:12.5px}
+  .jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:8px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next>span{gap:2px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:16px;height:16px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:12px;line-height:1.2}
+  .jh-shell .jh-wx.jh-wx.jh-wx :is(.wx-air,.wx-air b,.wx-air i){font-size:12px;line-height:1.15}.jh-shell .jh-card .jh-wx.jh-wx.jh-wx .jh-note{font-size:11.5px}
+  .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero{min-width:0;min-height:0;padding:5px 12px 6px}
+  .jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){grid-template-columns:minmax(0,1fr) min(54%,430px);grid-template-rows:minmax(max-content,1fr) auto auto;gap:7px 12px;padding-inline-end:22px}.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)) .jh-who.jh-who{align-self:center}
+  .jh-shell .jh-hero.jh-hero .jh-who.jh-who{gap:4px}.jh-shell.jh-shell .jh-who [data-founder-welcome]{font-size:16px;line-height:1.2}.jh-shell.jh-shell .jh-hero .jh-vozs.jh-vozs .jh-voz.jh-voz{box-sizing:border-box;height:26px!important;min-height:0!important;min-block-size:0;padding:0 12px;font-size:12.5px;line-height:1}.jh-shell .jh-vozs .jh-voz.jh-voz{position:relative;overflow:visible}.jh-shell .jh-vozs .jh-voz.jh-voz::before{content:"";position:absolute;inset:-8px -2px;border:0;background:none;box-shadow:none;border-radius:0}.jh-shell .jh-vozs.jh-vozs{gap:6px}
+  .jh-shell.jh-shell .jh-hero .jh-go.jh-go{gap:8px;padding:0 0 5px}.jh-shell.jh-shell .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){flex:1 1 0;min-width:0;min-height:36px;height:36px;padding:0 6px 2px;border-radius:12px;font-size:14px}.jh-shell .jh-go .jh-cta :is(img,.jh-symbol,.jh-icon){width:20px!important;height:22px!important;inline-size:20px!important;block-size:22px!important}
+  .jh-shell.jh-shell .jh-chat.jh-chat{gap:7px;margin:0}
+  .jh-shell.jh-shell .jh-hero .jh-quick.jh-quick{gap:7px;padding:0 0 5px}.jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{flex-direction:row;min-height:32px;height:32px;padding:0 3px 2px;gap:3px;border-radius:12px;font-size:calc(12.5px*var(--fit-q,1))}.jh-shell.jh-shell .jh-quick.jh-quick button :is(.jh-symbol,.jh-icon){width:19px!important;height:19px!important;inline-size:19px!important;block-size:19px!important}
+  .jh-shell.jh-shell .jh-composer.jh-composer{padding:1px 6px 5px;gap:7px;min-height:0}.jh-shell.jh-shell .jh-composer .attp{width:30px;height:30px;min-width:0;min-height:0}
+  .jh-shell .jh-tx{display:block;width:100%;height:32px;padding:0 6px;border:0;background:none;color:var(--jh-text);font:600 15px/32px Inter,system-ui,sans-serif;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+  .stage .jh-shell .jh-composer :is(.b3d.jh-send,.jh-mic.dict.dict).jh-send.jh-send.jh-send:not(.off),.stage .jh-shell .jh-composer .jh-mic.dict.dict.dict.dict{min-width:78px;height:29px;min-height:29px;padding:0 8px 1px;border-radius:10px;font-size:13px!important}.stage .jh-shell .jh-composer .jh-mic.dict img{width:17px!important;height:20px!important}
+  .jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-presence{width:clamp(150px,21.5vw,190px);gap:3px;padding:0 9px 0 0}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-who.jh-who{gap:2px}.jh-shell.jh-shell .jh-hero.jh-hero.jh-hero:has(.jh-thread *) .jh-vozs.jh-vozs .jh-voz.jh-voz{height:23px!important}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){height:33px;min-height:33px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-robot.jh-robot{flex:1 1 0;min-height:0;width:100%;height:auto;aspect-ratio:auto;display:grid;place-items:center;container-type:size}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-robot>*{width:min(100cqw,100cqh)!important;height:min(100cqw,100cqh)!important;max-width:none!important;max-height:none!important}.jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:12.2px;line-height:1.15;letter-spacing:-.02em;white-space:nowrap}
+  .jh-shell.jh-shell .jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){font-size:12.5px;padding-inline:2px;gap:2px}
+  #app.stage .jh-shell .jh-thread .msg:is(.me,.ja) .bub.bub{font-size:14px!important;padding:4px 10px}.stage.stage .jh-shell .jh-thread.jh-thread{gap:11px!important;padding:8px 12px 18px!important}.stage .jh-shell .jh-thread .msg:not(.gen)>small{font-size:11.5px!important}
+  .stage .chx-c.chx-c{margin-bottom:6px;padding:3px 14px calc(env(safe-area-inset-bottom)*.5 + 9px)}.stage #view .chx-c textarea{min-height:40px;height:40px;padding:8px 14px;font-size:16px}#view .chx-c .attp{width:38px;height:38px}.stage .chx-h.chx-h{padding:4px 14px 7px}.stage .chx-id b{font-size:19px}.stage #view .chx .thr{padding:10px 18px 24px!important;gap:12px!important}
+  .jh-shell.jh-shell.jh-shell>.jh-nav.jh-nav{gap:9px;padding:0 0 4px}
+}
+/* Teléfono estrecho tumbado: lo mismo, con la cabecera y el clima más recogidos. */
+@media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{gap:6px;padding-inline:6px}.jh-shell .jh-header .jh-logo.jh-logo{width:28px;height:28px;inline-size:28px;block-size:28px}.jh-shell .jh-brand .jh-wordmark{width:58px}.jh-shell .jh-brand time{font-size:11px}
+  .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{gap:5px}.jh-shell .jh-header>.janus-language-switch.janus-language-switch{display:flex;flex-direction:column;gap:3px;width:auto}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button::after{inset:-1px -9px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{inline-size:25px;block-size:25px;width:25px;height:25px}
+  .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 6px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:5px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:13px;height:13px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:10.5px}
+  .jh-shell.jh-shell.jh-shell .jh-quick.jh-quick button{font-size:calc(11.5px*var(--fit-q,1));letter-spacing:-.02em;gap:2px;padding-inline:2px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-who [data-founder-welcome]{font-size:10.8px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-voz.jh-voz.jh-voz{padding-inline:9px}.jh-shell.jh-shell .jh-hero.jh-hero:has(.jh-thread *) .jh-go.jh-go .jh-cta.b3d.b3d:not(.off){font-size:11.5px}.jh-shell.jh-shell.jh-shell .jh-hero.jh-hero:not(:has(.jh-thread *)){padding-inline-end:10px;grid-template-columns:minmax(0,1fr) 56%}
+}
+/* Pantalla grande (computador): todo crece a la vez. */
+@media (min-width:1600px) and (min-height:850px){
+  .jh-shell :is(.jh-quick,.jh-composer,.jh-card[data-home-card="clima"] .jh-card-body,.jh-vozs){zoom:1.35}
+  #view .vb.vb:not(.vb-trabajo)>*,#view .chx-c,#view .chx .thr>*{zoom:1.3}#view .vh.vh{zoom:1.2}
+}
+/* «Más» en tablet, computador y teléfono tumbado: símbolo AL LADO del texto y aire de verdad entre botones (Jean, 27-12-2026). */
+@media (min-width:37.5em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{gap:clamp(18px,2.8dvh,30px) clamp(20px,2.4vw,40px);padding-inline:clamp(20px,2.4vw,40px)}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off){flex-direction:row;justify-content:center;align-items:center;gap:10px;height:100%;min-height:48px;max-height:clamp(54px,7.6dvh,78px);padding:2px 8px 4px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off):not(.pt-piel){font-size:calc(clamp(17px,2.4dvh,24px)*var(--fit-m,1))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .jh-cta :is(.jh-symbol,.jh-icon){flex:none;width:clamp(32px,4.6dvh,46px)!important;height:clamp(32px,4.6dvh,46px)!important;inline-size:clamp(32px,4.6dvh,46px)!important;block-size:clamp(32px,4.6dvh,46px)!important}
+}
+@media (min-width:37.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(36px,1fr);gap:12px 14px;padding:6px max(14px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom)*.5 + 10px) max(14px,env(safe-area-inset-left))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off){min-height:36px;max-height:44px;gap:5px;padding:0 4px 2px;border-radius:12px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .b3d.jh-cta:not(.off):not(.pt-piel){font-size:calc(14px*var(--fit-m,1))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .pt-piel.b3d.jh-cta:not(.off){grid-column:span 3;font-size:calc(14px*var(--fit-p,1));line-height:1.05}.jh-shell.jh-shell .jh-more-list.jh-more-list .pt-piel.pt-piel>i{display:block;width:22px;height:22px}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .jh-cta :is(.jh-symbol,.jh-icon){width:24px!important;height:24px!important;inline-size:24px!important;block-size:24px!important}
+  .jh-shell.jh-shell .jh-more-list>.pt-mas.pt-mas{min-height:46px;padding-block:3px}
+}
+@media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
+  .jh-shell.jh-shell .jh-more[open]>.jh-more-list.jh-more-list.jh-more-list{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .jh-shell.jh-shell .jh-more-list.jh-more-list.jh-more-list .pt-piel.b3d.jh-cta:not(.off){grid-column:span 5}
+}

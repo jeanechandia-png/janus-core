@@ -159,34 +159,32 @@ try {
     await page.goto(origin + '/dashboard/' + skin);
     const card = page.locator('[data-home-card="clima"]');
     await card.waitFor();
-    await card.locator('.jh-icon').evaluate(img => img.decode?.().catch(() => {}));
-    assert.ok(await card.locator('.jh-icon').evaluate(img =>
-      img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 30), skin + ': icono cargado y visible');
+    // Una sola vista (27-12-2026): el clima lleva su dato, sin icono de título; los iconos en relieve son los de los botones.
+    const icons = page.locator('.jh-nav .jh-icon');
+    await icons.evaluateAll(all => Promise.all(all.map(img => img.decode?.().catch(() => {}))));
+    assert.deepEqual(await icons.evaluateAll(all => [all.length >= 8, all.filter(img => !(img.complete && img.naturalWidth > 0 && img.getBoundingClientRect().width >= 26)).length]), [true, 0], skin + ': iconos cargados y visibles');
     assert.match(await card.locator('.jh-detail').getAttribute('aria-label'), /Ver detalle: Clima|Details bekijken: Weer/i);
     const more = page.locator('.jh-more');
     await more.locator('summary').click();
     assert.deepEqual(await more.locator('.jh-more-list .jh-cta').evaluateAll(buttons =>
       buttons.filter(button => button.scrollWidth > button.clientWidth + 2).map(button => button.textContent)), [],
       skin + ': menú Más sin recortar destinos');
-    await more.locator('summary').click();
+    await more.locator('[data-act="masCerrar"]').first().click(); await page.waitForFunction(() => !document.querySelector('.jh-more').open); // a pantalla completa, con su propio botón para volver
     const at = { pointerType:'touch', pointerId:41, isPrimary:true, button:0, clientX:120, clientY:240 };
     const effect = card.locator('.janus-card-sheen');
-    await card.locator('h2').dispatchEvent('pointerdown', at);
-    assert.deepEqual(await effect.evaluate(el => [getComputedStyle(el).animationName, getComputedStyle(el).pointerEvents]),
-      ['janus-card-light-down','none']);
+    // Tocar y mirar en el mismo instante: un repintado entre ambos quitaba el brillo y daba un fallo casual.
+    const toca = (target, inside) => target.evaluate((el, [at, inside]) => { (inside ? el.querySelector(inside) : el).dispatchEvent(new PointerEvent('pointerdown', { ...at, bubbles: true, cancelable: true })); const all = el.querySelectorAll('.janus-card-sheen'), css = all[0] && getComputedStyle(all[0]); return [all.length, css?.animationName, css?.pointerEvents, el.classList.contains('tilt')]; }, [at, inside]);
+    assert.deepEqual((await toca(card, 'h2')).slice(0, 3), [1, 'janus-card-light-down', 'none']);
     await card.dispatchEvent('pointermove', { ...at, clientY:265 });
     assert.equal(await effect.count(), 0, 'deslizar cancela el destello sin cambiar página');
     await page.emulateMedia({ reducedMotion:'reduce' });
-    await card.dispatchEvent('pointerdown', at);
-    assert.equal(await effect.evaluate(el => getComputedStyle(el).animationName), 'none');
+    assert.deepEqual((await toca(card)).slice(0, 2), [1, 'none']);
     await card.dispatchEvent('pointercancel', at);
     await page.emulateMedia({ reducedMotion:'no-preference' });
-    await card.locator('.jh-detail').click();
+    await card.click(); // la tarjeta entera abre su pestaña
     await page.locator('#view > .vb-clima').waitFor();
     const inner = page.locator('#view > .vb-clima .cd').first();
-    await inner.dispatchEvent('pointerdown', at);
-    assert.equal(await inner.locator('.janus-card-sheen').count(), 1);
-    assert.equal(await inner.evaluate(el => el.classList.contains('tilt')), false);
+    const [glow, , , tilt] = await toca(inner); assert.deepEqual([glow, tilt], [1, false]);
     await inner.dispatchEvent('pointercancel', at);
   }
   await page.goto(origin + '/dashboard/a');
@@ -265,9 +263,11 @@ try {
   assert.equal(summary.body.ok,true);
   assert.equal(summary.body.revenue.minor,null,'no fabricated revenue in empty SQLite');
   assert.equal(summary.body.agenda.source,'janus-work-agenda');
-  await page.locator('[data-home-card="dia"] .jh-card-body').getByText('Sin citas pendientes en JANUS',{exact:true}).waitFor();
-  await page.locator('[data-home-card="ingresos"] .jh-card-body').getByText('Sin datos verificados',{exact:true}).waitFor();
-  await page.locator('[data-home-card="dia"] .jh-detail').click();
+  await page.evaluate(() => { location.hash = '#ingresos'; });
+  await page.locator('[data-founder-live="ingresos"]').getByText('Sin datos verificados',{exact:true}).waitFor();
+  await page.evaluate(() => { location.hash = '#prioridades'; });
+  await page.locator('#view .vb-prioridades .cd').filter({ hasText: 'Facturas' }).last().waitFor();
+  await page.evaluate(() => { location.hash = '#dia'; });
   await page.locator('[data-founder-live="dia"]').getByText('Sin citas pendientes en JANUS',{exact:true}).waitFor();
   await page.locator('.vh [data-go=""]').click();
   await page.locator('[data-layout="approved-option-2"]').waitFor();
@@ -305,6 +305,7 @@ try {
         const font = getComputedStyle(el);
         return [parseFloat(font.fontSize), Number(font.fontWeight), font.fontFamily];
       });
+      if (locator === heading && actual[0] === 0) continue; // el título que repetía el de la pestaña va oculto: ya lo dice la cabecera
       assert.ok(actual[0] >= size && actual[1] >= weight && /system-ui/.test(actual[2]),
         skin + '/' + id + ': letra interior no cumple ' + JSON.stringify(actual));
     }

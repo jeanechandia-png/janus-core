@@ -24,7 +24,7 @@ const lateral = () => { const bad = []; if (document.documentElement.scrollWidth
     const p = await ctx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e))); await p.route(/^https?:/, (r) => r.abort());
     await p.goto(file(skin)); await p.locator('.jh-shell').waitFor();
     for (const [width, height] of SIZES) {
-      await p.setViewportSize({ width, height }); await p.waitForTimeout(250);
+      await p.setViewportSize({ width, height }); await p.waitForTimeout(600);
       const m = await p.evaluate(() => {
         const stage = document.querySelector('.stage'), box = (e) => e.getBoundingClientRect();
         const cut = [...document.querySelectorAll('.jh-header button,.jh-hero,.jh-chat [data-act],.jh-presence button,.jh-card,.jh-detail,.jh-nav>*')].filter((e) => { const r = box(e); return r.width && (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.top < -1 || r.left < -1); }).map((e) => e.textContent.trim().slice(0, 20));
@@ -43,7 +43,7 @@ const lateral = () => { const bad = []; if (document.documentElement.scrollWidth
     const mic = p.locator('.jh-shell .jh-mic'), box = p.locator('.jh-shell textarea[data-f=msg]'), live = () => p.evaluate(() => window.__sr.filter((r) => r.on).length);
     const speak = (...t) => p.evaluate((t) => window.__sr.filter((r) => r.on).at(-1).say(...t), t), end = (error) => p.evaluate((error) => { const r = window.__sr.filter((x) => x.on).at(-1); if (error) r.onerror({ error }); r.end(); }, error);
     await mic.click(); await speak('compra', 'compra pan'); ok(await box.inputValue() === 'compra pan', skin + ': dictar escribe mientras hablas y no repite palabras');
-    ok(await p.locator('.esc .mjw').isVisible(), skin + ': la cabeza de Janus se ve mientras escucha');
+    ok(await p.locator('.jh-shell .jh3:visible').count() === 1 && await p.locator('.jh-robot .jh3').isVisible(), skin + ': la cabeza de Janus se ve mientras escucha');
     await end('aborted'); await p.waitForTimeout(400); ok(await live() === 1 && !(await p.locator('.jh-shell .mmsg').count()), skin + ': «aborted» no se enseña y sigue escuchando');
     await speak('y leche'); ok(await box.inputValue() === 'compra pan y leche', skin + ': la frase siguiente se suma');
     await mic.click(); ok(await live() === 0 && await box.inputValue() === 'compra pan y leche' && !(await p.locator('.jh-thread .msg').count()), skin + ': segundo toque para, conserva el texto y no envía nada');

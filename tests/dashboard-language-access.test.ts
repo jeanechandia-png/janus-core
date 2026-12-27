@@ -103,7 +103,7 @@ test('language preferences are isolated by profile and UI chrome has translated 
 
 test('offline cache includes controls but does not store protected API responses', () => {
   const sw = text('apps/pwa/sw.js');
-  assert.match(sw, /janus-shell-v71/);
+  assert.match(sw, /janus-shell-v72/);
   assert.match(sw, /'\/language-buttons\.js'/);
   assert.match(sw, /'\/language-buttons\.css'/);
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
@@ -185,7 +185,8 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
   const start = dash.indexOf('function renderApprovedTabletHome(');
   assert.ok(start >= 0);
   let lang = 'es', skin = 'a';
-  const render = runInNewContext(dash.slice(start) + '\nrenderApprovedTabletHome;', {
+  const render = runInNewContext(dash.slice(dash.indexOf('const HOME_ASK =')) + '\nrenderApprovedTabletHome;', {
+    miniJano: () => '', isPhone: () => false, tumbado: () => false, ft: String, ESC_JS: {}, chatLive: () => '',
     skinNow: () => skin, localStorage: { getItem: () => lang }, iconAsset: () => null, esc: String,
     sessionStorage: { getItem: () => null }, document: { querySelector: () => null },
     projById: () => ({ id: 'janus' }), UI: { pSel: 'janus', js: 'listo', draft: 'texto de prueba' },
@@ -198,14 +199,14 @@ test('Founder: las dos pieles actualizan el contenido de la portada en ES/NL sin
     skin = theme;
     lang = 'es';
     const es = render({ src: 'sin-red' }, {});
-    assert.match(es, /Sin datos verificados/);
+    assert.match(es, /Prioridad/);
     assert.match(es, /data-go="correo"/);
     lang = 'nl';
     const nl = render({ src: 'sin-red' }, {});
-    assert.match(nl, /Geen geverifieerde gegevens/);
+    assert.match(nl, /Meer/);
     assert.match(nl, /Versturen/);
     assert.match(nl, /texto de prueba/);
-    assert.doesNotMatch(nl, /Sin datos verificados/);
+    assert.doesNotMatch(nl, /Escribe…|Enviar/);
   }
   assert.match(text('prototypes/dashboard/src/app.js'), /janus:language-changed/);
   assert.match(text('prototypes/dashboard/src/views.js'), /width:22px;max-width:22px/);

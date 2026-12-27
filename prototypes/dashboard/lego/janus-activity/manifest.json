@@ -1,9 +1,9 @@
 {
   "piece": "janus-activity",
-  "name": "Señal de actividad de Janus (medallón del logo + cabeza dorada 3D que siente y gira 360°)",
-  "moduleVersion": "1.0.0",
+  "name": "Señal de actividad de Janus (medallón del logo + cabeza dorada 3D que siente y gira en cualquier sentido)",
+  "moduleVersion": "1.1.1",
   "dependencies": [],
-  "api": "JanusActivity.mount(el, { kind: 'head' | 'medallion', medalSrc }) -> { set(state), get(), destroy() } · JanusActivity.head.mood(nombre, ms) · mouth(0-1) · spin(vueltas)",
+  "api": "JanusActivity.mount(el, { kind: 'head' | 'medallion', medalSrc }) -> { set(state), get(), destroy() } · JanusActivity.head.mood(nombre, ms) · mouth(0-1) · spin(vueltas, eje) · pose()",
   "states": ["listo", "escuchando", "pensando", "hablando", "saludando", "ejecutando", "aprobacion"],
   "mounts": [{ "product": "Janus · dashboard A (prototipo)", "file": "prototypes/dashboard/src/sala.js", "version": "1.0.0" }],
   "plannedMounts": ["Janus PWA (apps/pwa) — requiere autorización de Jean", "landing.infinity-group", "landing.infinity-chatbox", "landing.iba"],

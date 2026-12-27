@@ -90,6 +90,7 @@ function render() {
     }
   }
   else { AMP.key = null; document.documentElement.classList.remove('amp-on'); view.hidden = true; paintForget(view); view.innerHTML = ''; VIEW_LAST = {}; dash.removeAttribute('aria-hidden'); document.title = 'Janus · ' + (isB ? 'Platino' : 'Obsidiana'); }
+  foldNotes(view);
   decorate(ROUTE.v || '');
   avatarWindow();
   if (window.JanusStage3D) JanusStage3D.hydrate(document);
@@ -99,6 +100,7 @@ function render() {
   fitView();
   if (sameDetail) view.querySelectorAll(scrollTargets).forEach((el, i) => { if (panes[i]) [el.scrollTop, el.scrollLeft] = panes[i]; });
   keepThreadScroll();
+  if (typeof chatGrow === 'function') chatGrow();
   if (typing) { const box = [...document.querySelectorAll('[data-f="msg"]')].find((e) => e.offsetParent); if (box) { box.focus({ preventScroll: true }); try { box.setSelectionRange(typing.a, typing.b); } catch (e) { } } }
   if (typeof vivoFloat === 'function') vivoFloat();
 }
@@ -117,13 +119,13 @@ function go(r) {
   location.hash = target;
   return true;
 }
-function onRoute() { ROUTE = parseHash(); if (!ROUTE.v || !VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' }; render(); }
+function onRoute() { UI.mas = false; ROUTE = parseHash(); if (!ROUTE.v || !VIEWS[ROUTE.v]) ROUTE = { v: '', sub: '' }; render(); }
 window.addEventListener('hashchange', onRoute);
 document.addEventListener('janus:founder-session-changed', rerender);
 document.addEventListener('janus:voice-ready', rerender);
 // La bandera existente actualiza la portada, sin crear otra sesión ni perder el borrador.
 document.addEventListener('janus:language-changed', event => { if (event.detail?.scope === 'founder') render(); });
-try { matchMedia(PHONE_MQ).addEventListener('change', () => render()); } catch (e) { }
+try { for (const q of [PHONE_MQ, TUMBADO_MQ]) matchMedia(q).addEventListener('change', () => render()); } catch (e) { }
 window.addEventListener('popstate', onRoute);
 
 const field = (name) => { const el = document.querySelector('#view [data-f="' + name + '"]'); return el ? el.value.trim() : ''; };
@@ -150,7 +152,8 @@ const ACTS = {
   upd: (a) => { ST.upd[a] = !ST.upd[a]; saveState(); },
   cSort: (a) => { UI.cSort = a; }, cSel: (a) => { UI.cSel = a; ROUTE.sub = ''; },
   clCat: (a) => { UI.clCat = a; UI.clSel = 0; ROUTE.sub = ''; }, clSel: (a) => { UI.clSel = +a; },
-  skin: (a) => { ST.settings.skin = a === 'b' ? 'b' : 'a'; saveState(); },
+  masCerrar: () => { PANT.cierra(); },
+  skin: (a) => { ST.settings.skin = a === 'b' ? 'b' : 'a'; saveState(); PANT.cierra(); },
   mode: (a) => { ST.settings.mode = a; saveState(); if (a === 'vivo') refreshWeather(); },
   wxReload: () => { refreshWeather(); },
   geoSearch: async () => { const q = field('geoQ'); if (!q) return; UI.geoMsg = 'Buscando…'; rerender(); try { UI.geo = await geocode(q); UI.geoMsg = UI.geo.length ? 'Toca un resultado' : 'Sin resultados'; } catch (e) { UI.geo = []; UI.geoMsg = 'No se pudo buscar (sin conexión)'; } rerender(); },
@@ -178,6 +181,10 @@ function trigger(el) {
   if (el.hasAttribute('data-go')) return go(el.getAttribute('data-go'));
   return false;
 }
+// «Más» se cierra tocando fuera de la lista: en el teléfono la lista tapa su propio botón.
+document.addEventListener('click', (ev) => { document.querySelectorAll('.jh-more[open]').forEach((d) => { if (!d.contains(ev.target)) { ev.preventDefault(); ev.stopPropagation(); d.open = false; } }); }, true);
+// «Hablar» es pequeño: tocar justo a su alrededor, dentro de la barra, también cuenta.
+document.addEventListener('click', (ev) => { const bar = ev.target; if (!bar.classList || !bar.classList.contains('jh-bar')) return; const t = bar.querySelector('.talk'); if (t && ev.clientX > t.getBoundingClientRect().left - 5) t.click(); });
 $root.addEventListener('click', (ev) => {
   if (ev.target.closest('input,select,textarea,a[href]') && !(AMP.key !== null && !ev.target.closest('.amp-open'))) return;
   if (ampClick(ev)) return;

@@ -44,6 +44,7 @@ function fitAssign(cards, n) {
 function fitView() {
   const view = document.getElementById('view'), vb = view && !view.hidden && view.querySelector('.vb');
   if (!vb || vb.matches(FIT_OFF)) return;
+  if (PANT.una()) { fitClear(vb); return; } // una pestaña, un solo cuadro: nada que repartir
   const id = (vb.className.match(/vb-([a-z]+)/) || [])[1];
   const keep = [view, vb].map((e) => e.scrollTop);
   FIT.busy = true;

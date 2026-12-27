@@ -68,6 +68,7 @@ import { PlansRuntime } from './plans-runtime.js';
 import { searchPlans } from '../../packages/adapters/src/plan-search-adapter.js';
 import { searchOffers } from '../../packages/adapters/src/offer-search-adapter.js';
 import { MailRuntime } from './mail-runtime.js';
+import { MAIL_TRANSLATE_PROMPT, translateMail } from './mail-translate.js';
 import { FileReaderRuntime } from './file-reader-runtime.js';
 import { userTextOutsideAttachmentBlock } from '../../packages/orchestrator/src/attachment-block.js';
 import { MetaInsightsAdapter } from '../../packages/adapters/src/meta-insights-adapter.js';
@@ -8231,6 +8232,10 @@ const server = createServer(async (request, response) => {
         else if (request.method === 'POST') {
           const body = await readJson(request);
           if (url.pathname === '/api/mail/open') extra = { message: await mail.open(String(body.id ?? '')) };
+          else if (url.pathname === '/api/mail/translate') { // a petición expresa del Founder; sin modelo no se inventa
+            const model = modelGateway; if (!model) throw new HttpRequestError(422, 'Para traducir, conecta «Conversación libre» en ☰ → Conexiones.');
+            extra = { translation: await translateMail(await mail.open(String(body.id ?? '')), async (text) => (await model.complete({ temperature: 0, messages: [{ role: 'system', content: MAIL_TRANSLATE_PROMPT }, { role: 'user', content: text }] })).text) };
+          }
           else if (url.pathname === '/api/mail/rules') { if (typeof body.remove === 'string') mail.removeRule(body.remove); else await mail.addRule(body.value); }
           else if (url.pathname === '/api/mail/done') mail.mark(String(body.key ?? ''), body.done !== false);
           else if (url.pathname === '/api/mail/disconnect') await mail.disconnect(String(body.id ?? ''));

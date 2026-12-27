@@ -1,4 +1,60 @@
-# Instrucciones de Jean → estado (auditoría 22-10-2026, 20:30)
+# Instrucciones de Jean → estado
+
+## Repaso del 27-12-2026 (lo vigente; manda sobre las tablas de octubre)
+
+Se leyeron una a una las órdenes del titular desde el 14-12-2026 y se compararon con el programa funcionando.
+Leyenda: ✅ hecho y probado en navegador · 📱 hecho, falta comprobarlo en su aparato · 🔑 hecho, falta conectar una cuenta suya.
+
+### Pantalla
+| Orden | Estado | Prueba |
+|---|---|---|
+| Portada del teléfono aprobada, entera en una pantalla | ✅ | `e2e-en-claude` (telefono), `layout` |
+| Portada aprobada de tablet y computador, oscura y clara; la misma en el teléfono tumbado | ✅ | `tableta`, `e2e-en-claude` (tablet, computador, telefono-tumbado) |
+| Nada se desplaza de lado ni hacia abajo; «Más» abre otra pantalla | ✅ | `una-vista` |
+| Cada pestaña, solo su tema y a pantalla completa | ✅ | `una-pestana`, `pantallas` |
+| Botones flotantes 3D, separados, sin letra cortada ni encima de otro | ✅ | `letra-grande`, `action-inventory` |
+| «Más»: símbolo al lado del texto y aire entre botones | ✅ | `tableta` |
+| Todo botón lleva a su sitio | ✅ | `clicks`, `redes-pagos` |
+| Opción A oscura; Opción B blanca y azul, sin dorado | ✅ | `skin`, `contraste` |
+| «Aprobar», «Parar» sin rojo, sin «rachas» en la portada de tablet, clima en mañana, tarde y noche | ✅ | `tableta`, `portada` |
+| Solo la cabeza dorada, con gestos y giro completo; sin criaturas en el panel de Jean | ✅ | `e2e-avatar`, `tests/tablet-browser-smoke.mjs` |
+| Chat ancho, en láminas de cristal, abierto en lo último dicho | ✅ | `chat-scroll`, `tableta` |
+| App con el logo aprobado | 📱 | `janus-app` |
+
+### Conversación
+| Orden | Estado | Prueba |
+|---|---|---|
+| Saluda y escucha solo; contesta siempre; sin errores técnicos a la vista | 📱 | `tests/janus-vivo-browser.mjs` |
+| Dos micrófonos distintos: «Dictar» escribe, «Hablar» conversa; un toque basta | 📱 | `tests/janus-vivo-browser.mjs`, `tableta` |
+| Sigue hablando al cambiar de pantalla | 📱 | `tests/janus-vivo-browser.mjs` |
+| Voz de Melanie y voz de Jean, a la vista y cambiables hablando | 📱 | `tests/janus-vivo-browser.mjs` |
+| Gestos por cámara y reconocimiento de cara | 📱 | `tests/vision-gesture.test.mjs`, `tests/face-tablet.test.ts` |
+
+### Funciones
+| Orden | Estado | Prueba |
+|---|---|---|
+| Avisos un día antes y dos horas antes; también en el calendario del iPhone | 📱 | `tests/reminder-intent.test.ts`, `tests/calendar-hub.test.ts` |
+| Clima con ubicación, viento para la carpa desde 35 km/h y dron | ✅ | `tests/drone-weather.test.ts` |
+| Correos con «Traducir al español» | 🔑 | `tests/mail.test.ts`, `tests/mail-translate.test.ts` |
+| Redes en su propia pantalla | 🔑 | `redes-pagos`, `tests/social-hub.test.ts` |
+| Pagos y suscripciones | ✅ | `redes-pagos` |
+| Luces, calefacción, cámaras y tele por voz | 🔑 | `tests/home-control.test.ts`, `tests/home-control-runtime.test.ts` |
+| Ver el ecosistema, pedir cambios y publicarlos con su visto bueno | 🔑 | `tests/ecosystem-runtime.test.ts`, `tests/delivery-pipeline.test.ts` |
+| «Actualízate» y actualización sola desde `main` | 📱 | `apps/runtime/self-update.ts` |
+| Funciona sin internet | ✅ | `sin-red` |
+
+### Arquitectura
+| Orden | Estado | Prueba |
+|---|---|---|
+| Modular tipo Lego y guardado en la biblioteca | ✅ | `lego/`, `infinityseed-library` |
+| Errores y diseños rechazados, registrados | ✅ | biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md` |
+| Janus como modelo de asistentes a medida | ✅ | `lego/janus-asistente`, `asistente` |
+
+**Corregido en este repaso:** en el teléfono tumbado la letra de los botones de arriba y de abajo encogía junta hasta 9 px (6,6 px en los más estrechos). Ahora cada fila mide la suya, y el selector de voz tiene más superficie de toque.
+
+---
+
+# Estado anterior (auditoría 22-10-2026, 20:30)
 
 Fuentes revisadas:
 - Este chat.

@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Pestañas de detalle ===== */
-const FOUNDER_NL = Object.freeze({"Redes":"Sociale media","Pagos":"Betalingen",
+const FOUNDER_NL = Object.freeze({"Redes":"Socials","Pagos":"Betalingen",
 "Mi ecosistema":"Mijn ecosysteem",
 "Sin nombre":"Naamloos",
 "Cargando…":"Laden…",
@@ -179,7 +179,7 @@ const FOUNDER_NL = Object.freeze({"Redes":"Sociale media","Pagos":"Betalingen",
 "Hoy · clima y agenda":"Vandaag · weer en agenda",
 "🏠 personal":"🏠 persoonlijk",
 "🏢 empresa":"🏢 bedrijf",
-"Rachas":"Windstoten","Hasta":"Tot","Lluvia 6 h":"Regen 6 u","mañana":"morgen","¿Dónde estás?":"Waar ben je?","Buscando dónde estás…":"Je locatie zoeken…","Toca y escribe tu ciudad. Se hace una sola vez.":"Tik en typ je plaats. Dit hoeft maar één keer.","Permite la ubicación y te enseño el tiempo de tu zona.":"Sta je locatie toe, dan zie je het weer bij jou.","Leyendo el tiempo…":"Het weer ophalen…","Falta internet para leer el tiempo.":"Geen internet om het weer op te halen.","Tu ubicación":"Jouw locatie","Sensación":"Gevoelstemperatuur",
+"Rachas":"Windstoten","Hasta":"Tot","Lluvia 6 h":"Regen 6 u","mañana":"morgen","Tu ciudad":"Jouw stad","Buscando…":"Zoeken…","Toca y escríbela.":"Tik en typ je plaats. Dit hoeft maar één keer.","Permite la ubicación.":"Sta je locatie toe, dan zie je het weer bij jou.","Leyendo el tiempo…":"Het weer ophalen…","Falta internet para leer el tiempo.":"Geen internet om het weer op te halen.","Tu ubicación":"Jouw locatie","Sensación":"Gevoelstemperatuur",
 "Ráfagas":"Windstoten",
 "Lluvia":"Regen",
 "Humedad":"Luchtvochtigheid",
@@ -218,7 +218,7 @@ const FOUNDER_NL = Object.freeze({"Redes":"Sociale media","Pagos":"Betalingen",
   "Inicio": "Start",
   "Trabajo": "Werk",
   "Solicitudes": "Aanvragen",
-  "Ofertas": "Aanbiedingen",
+  "Ofertas":"Deals",
   "Correo": "E-mail",
   "Casos": "Dossiers",
   "Cuentas": "Boekhouding",
@@ -378,14 +378,14 @@ const FOUNDER_NL = Object.freeze({"Redes":"Sociale media","Pagos":"Betalingen",
   "Ejemplo 07:45": "Voorbeeld 07:45",
   "A · Obsidiana (oro)": "A · Obsidiaan (goud)",
   "B · Platino (claro)": "B · Platina (licht)",
-  "Sin datos.": "Geen gegevens.",
+  "Sin datos.": "Geen gegevens.", "Prioridad": "Prioriteit", "Facturas": "Facturen", "Por aprobar": "Goedkeuren", "Aprobar": "Goedkeuren", "Siguiente": "Volgende", "Investigar": "Onderzoeken", "Resumen": "Overzicht",
   "Sin datos verificados": "Geen geverifieerde gegevens"
 });
 /* Singular y plural correctos: «1 evento», «2 eventos». */
 function nUno(n, uno, varios) { return n + ft(n === 1 ? uno : varios); }
 function ft(value) { try { return localStorage.getItem('janus.language.founder')==='nl' && Object.prototype.hasOwnProperty.call(FOUNDER_NL,value) ? FOUNDER_NL[value] : value; } catch (_) { return value; } }
 const UI = { clDay: null, clH: null, clMetric: 't', dDay: 0, dSel: null, kDay: 0, mFilter: 0, mSel: 'm0', fSel: null, iPer: 12, iSel: null, aPer: 30, bSel: null, cSort: 'views', cSel: 'r1', clCat: 'leads', clSel: 0, geo: [], geoMsg: '' };
-const TABS = [['clima', '🚴', 'Clima'], ['dia', '🗓', 'Mi día'], ['familia', '🌟', '__HIJA__'], ['prioridades', '🎯', 'Prioridades'], ['janus', '⚙', 'Janus'], ['ingresos', '💶', 'Ingresos'], ['alcance', '👁', 'Alcance'], ['chatbots', '🤖', 'Chatbots'], ['contenido', '🎬', 'Contenido'], ['clientes', '🤝', 'Clientes'], ['datos', '🛈', 'Datos']];
+const TABS = [['clima', '☀', 'Clima'], ['dia', '🗓', 'Mi día'], ['familia', '🌟', '__HIJA__'], ['prioridades', '🎯', 'Prioridad'], ['janus', '⚙', 'Janus'], ['ingresos', '💶', 'Ingresos'], ['alcance', '👁', 'Alcance'], ['chatbots', '🤖', 'Chatbots'], ['contenido', '🎬', 'Contenido'], ['clientes', '🤝', 'Clientes'], ['datos', '🛈', 'Datos']];
 const act = (a, arg, label) => ' data-act="' + a + '"' + (arg !== undefined ? ' data-arg="' + esc(arg) + '"' : '') + ' role="button" tabindex="0"' + (label ? ' aria-label="' + esc(ft(label)) + '"' : '');
 const seg = (a, cur, opts) => '<div class="seg mono">' + opts.map((o) => '<span class="sg' + (String(o[0]) === String(cur) ? ' on' : '') + '"' + act(a, o[0], ft(o[1])) + '>' + ft(o[1]) + '</span>').join('') + '</div>';
 const panel = (cls, e, title, mt, body, extra) => '<section class="cd ' + (cls || '') + '"' + (extra || '') + '><div class="lb mono"><span class="bb">' + e + '</span>' + ft(title) + '<span class="mt">' + ft(mt || '') + '</span></div><div class="pb">' + body + '</div></section>';
@@ -431,7 +431,7 @@ function snapshotStatus() {
 }
 function verifiedDetail(id, body) {
   if (!document.querySelector('meta[name="janus-runtime"][content="core"]')) return body;
-  const links = {dia: [], prioridades:[['correo','Correo','E-mail'],['solicitudes','Solicitudes','Aanvragen'],['pagos','Pagos','Betalingen'],['casos','Casos','Zaken']], ingresos:[['pagos','Pagos','Betalingen'],['cuentas','Contabilidad','Boekhouding']], clientes:[['solicitudes','Solicitudes','Aanvragen'],['correo','Correo','E-mail'],['redes','Redes','Sociale media']]};
+  const links = {dia: [], prioridades:[['correo','Correo','E-mail'],['solicitudes','Solicitudes','Aanvragen'],['casos','Casos','Zaken']], ingresos:[['pagos','Pagos','Betalingen'],['cuentas','Contabilidad','Boekhouding']], clientes:[['solicitudes','Solicitudes','Aanvragen'],['correo','Correo','E-mail'],['redes','Redes','Sociale media']]};
   if (!Object.prototype.hasOwnProperty.call(links,id)) return body;
   const nl=localStorage.getItem('janus.language.founder')==='nl';
   const title=nl?'Gegevens uit JANUS':'Datos del Core JANUS';
@@ -442,8 +442,9 @@ function verifiedDetail(id, body) {
 function frame(id, sub, M, body) {
   const real = trueBody(id, M), onlyReal = real !== null; if (onlyReal) body = real;
   body=verifiedDetail(id,body);
-  const t = TABS.find((x) => x[0] === id), live = id === 'clima' ? M.src === 'vivo' : (id === 'dia' || id === 'janus');
-  return '<div class="vh"' + (id === 'trabajo' ? ' data-js="' + UI.js + '"' : '') + '><span class="back mono" data-go="" role="link" tabindex="0" aria-label="' + esc(ft('Volver al dashboard')) + '">← Dashboard</span>' + (id === 'trabajo' ? medallion('logo') : '<span class="bb m">' + t[1] + '</span>') + '<h1 class="vt" data-jg="' + esc(ft(t[2])) + '" data-jg-depth="10">' + esc(ft(t[2])) + '</h1>' + ((id === 'datos' || id === 'oraciones') ? '' : (onlyReal || (id === 'janus' && coreServed()) || id === 'casos' || id === 'correo' || id === 'archivos' || (id === 'prioridades' && mailLive()) || id === 'redes' || id === 'pagos' || id === 'planes' || ((id === 'ofertas' || id === 'trabajo') && OF_CORE) || id === 'solicitudes' || id === 'cuentas' || id === 'offline') ? '<span class="src live mono">' + esc(ft("🔒 PRIVADO")) + '</span>' : id === 'radar' ? '<span class="src ' + (RADAR.src === 'vivo' ? 'live' : 'ex') + ' mono">' + (RADAR.src === 'vivo' ? '● REAL' : 'REGISTRO INICIAL') + '</span>' : (id === 'dia' || id === 'janus') ? '<span class="src ex mono">' + esc(snapshotStatus()) + '</span>' : srcBadge(live)) +
+  if (id === 'prioridades' && !(typeof MAIL !== 'undefined' && MAIL.data && MAIL.open) && !(PANT.una() && onlyReal && EN_CLAUDE())) body += PANT.una() ? facturasFila() : facturasAnexo();
+  const t = PANT.titulo(id, sub), live = id === 'clima' ? M.src === 'vivo' : (id === 'dia' || id === 'janus');
+  return '<div class="vh"' + (id === 'trabajo' ? ' data-js="' + UI.js + '"' : '') + '>' + (id === 'pagos' ? '<span class="back mono" data-go="prioridades" role="link" tabindex="0">← ' + esc(ft('Prioridad')) + '</span>' : '<span class="back mono" data-go="" role="link" tabindex="0" aria-label="' + esc(ft('Volver al dashboard')) + '">← Dashboard</span>') + (id === 'trabajo' ? medallion('logo') : '<span class="bb m">' + t[1] + '</span>') + '<h1 class="vt" data-jg="' + esc(ft(t[2])) + '" data-jg-depth="10">' + esc(ft(t[2])) + '</h1>' + ((id === 'datos' || id === 'oraciones') ? '' : (onlyReal || (id === 'janus' && coreServed()) || id === 'casos' || id === 'correo' || id === 'archivos' || (id === 'prioridades' && mailLive()) || id === 'redes' || id === 'pagos' || id === 'planes' || ((id === 'ofertas' || id === 'trabajo') && OF_CORE) || id === 'solicitudes' || id === 'cuentas' || id === 'offline') ? '<span class="src live mono">' + esc(ft("🔒 PRIVADO")) + '</span>' : id === 'radar' ? '<span class="src ' + (RADAR.src === 'vivo' ? 'live' : 'ex') + ' mono">' + (RADAR.src === 'vivo' ? '● REAL' : 'REGISTRO INICIAL') + '</span>' : (id === 'dia' || id === 'janus') ? '<span class="src ex mono">' + esc(snapshotStatus()) + '</span>' : srcBadge(live)) +
     '<nav class="tabs">' + TABS.filter((x) => !x[3] || x[0] === id).map((x) => '<span class="tb2' + (x[0] === id ? ' on' : '') + '" data-go="' + x[0] + '" role="link" tabindex="0" title="'  + esc(ft(x[2])) +  '"><i>' + x[1] + '</i><em class="mono">'  + esc(ft(x[2])) +  '</em></span>').join('') + '</nav>' +
     '<a class="nt mono" href="#' + id + (sub ? '/' + esc(sub) : '') + '" target="_blank" rel="noopener" title="' + esc(ft('Abrir en pestaña nueva')) + '">↗</a></div><div class="vb vb-' + id + '">' + body + '</div>';
 }
@@ -479,7 +480,7 @@ function vClima(M, X, sub) {
     '<div class="sb mono">' + esc(ft("Equipo recomendado")) + '</div><div class="kit2">' + M.kit.map((k) => '<div class="kr2' + (k.on ? ' on' : '') + '"><span class="bb s' + (k.on ? '' : ' off') + '">' + k.e + '</span><div><b>' + k.n + '</b><div class="dim">' + k.why + '</div></div><span class="mono">' + (k.on ? 'SÍ' : 'no') + '</span></div>').join('') + '</div>');
   const sl = (key, label, min, max, step, unit) => '<label class="sl"><span>' + label + '</span><input type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + s[key] + '" data-set="' + key + '"><b class="mono" data-out="' + key + '">' + s[key] + unit + '</b></label>';
   const thr = panel('wxt', '🎚', ft('Mis umbrales'), 'se guardan aquí', '<div class="wxpl"><span>📍 <b>' + esc(M.src === 'vivo' ? s.place : ft('Ubicación de ejemplo')) + '</b></span><span class="btn"' + act('geoMe') + '>' + esc(ft('Usar mi ubicación')) + '</span><span class="btn" data-go="datos">' + esc(ft('Otra ciudad')) + '</span></div>' + (UI.geoMsg ? '<div class="note mono" role="status">' + esc(UI.geoMsg) + '</div>' : '') + '<div class="tms"><label>' + esc(ft("🚴 Ida ")) + '<input type="time" value="' + s.ida + '" data-set="ida"></label><label>' + esc(ft("🏠 Vuelta ")) + '<input type="time" value="' + s.vuelta + '" data-set="vuelta"></label></div>' + sl('rainBad', '💧 Lluvia evitar', 20, 90, 5, '%') + sl('windBad', '💨 Viento evitar', 15, 50, 1, ' km/h') + sl('feelCold', '🧥 Chaqueta bajo', 5, 22, 1, '°') + sl('feelGlove', '🧤 Guantes bajo', 0, 15, 1, '°'));
-  return frame('clima', sub, M, tentPanel(M) + hero + chartP + days + '<div class="col3">' + plan + (typeof dronePanel === 'function' ? dronePanel(M) : '') + thr + '</div>');
+  return frame('clima', sub, M, (PANT.una() && M.src === 'vivo' && wxAge() ? '<p class="pt-vieja" role="status">' + esc(wxAge()) + '</p>' : '') + tentPanel(M) + hero + chartP + days + '<div class="col3">' + plan + (typeof dronePanel === 'function' ? dronePanel(M) : '') + thr + '</div>');
 }
 
 /* ---------- MI DÍA ---------- */

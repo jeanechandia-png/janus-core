@@ -39,7 +39,7 @@ jobs:
       - name: Dependencias originales (sin credenciales)
         run: npm install --no-audit --no-fund
       - name: Una sola figura de Janus; criaturas solo para Kendra
-        run: node --test prototypes/dashboard/tests/avatar-catalog.test.cjs
+        run: node --test prototypes/dashboard/tests/avatar-catalog.test.cjs prototypes/dashboard/tests/janus-app.test.cjs
       - name: Seguridad infantil local - ningún mensaje sensible sin filtro ni registro privado literal
         run: node --test prototypes/dashboard/tests/child-evidence-safety.test.cjs prototypes/dashboard/tests/child-conversation-integration.test.cjs
       - name: Puerta de seguridad JANUS CORE (sin salida a proveedores externos)
@@ -86,6 +86,53 @@ jobs:
           export PLAYWRIGHT_MODULE="$PWD/node_modules/playwright" CHROMIUM_PATH="$CHROME_PATH"
           node --import tsx prototypes/dashboard/tests/efecto.mjs b
           SOLO_PORTADA=1 node --import tsx prototypes/dashboard/tests/efecto.mjs a
+      - name: HTML A/B verificables para revisión (datos genéricos)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: janus-dashboard-ab-preview
+          path: |
+            prototypes/dashboard/dist/Janus-A-Obsidiana-interactivo.html
+            prototypes/dashboard/dist/Janus-B-Platino-interactivo.html
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Evidencia visual móvil/tablet (sin datos personales)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: janus-dashboard-3d-shots
+          path: ${{ runner.temp }}/janus-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+  # La cabeza 3D tarda unos 17 minutos sin tarjeta gráfica: va aparte y en paralelo.
+  cabeza:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - name: Checkout de la rama exacta
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependencias originales (sin credenciales)
+        run: npm install --no-audit --no-fund
+      - name: Chromium headless para pruebas reales de interfaz
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.58.2 sharp@0.34.5
+          # Reutilizar Chromium/Chrome del runner cuando existe. Ya lo hace el smoke de tablet del mismo JANUS.
+          BROWSER_BIN="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$BROWSER_BIN" ]; then
+            echo "CHROME_PATH=$BROWSER_BIN" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Ensamblar las pantallas
+        run: npm run dashboard:build
       - name: Cabeza de Janus en teléfono, tablet y computador (emociones, giro, aura)
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright
@@ -94,6 +141,43 @@ jobs:
         run: |
           cd prototypes/dashboard
           node tests/e2e-avatar.cjs
+      - name: Evidencia visual móvil/tablet (sin datos personales)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: janus-cabeza-shots
+          path: ${{ runner.temp }}/janus-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+  # Todas las pantallas del panel de Jean, en paralelo con lo demás.
+  pantallas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+    steps:
+      - name: Checkout de la rama exacta
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Dependencias originales (sin credenciales)
+        run: npm install --no-audit --no-fund
+      - name: Chromium headless para pruebas reales de interfaz
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.58.2 sharp@0.34.5
+          # Reutilizar Chromium/Chrome del runner cuando existe. Ya lo hace el smoke de tablet del mismo JANUS.
+          BROWSER_BIN="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$BROWSER_BIN" ]; then
+            echo "CHROME_PATH=$BROWSER_BIN" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Ensamblar las pantallas
+        run: npm run dashboard:build
       - name: Dashboard de Jean en claude.ai (datos reales, sin ejemplos, cuatro tamaños)
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright
@@ -102,6 +186,14 @@ jobs:
           for f in lego/janus-en-claude/*.js; do node --check "$f"; done
           node build.cjs --claude
           node tests/e2e-en-claude.cjs
+          node tests/tableta.cjs
+          node tests/una-vista.cjs 390x760 844x390 1280x740
+          node tests/una-vista.cjs 430x860 740x360 800x1180
+          node tests/una-vista.cjs 360x640 1138x640 1920x1000
+          node tests/una-pestana.cjs
+          node tests/letra-grande.cjs
+          node tests/contraste.cjs
+          node tests/asistente.cjs
       - name: Regresión de maquetación A/B
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright
@@ -130,21 +222,3 @@ jobs:
         run: |
           cd prototypes/dashboard
           node tests/action-inventory.cjs
-      - name: HTML A/B verificables para revisión (datos genéricos)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: janus-dashboard-ab-preview
-          path: |
-            prototypes/dashboard/dist/Janus-A-Obsidiana-interactivo.html
-            prototypes/dashboard/dist/Janus-B-Platino-interactivo.html
-          if-no-files-found: warn
-          retention-days: 7
-      - name: Evidencia visual móvil/tablet (sin datos personales)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: janus-dashboard-3d-shots
-          path: ${{ runner.temp }}/janus-shots/
-          if-no-files-found: ignore
-          retention-days: 7

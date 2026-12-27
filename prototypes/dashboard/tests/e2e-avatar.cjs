@@ -14,17 +14,18 @@ const mide = (p, sel) => p.evaluate((s) => {
 }, sel);
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  await Promise.all(PANTALLAS.filter((x) => !process.env.SOLO || x[0] === process.env.SOLO).map(async ([nom, w, h, touch]) => {
+  // De dos en dos: sin tarjeta gráfica, cinco cabezas 3D a la vez dejan sin turno a los clics (CI, 27-12-2026).
+  const cola = PANTALLAS.filter((x) => !process.env.SOLO || x[0] === process.env.SOLO), pantalla = async ([nom, w, h, touch]) => {
     const skin = (process.env.PIEL || (nom.includes('-') ? 'b' : 'a')) === 'b' ? 'B-Platino' : 'A-Obsidiana', F = 'file://' + path.join(__dirname, '../dist/Janus-' + skin + '-interactivo.html'), t = (m) => '[' + nom + ' · ' + skin[0] + '] ' + m;
     const ctx = await br.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 }); await ctx.route(/^https?:/, (r) => r.abort());
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); const errs = []; p.on('pageerror', (e) => errs.push(String(e).slice(0, 200)));
     await p.addInitScript(() => { window.JanusHead = () => window.JanusActivity.head.yaw(); });
-    await p.goto(F + '#trabajo'); await p.locator('#view .j3head .jh3 canvas').waitFor(); await p.waitForTimeout(1500);
+    await p.goto(F + '#trabajo'); await p.locator('#view .chx,#view .sala').first().waitFor(); if (await p.locator('.chx-m').count()) await p.locator('.chx-m').click(); await p.locator('#view .j3head .jh3 canvas').waitFor(); await p.waitForTimeout(1500);
     const sala = '#view .jsp', a = await mide(p, sala); ok(a && a.luz > 40 && a.rojo < 12, t('la cabeza se ve, con ojos y boca en luz dorada y sin rojo ' + JSON.stringify(a)));
     ok(await p.evaluate(() => ![window.Janus3D, window.JanusNexo3D, window.JanusCreatures3D, window.JanusStage3D, window.JanusCreatureSlot, window.Companion].some(Boolean) && !document.querySelector('[data-3d],[data-go="companero"]')), t('ni otros robots ni criaturas'));
     await p.locator('#view .avopen .btn').click(); await p.locator('.av-win .avchip').first().waitFor();
     ok(await p.evaluate(() => { const v = document.querySelector('.av-win'); return v.scrollWidth <= v.clientWidth + 1 && !v.querySelector('input[type=file]') && v.querySelectorAll('[data-act="voiceSet"]').length === 2; }), t('la ventana no se desplaza de lado, ofrece las dos voces y ningún otro personaje'));
-    const seen = new Set(); let previa = -1; for (const m of ['contento', 'triste', 'enojado', 'sorprendido', 'pensativo']) { await p.locator('.av-win [data-arg="' + m + '"]').click(); let x; for (let i = 0; i < 24; i++) { await p.waitForTimeout(i ? 250 : 700); x = await mide(p, '.av-win'); if (x.g === m && x.luz !== previa) break; } previa = x.luz; seen.add(x.luz); /* se mide cuando el gesto ya está dibujado, tarde lo que tarde el equipo */ ok(x.rojo < 12 && x.g === m, t(m + ': ' + JSON.stringify(x))); }
+    const seen = new Set(); let previa = -1; for (const m of ['contento', 'triste', 'enojado', 'sorprendido', 'pensativo']) { await p.locator('.av-win [data-arg="' + m + '"]').click(); let x; for (let i = 0; i < 24; i++) { await p.waitForTimeout(i ? 250 : 700); x = await mide(p, '.av-win'); if (x.g === m && x.luz !== previa) break; } previa = x.luz; seen.add(x.luz); /* se mide cuando el gesto ya está dibujado, tarde lo que tarde el equipo */ ok(x.rojo < Math.max(12, x.tot / 1000) && x.g === m, /* sombras de bronce: menos del 0,1 %; la explosión pasa del 4 % */ t(m + ': ' + JSON.stringify(x))); }
     ok(seen.size === 5, t('cada emoción cambia la cara'));
     await p.evaluate(() => { const v = window.JanusGiro = { max: 0 }; setInterval(() => { v.max = Math.max(v.max, Math.abs(JanusHead())); }, 16); });
     await p.locator('.av-win [data-arg="explosion"]').click(); await p.evaluate(() => JanusActivity.head.mood('explosion', 900000)); await p.locator('.av-win .jh3-aura').waitFor(); const giro = []; for (let i = 0; i < 60 && (i < 8 || Math.abs(giro.at(-1)) > 25); i++) { await p.waitForTimeout(250); giro.push(Math.round(await p.evaluate(() => JanusHead()))); }
@@ -37,10 +38,18 @@ const mide = (p, sel) => p.evaluate((s) => {
     await p.evaluate(() => document.querySelector('.av-win .jh3').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); const box = await p.locator('.av-win .jh3').boundingBox(), y = box.y + box.height * .6, giros = []; await p.mouse.move(box.x + 8, y); await p.mouse.down();
     for (let i = 1; i <= 12; i++) { await p.mouse.move(box.x + 8 + (box.width - 16) * i / 12, y); await p.waitForTimeout(50); giros.push(Math.round((await mide(p, '.av-win')).yaw)); }
     const lejos = giros.at(-1); await p.mouse.up(); ok(Math.max(...giros.map(Math.abs)) > 120, t('se gira con el dedo hasta verla por detrás ' + giros.join()));
+    if (await p.evaluate(() => !!JanusActivity.head.pose())) await p.waitForFunction(() => JanusCabeza.lista(), null, { timeout: 60000 }).catch(async () => ok(false, t('la cabeza libre queda lista ' + await p.evaluate(() => JanusCabeza.fallo || 'sin respuesta'))));
+    if (await p.evaluate(() => !!JanusActivity.head.pose())) for (const [n, dx, dy] of [['arriba', 0, -70], ['abajo', 0, 70], ['en diagonal', 55, -55]]) {
+      await p.waitForFunction(() => JanusActivity.head.pose().libre < 8); // cada giro se mide desde el frente, no a mitad de la vuelta del anterior
+      await p.evaluate(() => { document.querySelector('.av-win .jh3').scrollIntoView({ block: 'center' }); }); const c = await p.locator('.av-win .jh3').boundingBox(), x0 = c.x + c.width / 2, y0 = c.y + c.height * .6, antes = await p.evaluate(() => JanusActivity.head.pose()); await p.mouse.move(x0, y0); await p.mouse.down(); let lib = 0, cab = 0;
+      for (let i = 1; i <= 6; i++) { await p.mouse.move(x0 + dx * i / 6, y0 + dy * i / 6); await p.waitForTimeout(60); const q = await p.evaluate(() => JanusActivity.head.pose()); lib = Math.max(lib, q.libre); cab = Math.max(cab, Math.abs(q.cabeceo - antes.cabeceo)); }
+      await p.mouse.up(); ok(lib > 40 && cab > 25, t('gira también hacia ' + n + ': ' + Math.round(lib) + '°, cabeceo ' + Math.round(cab) + '°'));
+    }
     ok(await p.locator('.av-win').count() === 1, t('girar no abre ni cierra nada')); let back; for (let i = 0; i < 40; i++) { await p.waitForTimeout(i ? 250 : 1500); back = await mide(p, '.av-win'); if (Math.abs(back.yaw) < 40) break; } ok(Math.abs(back.yaw) < 40 && lejos !== back.yaw, t('al soltarla vuelve a mirar de frente ' + Math.round(back.yaw)));
     await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await p.locator('.av-win').count() === 0, t('se cierra'));
     await p.evaluate(() => { location.hash = '#companero'; }); await p.waitForTimeout(700); ok(await p.evaluate(() => !document.querySelector('#view .vb-companero') && (document.querySelector('#view:not([hidden]) .vb') || document.querySelector('.jh-shell')) !== null), t('un enlace antiguo a las criaturas no deja la pantalla vacía'));
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t('sin desplazamiento lateral')); ok(!errs.length, t('sin errores ' + errs.join(' | '))); await ctx.close();
-  }));
+  };
+  await Promise.all([0, 1].map(async () => { for (let x; (x = cola.shift());) await pantalla(x); }));
   await br.close(); console.log(bad ? '\nFALLAN ' + bad : '\nCABEZA DE JANUS: TODO OK'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

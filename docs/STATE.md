@@ -1,3 +1,66 @@
+## 27-dic-2026 · JANUS como app con el logo aprobado, y la portada aprobada también en el teléfono tumbado
+
+**Órdenes Founder (27-dic):** «Necesito la opción de descarga con el logo aprobado, tipo app» y «esta es la… opción aprobada» (portada de tablet, oscura y clara).
+**(a) Qué se cambió**
+- `lego/janus-app` 1.0.0 (nueva): en el computador, «Más» ofrece «Instalar» / «Abrir app» en la app de Claude; para iPhone y iPad, `perfil.cjs` genera el acceso con icono. El logo es siempre el medallón de `apps/pwa/icons`, byte a byte. `tools/pwa.cjs` usa ese mismo logo.
+- `lego/janus-pantalla` 1.2.3 y `lego/janus-en-claude` 1.1.1: el teléfono tumbado usa la portada y la Sala aprobadas de la tablet, a escala. Se retiró la composición propia que el titular no había aprobado.
+**(b) Verificado:** `janus-app`, `e2e-en-claude` (cuatro tamaños y la app instalable), `tableta`, `una-vista`, `skin`, tipos y 1161 pruebas del núcleo. Kendra, igual que antes.
+**No comprobado:** iPhone, Samsung y computador reales.
+**Repaso de todas las órdenes (27-dic):** hecho una a una contra el programa; estado en `prototypes/dashboard/INSTRUCCIONES.md`. Corregido lo que faltaba (`lego/janus-pantalla` 1.2.4): en el teléfono tumbado cada fila de botones ajusta su propia letra.
+**«Más» (orden del 27-dic, con foto):** en tablet, computador y teléfono tumbado, el símbolo va AL LADO del texto, nunca encima, y hay aire entre botones. «Kendra» y «Controles» llevan ya su símbolo. Prueba: `tests/tableta.cjs`, función `mas`. El teléfono de pie no se tocó.
+**CI:** las pruebas de la página usan una ciudad de muestra; nunca deben depender de `local/names.json`, que GitHub no tiene. La revisión va en tres trabajos paralelos (`dashboard`, `cabeza`, `pantallas`): en fila superaba los 30 minutos y GitHub la cortaba.
+
+## 27-dic-2026 · Una sola vista con «Más», chat en láminas de cristal y Janus como modelo de asistentes
+
+**Órdenes Founder (27-dic):** «La pantalla debe ser de una sola vista, no de desplazamientos para abajo, ni derecha ni izquierda… Si hay algo más que ver, se pone un botón que diga más» y se abre otra pantalla entera. Chat: «el texto está disperso, las letras son muy grandes… espacios muertos»; tarjetas de texto «más marcadas y que parezcan láminas transparentes, flotantes». Janus es la referencia modular de los futuros asistentes personalizados.
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.2.2)
+- `paginas.js`: cada pestaña se reparte en pantallas completas, midiendo de verdad. Ninguna fila ni cuadro se parte. «Más» avanza; «← Atrás», el de la pantalla o el del aparato, vuelve. Vale para teléfono, teléfono tumbado, tablet y computador. Solo la conversación con Janus se mueve por dentro.
+- Teléfono tumbado: la portada cabe entera.
+- Tablet y computador: al pulsar «Hablar» o «Dictar» ningún botón cambia de sitio (antes bajaban 35 px bajo el dedo); un solo «Parar»; «Mi equipo», igual a sus vecinos.
+- Chat: párrafos juntos, letra contenida, hora al lado del globo y globos de cristal con brillo, canto y sombra, en oscuro y claro.
+- Defectos encontrados y corregidos en la revisión: pantallas a medio llenar; correo abierto sin asunto; resultado de un botón en otra pantalla sin verse; portada sin internet sin decir de cuándo es la lectura; una tarjeta invisible al entrar (animación parada); «Añadir productos por foto» ilegible en la Opción B.
+- **Plantilla de asistente personalizado:** `lego/janus-asistente`. `node build.cjs --asistente cliente.json` crea el asistente de un cliente con las piezas de Janus y sin nada del titular. Ejemplo: `ejemplo.json`; prueba: `tests/asistente.cjs`.
+**(b) Verificado:** `una-vista` en nueve tamaños (con 22 correos y un correo de 40 párrafos), `tableta`, `una-pestana`, `letra-grande`, `contraste`, `skin`, `e2e-en-claude`, `redes-pagos` (seis tamaños), `sin-red`, `clicks`, `asistente`, `e2e-avatar`, tipos y 1124 pruebas del núcleo. La app de Kendra, igual que antes.
+**No comprobado:** Samsung y iPhone reales.
+**Incidencias y diseños rechazados:** en la biblioteca, `LEER_ANTES_DE_DISENAR__ERRORES_Y_DISENOS_RECHAZADOS.md`. Leerlo antes de diseñar; añadir ahí cada rechazo nuevo.
+**Letra de cada aparato:** el ajuste de letra se comparaba con el ancho de «Inter», que iPhone y Samsung no traen, y alteraba toda la letra. Ahora se mide con la letra del propio aparato. Pasar siempre las pruebas también sin «Inter» instalada (la CI no la tiene).
+**Cabeza libre sin parones (`lego/janus-activity` 1.1.1):** se prepara por partes y en segundo plano; antes el primer giro congelaba la pantalla más de un segundo. En un aparato lento las vueltas de lado usan fotogramas; con el dedo gira en cualquier sentido igual.
+**Unión con las voces propias (27-dic):** integrado `main` con ese módulo; caché v72.
+**(c) Siguiente:** unir a `main` (PR 116, autorizada por el Founder el 27-dic) con la revisión en verde.
+
+## 27-dic-2026 · Portada de la tablet APROBADA, en oscuro y en claro
+
+**Orden Founder (27-dic):** «Esta es la versión aprobada. Regístrala igual en oscuro y en fondo claro.» Referencia: `prototypes/dashboard/docs/aprobados/tableta-oscuro.webp` y `tableta-claro.webp`. **No cambiarla sin orden suya**; la guarda `tests/tableta.cjs`. La del teléfono está aprobada aparte y no se toca al trabajar en la tablet.
+**(a) Qué se cambió** (pieza `lego/janus-pantalla` 1.0.0)
+- Cabeza grande también al conversar; chat ancho y alto; caja de escribir y atajos en un bloque centrado; clima en tarjeta pequeña, con lluvia y sin rachas; fecha y hora gruesas; «Dictar» y «Enviar» finos en 3D. Ninguna franja de lado a lado.
+- Cada pestaña, a pantalla completa y solo con su tema: fuera la fila de iconos, la flecha «↗» y las tarjetas en ventana.
+- Teclado: al abrirse, el alto útil bajaba de 500 px, el dashboard se creía teléfono y rehacía la pantalla. Ahora decide el tamaño del aparato (`aparato()` en `build.cjs`).
+- Toques (`toque.js`): señal al apoyar el dedo y una sola acción por toque. Menos trabajo: lo oculto no se anima y los iconos se miden de una vez.
+- Teléfono: letra que no se sale con la letra grande del iPhone, «Aprobar» en vez de «Por aprobar», chat claro legible, cabeza que gira en cualquier ángulo e iconos en alta definición.
+**(b) Verificado:** `tableta`, `una-pestana`, `letra-grande`, `contraste` y `e2e-en-claude` en teléfono, tablet y computador. La app de Kendra, igual que antes.
+**No comprobado:** Samsung y iPhone reales. El fallo de «hay que pulsar dos o tres veces» no se reprodujo en Chromium; sí la lentitud que lo explicaría.
+**Punto de conexión pendiente:** el módulo de clonación de voz lo hace otro agente y se anexará a Janus por `docs/voice-elevenlabs-provider.md`. No tocar voces hasta entonces.
+**(c) Siguiente:** unir a `main` (PR 116, autorizada por el Founder el 27-dic) con la revisión en verde.
+
+## 27-dic-2026 · El chat manda; textos abreviados; idiomas y chat completo en el teléfono
+
+**Órdenes Founder (27-dic):** la portada está saturada: iconos y una o dos palabras, sin cambiar el diseño. «El chat es donde se resuelve todo»: tiene prioridad. En el teléfono, chat a pantalla completa como WhatsApp, ChatGPT o Claude. Una sola medalla, arriba y girando; abajo, la cabeza dorada. Selector de idiomas visible. Correos siempre con «Traducir al español».
+**Regla de tres niveles:** portada (icono, una o dos palabras y una línea) → pestaña (resumen corto) → tocar el resumen (todo el detalle).
+**(a) Qué se cambió**
+- Portada de tablet y computador (`src/dash.js`, `src/portada.css`): el chat es el panel grande, de arriba abajo; las tarjetas van en una columna al lado. Sin mensajes, la cabeza en grande; al conversar sube a una franja. Los cuatro atajos («Hoy», «Facturas», «Prioridad», «Por aprobar») son una fila pequeña sobre la caja y la respuesta sale en el chat.
+- Teléfono: `src/chat.js`, chat a pantalla completa con una sola barra abajo; hablando, un solo «Parar» y nada más. En la portada, la barra «Escribe a Janus…» y «Hablar» queda fija abajo.
+- Correo: `apps/runtime/mail-translate.ts` y `POST /api/mail/translate` (solo Founder); el botón va arriba del correo abierto y alterna con «Ver original». Necesita «Conversación libre» en ☰ → Conexiones.
+- Página de claude.ai (`lego/janus-en-claude` 1.1.0): medallones NL/ES (`idiomas.js`), pestañas en filas cortas y detalle completo al tocar. `src/notas.js` recoge las notas largas en un icono.
+**No volver a hacer:** convertir las tarjetas en cuadros, agrandar los atajos o reducir el chat a una línea. El Founder lo rechazó.
+- **Portada (órdenes posteriores del Founder, 27-dic):** una sola franja, la del clima, con menos alto y el aviso de viento en su barra. Ocho botones azules: «Prioridad» ocupa el lugar de «Facturas» y lleva dentro sus facturas (`facturasAnexo` en `src/pagos.js`); el resto, en «Más», que se cierra tocando fuera. El atajo negro «Facturas» del chat se queda.
+- **Botones:** arriba y abajo, idénticos (`--bw`, `--bh`, `--bi`, `--bf` en `src/portada.css`), con marco de metal, esmalte y canto. «Parar» es azul: el rojo se guarda para avisos. Barra del chat del teléfono, fina (40 px).
+- **Clima de la página de claude.ai:** sin selector ni campo de ciudad (orden del Founder, 27-dic); muestra el tiempo de hoy donde él está. Esa página no puede leer la ubicación del teléfono: el lugar va en `prototypes/dashboard/local/names.json` (privado, fuera de git), clave `__CLIMA_LUGAR_CLAUDE__`. Hay que crearlo antes de `node build.cjs --claude`; sin él la franja dice «Sin ubicación».
+- **Portada del teléfono (Founder, 27-dic):** todo en una pantalla, sin desplazar, también hablando; comprobado de 360×640 a 430×860. Botones azules agrupados. La tarjeta de la cabeza toma el alto que sobra; al hablar, el estado ocupa el sitio del saludo. Nunca un texto o un botón sobre otro.
+- **Clima de la portada:** partes de hoy (mañana, tarde, noche), no días; los días, en su pestaña. En el teléfono, dos líneas (65 px).
+- **Tamaños en el teléfono (Founder, 27-dic):** botones azules 74 × 44 px, «Hablar» 89 × 34 y banderas 32; tocar alrededor de «Hablar» dentro de la barra también cuenta. Sustituye los 40 px anteriores.
+**(b) Verificado:** recorrido completo de la página de claude.ai en teléfono (48) y tablet (39). Falta repetir con este diseño: teléfono tumbado, computador, humo de tablet, voz en vivo y la batería del dashboard. No unir a `main` hasta entonces.
+**No comprobado:** iPhone y Samsung reales, teclado de iOS y traducción con un modelo real en la tablet.
+**(c) Siguiente:** terminar lo que falta, pasar las pruebas en teléfono, tablet y computador, y publicar con el visto bueno del Founder.
 ## 27-dic-2026 · Voces propias: crearlas, clonarlas y hablar sin ElevenLabs
 
 **Orden Founder (27-dic):** «poder generar nuestras propias voces, poder clonar voces y eliminar totalmente o casi totalmente nuestra dependencia a 11 Labs»; módulo tipo Lego dentro de JANUS. Decisión, medidas y licencias: [ADR-014](ADR-014-voces-propias.md).

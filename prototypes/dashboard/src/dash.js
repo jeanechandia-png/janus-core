@@ -118,8 +118,24 @@ const USO = (() => { try { return JSON.parse(localStorage.getItem('janus.uso')) 
 window.addEventListener('hashchange', () => { const id = location.hash.slice(1).split('/')[0]; if (!id) return; USO[id] = (USO[id] || 0) + 1; try { localStorage.setItem('janus.uso', JSON.stringify(USO)); } catch (_) { } });
 const navUso = (list) => { const n = (t) => USO_ORDEN[t[0].split('/')[0]] || 0; return list.map((t, i) => [t, n(t) >= 5 ? n(t) : 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map((x) => x[0]); };
 
-/* 24-nov · Opción 2 aprobada: misma portada A/B, conversación arriba, cuatro resúmenes debajo.
+/* 24-nov · Opción 2 aprobada: misma portada A/B, conversación arriba, el clima y los botones debajo.
  * El servidor sigue sirviendo las mismas rutas. Datos de muestra no se elevan a datos reales. */
+const HOME_ASK = [['🗓', 'Hoy', '¿Qué tengo hoy?'], ['🧾', 'Facturas', '¿Qué tengo que pagar?'], ['✉', 'Prioridad', '¿Qué correos son importantes?'], ['✅', 'Por aprobar', '¿Qué espera mi visto bueno?']];
+/* Punto de conexión de las pestañas del teléfono. Sin la pieza lego/janus-pantalla (la app de Kendra), todo queda como siempre. */
+const PANT = {
+  rotulo: (simbolo, texto) => texto,
+  una: () => false, aprobar: 'Por aprobar',
+  titulo: (id) => TABS.find((x) => x[0] === id),
+  ruta: (r) => r,
+  cabecera: () => '',
+  pieles: (isB, nl, tr) => '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB ? 'a' : 'b') + '">' + tr(isB ? 'Obsidiana' : 'Platino') + '</button>',
+  cierra() {}, ajusta() {},
+};
+const EN_CLAUDE = () => typeof EC !== 'undefined';
+/** Botones azules de la portada: «Prioridad» fijo (lleva dentro las facturas), los seis que más se abren y «Más», con toda la lista. */
+const HOME_KEYS = [['prioridades','Prioridad','🎯'],['clientes','Clientes','🤝'],['trabajo/janus','Proyectos','📁'],['chatbots','Chatbots','🤖'],['casa','Casa','🏠'],['familia','Familia','🌟'],['archivos','Archivos','📄'],['planes','Planes','🤸'],['ofertas','Ofertas','🏷'],['contenido','Contenido','🎬']];
+const HOME_ASK_NL = { '¿Qué tengo hoy?': 'Wat heb ik vandaag?', '¿Qué tengo que pagar?': 'Wat moet ik betalen?', '¿Qué correos son importantes?': 'Welke e-mails zijn belangrijk?', '¿Qué espera mi visto bueno?': 'Wat wacht op mijn goedkeuring?', 'Resume el estado del proyecto': 'Vat de status van het project samen', 'Prepara el siguiente paso': 'Bereid de volgende stap voor', 'Investiga con fuentes: ¿cómo verificas una respuesta?': 'Onderzoek met bronnen: hoe controleer je een antwoord?' };
+const homeAsk = (q) => (ft('Hoy') === 'Vandaag' && HOME_ASK_NL[q]) || q;
 function renderApprovedTabletHome(M, X) {
   const isB = skinNow() === 'b';
   const nl = (() => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } })();
@@ -127,28 +143,28 @@ function renderApprovedTabletHome(M, X) {
     'Ver detalle':'Details bekijken', 'Núcleo conectado':'Core verbonden', 'Comprobando conexión':'Verbinding controleren', 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.':'JANUS staat uit op deze tablet. Open de app Termux en kom terug.',
     'Identificación necesaria':'Inloggen vereist', 'Vista previa':'Voorbeeld', 'Conversación con Janus':'Gesprek met Janus',
     'Hola. ¿En qué trabajamos hoy?':'Hallo. Waar werken we vandaag aan?', 'Janus está preparando la respuesta…':'Janus bereidt het antwoord voor…',
-    'Identificarme':'Inloggen', 'Vincular este dispositivo':'Dit apparaat koppelen', 'Mensaje para Janus':'Bericht voor Janus', 'Escribe aquí, o toca Dictar y habla.':'Typ hier, of tik op Dicteren en spreek.',
-    'Hoy':'Vandaag', '¿Qué tengo hoy?':'Wat heb ik vandaag?', '¿Qué tengo que pagar?':'Wat moet ik betalen?', '¿Qué correos son importantes?':'Welke e-mails zijn belangrijk?', '¿Qué espera mi visto bueno?':'Wat wacht op mijn goedkeuring?',
-    'Toca una pregunta, háblame o escríbeme.':'Tik op een vraag, praat of schrijf.', 'Enviar':'Versturen',
+    'Identificarme':'Inloggen', 'Vincular este dispositivo':'Dit apparaat koppelen', 'Mensaje para Janus':'Bericht voor Janus',
+    'Hoy':'Vandaag', 'Facturas':'Facturen', 'Prioridad':'Prioriteit', 'Por aprobar':'Goedkeuren', 'Aprobar':'Goedkeuren', 'Escribe…':'Typ…', 'Escribe a Janus…':'Schrijf Janus…',
+    'Enviar':'Versturen',
     'Mañana':'Ochtend', 'Tarde':'Middag', 'Noche':'Avond', 'Leyendo el tiempo…':'Weer ophalen…', 'Falta internet para leer el tiempo.':'Internet nodig om het weer te halen.',
     'Agenda local de este dispositivo':'Lokale agenda van dit apparaat', 'Sin citas locales registradas.':'Geen lokale afspraken geregistreerd.',
     'Agenda externa pendiente de sincronización.':'Externe agenda nog niet gesynchroniseerd.',
-    'Solicitudes':'Aanvragen', 'Tu visto bueno':'Jouw goedkeuring', 'Correos':'E-mail', 'Proyectos':'Projecten', 'Prioridades':'Prioriteiten',
-    'Clientes':'Klanten', 'Ingresos':'Inkomsten', 'Más':'Meer', 'Controles':'Bediening', 'Obsidiana':'Obsidiaan', 'Platino':'Platina',
+    'Solicitudes':'Aanvragen', 'Correos':'E-mail', 'Proyectos':'Projecten', 'Prioridades':'Prioriteiten',
+    'Clientes':'Klanten', 'Ingresos':'Inkomsten', 'Más':'Meer', 'Controles':'Bediening', 'Resumen':'Overzicht', 'Obsidiana':'Obsidiaan', 'Platino':'Platina',
     'Escuchar respuesta':'Antwoord beluisteren', 'No se pudo reproducir la respuesta.':'Het antwoord kon niet worden afgespeeld.',
     'Conversación principal':'Hoofdgesprek', 'Configurar Janus':'Janus instellen', 'Medallón de Janus':'Janus-medaillon',
     'Clima':'Weer', 'Solicitudes y prioridades':'Aanvragen en prioriteiten', 'Consulta tus prioridades.':'Bekijk je prioriteiten.',
-    'Sin recuento real sincronizado.':'Geen geverifieerd aantal gesynchroniseerd.', 'Ingresos · 30 días':'Inkomsten · 30 dagen',
+    'Sin recuento real sincronizado.':'Geen geverifieerd aantal gesynchroniseerd.', 
     'Sin datos verificados':'Geen geverifieerde gegevens', 'No se muestran cifras de ejemplo.':'Er worden geen voorbeeldcijfers getoond.',
     'Mi día':'Mijn dag', 'Navegación principal':'Hoofdnavigatie', 'Familia':'Gezin', 'Alcance':'Bereik', 'Contenido':'Inhoud',
-    'Datos':'Gegevens', 'Compañero':'Compagnon', 'Casa':'Thuis', 'Ofertas':'Aanbiedingen', 'Correo':'E-mail', 'Cuentas':'Accounts',
-    'Oraciones':'Gebeden', 'Redes':'Sociale media', 'Pagos':'Betalingen', 'Sin red':'Offline', 'Sala':'Werkruimte', 'Abrir la Sala':'Werkruimte openen', 'Planes':'Uitjes', 'Archivos':'Bestanden'
+    'Datos':'Gegevens', 'Compañero':'Compagnon', 'Casa':'Thuis', 'Ofertas':'Deals', 'Correo':'E-mail', 'Cuentas':'Accounts',
+    'Oraciones':'Gebeden', 'Redes':'Socials', 'Pagos':'Betalingen', 'Sin red':'Offline', 'Sala':'Werkruimte', 'Planes':'Uitjes', 'Archivos':'Bestanden'
   };
   const tr = value => nl && Object.prototype.hasOwnProperty.call(translations,value) ? translations[value] : value;
   const icon = (e) => { const src = iconAsset(e); return src ? '<span class="jh-symbol" aria-hidden="true"><img class="jh-icon" src="' + src + '" alt=""></span>' : ''; };
   const link = (route, label, e, cls) => '<button type="button" class="b3d jh-cta ' + (cls || '') + '" data-go="' + esc(route) + '">' + icon(e) + '<span>' + esc(tr(label)) + '</span></button>';
   const alertLink = (route, label, e, badge) => link(route, label, e).replace('</button>', '<em class="jh-badge" data-home-badge="' + badge + '" hidden></em></button>');
-  const cards = (route, label, e, body) => '<section class="jh-card go" data-go="' + esc(route) + '" data-home-card="' + esc(route) + '" aria-label="' + esc(tr(label)) + '"><header><h2>' + icon(e) + esc(tr(label)) + '</h2><button class="jh-detail" type="button" data-go="' + esc(route) + '" aria-label="' + esc(tr("Ver detalle") + ': ' + tr(label)) + '"><span aria-hidden="true">›</span></button></header><div class="jh-card-body">' + body + '</div></section>';
+  const cards = (route, label, e, body) => '<section class="jh-card go" data-go="' + esc(route) + '" data-home-card="' + esc(route) + '" aria-label="' + esc(tr(label)) + '"><header><h2>' + icon(e) + '<span class="jh-t">' + esc(tr(label)) + '</span></h2><button class="jh-detail" type="button" data-go="' + esc(route) + '" aria-label="' + esc(tr("Ver detalle") + ': ' + tr(label)) + '"><span aria-hidden="true">›</span></button></header><div class="jh-card-body">' + body + '</div></section>';
   const session = (() => { try { return !!sessionStorage.getItem('janus.founder.session'); } catch (_) { return false; } })();
   const runtime = !!document.querySelector('meta[name="janus-runtime"]');
   const signed = runtime && session;
@@ -157,33 +173,38 @@ function renderApprovedTabletHome(M, X) {
   const P = projById(UI.pSel), msgs = chatsOf(P.id);
   const typing = UI.js === 'pensando' || UI.js === 'ejecutando';
   const thread = '<div id="thr" class="thr jh-thread" role="log" aria-label="' + tr("Conversación con Janus") + '">' +
-    (msgs.length ? msgs.map(m => m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') : '<div class="jh-greeting">' + tr("Toca una pregunta, háblame o escríbeme.") + '</div><div class="jh-quick">' + ['¿Qué tengo hoy?','¿Qué tengo que pagar?','¿Qué correos son importantes?','¿Qué espera mi visto bueno?'].map(q => '<button type="button" data-act="suggest" data-arg="' + esc(tr(q)) + '">' + esc(tr(q)) + '</button>').join('') + '</div>') +
+    msgs.map(m => m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') + chatLive() +
     (typing ? '<div class="jh-typing">' + (robotOn() ? '<div class="mjw">' + miniJano() + '</div>' : '') + '<span>' + tr("Janus está preparando la respuesta…") + '</span></div>' : '') + '</div>';
+  // Cuatro atajos en una fila, pegados a la caja: preguntan a Janus y la respuesta sale en el chat.
+  const quick = '<div class="jh-quick">' + HOME_ASK.map(([e, word, q]) => '<button type="button" data-act="suggest" data-arg="' + esc(homeAsk(q)) + '">' + icon(e) + '<span>' + esc(tr(word)) + '</span></button>').join('') + '</div>';
   const auth = runtime && !signed ? '<button type="button" class="b3d jh-cta" data-founder-inline>' + tr("Identificarme") + '</button>' +
     '<p role="status" data-founder-entry-status></p><a class="b3d jh-cta" data-founder-setup hidden href="/?returnTo=' + encodeURIComponent(isB ? '/dashboard/b' : '/dashboard/a') + '#approvals">' + tr("Vincular este dispositivo") + '</a>' : '';
   const composer = escStrip() + '<div class="jh-composer">' + attBtn('s') + '<div class="jh-input">' + attChips() +
-    '<textarea data-f="msg" rows="2" maxlength="2000" aria-label="' + tr("Mensaje para Janus") + '" placeholder="' + tr("Escribe aquí, o toca Dictar y habla.") + '">' + esc(UI.draft || '') + '</textarea></div>' +
+    (tumbado() ? '<button type="button" class="jh-tx" data-act="chatOpen">' + (UI.draft ? esc(UI.draft) : tr("Escribe…")) + '</button></div>' : '<textarea data-f="msg" rows="2" maxlength="2000" aria-label="' + tr("Mensaje para Janus") + '" placeholder="' + tr("Escribe…") + '">' + esc(UI.draft || '') + '</textarea></div>') +
     dictateButton() +
-    '<button type="button" class="b3d jh-cta jh-send" data-act="send">' + tr("Enviar") + '</button></div>';
+    '<button type="button" class="b3d jh-cta jh-send" data-act="' + (tumbado() && !(UI.draft || '').trim() ? 'chatOpen' : 'send') + '" aria-label="' + tr("Enviar") + '"><span>' + tr("Enviar") + '</span><i aria-hidden="true">➤</i></button></div>';
   const lastReply = msgs.at(-1);
   const readReply = signed && lastReply?.who === 'ja' && lastReply.fromCore
     ? '<button type="button" class="b3d jh-cta" data-act="readLastResponse"' + (UI.readingResponse ? ' disabled' : '') + '>' + tr('Escuchar respuesta') + '</button>' : '';
   const voiceStatus = UI.voicePlaybackError ? '<p role="status">' + tr('No se pudo reproducir la respuesta.') + '</p>' : '';
   const now = new Date();
-  const date = new Intl.DateTimeFormat(nl ? 'nl-NL' : 'es-NL',{weekday:'long',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Amsterdam'}).format(now);
+  const fmt = (o) => new Intl.DateTimeFormat(nl ? 'nl-NL' : 'es-ES', { ...o, timeZone: 'Europe/Amsterdam' }).format(now).replace(/[.,]/g, '');
+  const date = fmt({ weekday: 'short', day: 'numeric' }) + ' · ' + fmt({ hour: '2-digit', minute: '2-digit' });
   const wx = wxHome(M);
-  const local = (ST.localEv || []).filter(e => e.day === 0 && !ST.done[e.id]);
-  const agenda = local.length ? '<ul>' + local.slice(0,3).map(e => '<li><b>' + esc(e.h) + '</b> ' + esc(e.t) + '</li>').join('') + '</ul><p class="jh-note">' + tr("Agenda local de este dispositivo") + '</p>' : '<p class="jh-empty">' + tr("Sin citas locales registradas.") + '</p><p class="jh-note">' + tr("Agenda externa pendiente de sincronización.") + '</p>';
-  const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div><img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS"><time>' + esc(date) + '</time></div></div>' +
-    '<button type="button" class="jh-now" data-go="dia"><b>' + tr('Hoy') + '</b><span data-founder-live="dia"></span></button><div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob','Tu visto bueno','🎯','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
+  const header = '<header class="hd jh-header"><div class="jh-brand"><button type="button" class="jh-logo" data-founder-robot data-act="despierta" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt=""></button><div>' + (PANT.marca ? PANT.marca() : '<img class="jh-wordmark" src="' + GOLD.wm + '" alt="JANUS">') + '<time>' + esc(date) + '</time></div></div>' +
+    '<div class="jh-alerts">' + alertLink('solicitudes','Solicitudes','📥','requests') + alertLink('janus/aprob',PANT.aprobar,'✅','approvals') + alertLink('correo','Correos','✉','mail') + link('redes','Redes','👥') + '</div></header>';
   // La Sala va arriba, junto a Janus. Abajo, lo de la empresa y lo personal que Jean más abre; el resto, en «Más».
-  const nav = navUso([['clientes','Clientes','🤝'],['pagos','Pagos','🧾'],['trabajo/janus','Proyectos','📁'],['chatbots','Chatbots','🤖'],['casa','Casa','🏠'],['familia','Familia','🌟'],['archivos','Archivos','📄'],['planes','Planes','🤸'],['ofertas','Ofertas','🏷'],['contenido','Contenido','🎬']]).slice(0,7);
-  const more = '<details class="jh-more"><summary class="b3d jh-cta">' + icon('⚙') + tr('Más') + '</summary><div class="jh-more-list">' +
-    TABS.filter(t => !['inicio','trabajo'].includes(t[0])).map(t => link(t[0],t[2],t[1])).join('') +
-    '<a class="b3d jh-cta" href="/kendra">Kendra</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + tr("Controles") + '</a>' +
-    '<button type="button" class="b3d jh-cta" data-act="skin" data-arg="' + (isB?'a':'b') + '">' + tr(isB?'Obsidiana':'Platino') + '</button></div></details>';
+  const nav = [HOME_KEYS[0], ...navUso(HOME_KEYS.slice(1)).slice(0,6)];
+  const more = '<details class="jh-more"' + (UI.mas ? ' open' : '') + '><summary class="b3d jh-cta">' + icon('⚙') + '<span>' + tr('Más') + '</span></summary><div class="jh-more-list">' + PANT.cabecera(tr) +
+    TABS.filter(t => !['inicio','trabajo'].includes(t[0]) && t[3] !== 'anexo').map(t => link(t[0],t[2],t[1])).join('') +
+    '<a class="b3d jh-cta" href="/kendra">' + PANT.rotulo(icon('👧'), 'Kendra') + '</a><a class="b3d jh-cta" href="/?returnTo=' + encodeURIComponent(isB?'/dashboard/b':'/dashboard/a') + '#approvals">' + PANT.rotulo(icon('🎚'), tr("Controles")) + '</a>' +
+    PANT.pieles(isB, nl, tr) + '</div></details>';
+  // En el teléfono se conversa a pantalla completa (src/chat.js): aquí, lo último que dijo Janus y la barra del chat, siempre a la vista.
+  const phone = isPhone() && !tumbado(), last = phone && msgs.filter((m) => m.who === 'ja').at(-1);
+  const lastText = last ? (() => { const d = document.createElement('div'); d.innerHTML = jaMsg(last); return (d.querySelector('.bub') || d).textContent.trim().slice(0, 180); })() : '';
+  const bar = '<div class="jh-bar"><button type="button" class="jh-write" data-act="chatOpen">' + icon('💬') + '<span>' + tr('Escribe a Janus…') + '</span></button>' + (auth ? '' : talkButton('corto')) + '</div>';
   return '<div class="jh-shell" data-layout="approved-option-2">' + header +
-    '<section class="jh-hero" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-founder-robot data-act="despierta" data-esc="' + esc(ESC.state) + '" aria-label="' + esc(wakeLabel()) + '"><img src="' + IMG.medal + '" alt="' + tr("Medallón de Janus") + '"></button><div class="jh-who"><h1>Janus</h1><p data-founder-welcome hidden></p><p class="jh-state' + (/apagado/.test(status) ? ' off' : '') + '" role="status">' + esc(tr(status)) + '</p>' + voiceChip() + '</div>' + (auth || '<div class="jh-go">' + link('trabajo','Abrir la Sala','💬','jh-sala') + talkButton('mini') + '</div>') + '</div><div class="jh-chat">' + thread + composer + (readReply || voiceStatus ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
-    '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + cards('prioridades','Prioridades','📥','<p class="jh-empty">' + tr("Sin recuento real sincronizado.") + '</p>') + cards('ingresos','Ingresos · 30 días','💶','<p class="jh-empty">' + tr("Sin datos verificados") + '</p>') + cards('dia','Mi día','🗓',agenda) + '</main>' +
-    '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(t[0],t[1],t[2],t[3])).join('') + more + '</nav></div>';
+    '<section class="jh-hero" data-js="' + (ESC.mode && ESC_JS[ESC.state] || UI.js || 'listo') + '" aria-label="' + tr("Conversación principal") + '"><div class="jh-presence"><button class="jh-robot" type="button" data-act="despierta" data-esc="' + esc(ESC.state) + '" aria-label="' + esc(wakeLabel()) + '">' + miniJano() + '</button><div class="jh-who"><h1>Janus</h1><p data-founder-welcome hidden></p><p class="jh-state' + (/apagado/.test(status) ? ' off' : status === 'Núcleo conectado' ? ' ok' : '') + '" role="status">' + esc(tr(status)) + '</p>' + voiceChip() + '</div>' + (auth ? '<div class="jh-auth">' + auth + '</div>' : phone ? '' : '<div class="jh-go">' + talkButton('corto') + link('trabajo','Sala','💬','jh-sala') + '</div>') + '</div><div class="jh-chat">' + (phone ? escStrip() + (lastText ? '<button type="button" class="jh-last" data-act="chatOpen">' + esc(lastText) + '</button>' : '') + quick : thread + quick + composer) + (!phone && (readReply || voiceStatus) ? '<div class="jh-voice-reply">' + readReply + voiceStatus + '</div>' : '') + (UI.micMsg ? '<p class="mmsg" role="status">' + esc(UI.micMsg) + '</p>' : '') + '</div></section>' +
+    '<main class="jh-cards">' + cards('clima','Clima','☀',wx) + '</main>' +
+    '<nav class="jh-nav" aria-label="' + tr("Navegación principal") + '">' + nav.map(t=>link(PANT.ruta(t[0]),t[1],t[2],t[3])).join('') + more + '</nav>' + (phone ? bar : '') + '</div>';
 }

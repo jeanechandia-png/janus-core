@@ -20,6 +20,7 @@ let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ✗ ' + m); 
     ok(routes.length > 15, size + ': faltan pestañas (' + routes.length + ')');
     for (const r of routes) {
       await p.evaluate((h) => { location.hash = '#' + h; }, r); await p.waitForTimeout(250);
+      if (await p.locator('#view .chx').count()) { ok(await p.evaluate(() => { const b = document.querySelector('#view .chx').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 1 && Math.abs(b.height - innerHeight) < 2 && !document.querySelector('#view .chx').querySelector('.chx-c')?.matches('[hidden]'); }), size + ': el chat ocupa toda la pantalla'); continue; }
       const m = await p.evaluate(() => {
         const v = document.querySelector('#view .vb'), nav = document.querySelector('#view .vh .tabs').getBoundingClientRect();
         const out = [...v.querySelectorAll('.cd,.btn,.lb,.kpi')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).map((e) => e.className).slice(0, 3);
@@ -31,12 +32,9 @@ let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('  ✗ ' + m); 
       ok(!m.cut.length, size + ' ' + r + ': pestañas cortadas ' + m.cut);
       ok(!m.over.length, size + ' ' + r + ': el título pisa el botón ' + m.over);
     }
+    // Cada pestaña ya ocupa la pantalla entera: ninguna tarjeta se abre en ventana (Jean, 27-12-2026).
     await p.evaluate(() => { location.hash = '#contenido'; }); await p.waitForTimeout(300);
-    await p.evaluate(() => document.querySelector('#view .vb .amp-b').click()); await p.waitForTimeout(400);
-    const w = await p.evaluate(() => { const o = document.querySelector('.amp-open'); if (!o) return null; const b = o.getBoundingClientRect(); return { w: b.width / innerWidth, side: o.scrollWidth - o.clientWidth, in: b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1 }; });
-    ok(w && w.w > .8 && w.side <= 1 && w.in, size + ': la tarjeta abre en grande y completa ' + JSON.stringify(w));
-    await p.goBack(); await p.waitForTimeout(300);
-    ok(await p.evaluate(() => !document.querySelector('.amp-open') && location.hash === '#contenido'), size + ': Atrás cierra la tarjeta y deja la pestaña');
+    ok(await p.evaluate(() => ![...document.querySelectorAll('#view .amp-b')].some((e) => e.getClientRects().length)), size + ': sin tarjetas en ventana');
     ok(!errs.length, size + ': errores JS ' + errs.join(' | ')); await p.close();
   }));
   await br.close(); console.log(bad ? 'FALLAN ' + bad : 'PANTALLAS ' + skin + ': TODO OK'); process.exit(bad ? 1 : 0);

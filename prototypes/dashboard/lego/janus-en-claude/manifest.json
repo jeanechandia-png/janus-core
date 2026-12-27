@@ -1,7 +1,7 @@
 {
   "piece": "janus-en-claude",
   "name": "Datos reales del dashboard dentro de claude.ai",
-  "moduleVersion": "1.0.0",
+  "moduleVersion": "1.1.2",
   "origin": "26 dic 2026, orden de Jean: su dashboard con datos reales y funcional, en arquitectura modular tipo Lego.",
   "dependencies": [
     "window.claude: mcp (Gmail, Google Calendar), sample (webSearch, images), speech"
@@ -16,6 +16,7 @@
   ],
   "vistas": [
     "piezas.js",
+    "idiomas.js",
     "resumen.js",
     "portada.js",
     "pestanas.js",
@@ -36,5 +37,9 @@
     "La voz oficial (Melanie / Jean) y la casa funcionan en la tablet, no aquí.",
     "El micrófono depende del navegador; en la app de Claude se dicta con el teclado.",
     "El clima, las ofertas y las búsquedas salen de Internet por Claude y enseñan su fuente."
-  ]
+  ],
+  "arte": {
+    "nl": "../../apps/pwa/language-art/nederland-192.webp",
+    "es": "../../apps/pwa/language-art/espana-192.webp"
+  }
 }
