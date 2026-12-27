@@ -9,7 +9,8 @@
     "perfil.cjs": "iPhone y iPad: genera el acceso con icono en la pantalla de inicio"
   },
   "logo": "apps/pwa/icons/janus-icon-{180,192,512}.png (medallón aprobado; se copia byte a byte, nunca se redibuja)",
-  "dependencies": ["janus-en-claude (ecUse, ecT)", "janus-pantalla (PANT.cabecera)"],
+  "dependencies": [],
+  "requires": ["janus-en-claude (ecUse, ecT)", "janus-pantalla (PANT.cabecera)", "IMG.app: icono PNG cuadrado del producto"],
   "sibling": "apps/pwa/app-install.js instala la PWA que sirve JANUS Core en la tablet",
   "test": "tests/janus-app.test.cjs",
   "knownLimits": [
