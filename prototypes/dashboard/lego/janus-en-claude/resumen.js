@@ -27,3 +27,12 @@ async function ecBrief(force) {
   S.busy = false; ecPaint();
 }
 const ecBriefDay = () => (EC.brief.data && ecDay(new Date(EC.brief.at)) === ecDay() && String(EC.brief.sign || '').startsWith(ecMark()) ? EC.brief.data : null);
+/** Con lo que Janus abre la conversación: solo lo leído de verdad; lo que no se pudo leer, no se nombra. */
+const ecDiaBase = PANT.dia;
+PANT.dia = () => {
+  const hoy = EC.cal.data && ecToday(), n = EC.mail.data ? ecOpenMail().length : 0, b = ecBriefDay(), l = [];
+  if (hoy) l.push(hoy.length ? ecT('Hoy tienes:', 'Vandaag heb je:') + '\n' + hoy.slice(0, 3).map((e) => '• ' + e.t + ', ' + ecHour(e)).join('\n') : ecT('Hoy no tienes citas.', 'Vandaag geen afspraken.'));
+  if (n) l.push(ecT('Correos por atender: ', 'E-mails te behandelen: ') + n + '.');
+  if (b && b.todo[0]) l.push(ecT('Lo primero: ', 'Eerst: ') + b.todo[0].t + '.');
+  return l.length ? l.join('\n') : ecDiaBase();
+};

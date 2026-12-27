@@ -4,7 +4,8 @@ const ecHttps = (u) => { try { const x = new URL(u); return x.protocol === 'http
 async function ecWeb(prompt) {
   const sample = await ecUse('sample'); if (!sample) { const e = new Error('Sin Claude'); e.code = 'server_unavailable'; throw e; }
   if (typeof sample.limits === 'function' && !(await sample.limits().catch(() => null))?.webSearch) { const e = new Error('Sin búsqueda'); e.code = 'not_granted'; throw e; }
-  const r = await sample(prompt, { webSearch: true, modelTier: 'default' }); EC.web = true;
+  // Sin límite, una búsqueda que no vuelve dejaba el clima en «…» para siempre (foto de Jean, 28-12-2026).
+  const r = await Promise.race([sample(prompt, { webSearch: true, modelTier: 'default' }), ecWait(90000).then(() => { const e = new Error('Tarda demasiado'); e.code = 'server_unavailable'; throw e; })]); EC.web = true;
   return { text: String(r.text || ''), sources: (r.sources || []).map((s) => ({ url: ecHttps(s.url), title: String(s.title || '').slice(0, 120) })).filter((s) => s.url) };
 }
 function ecJson(text) { const a = text.search(/[[{]/), z = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']')); return JSON.parse(text.slice(a, z + 1)); }

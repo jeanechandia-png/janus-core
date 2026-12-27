@@ -124,6 +124,7 @@ const HOME_ASK = [['🗓', 'Hoy', '¿Qué tengo hoy?'], ['🧾', 'Facturas', '¿
 /* Punto de conexión de las pestañas del teléfono. Sin la pieza lego/janus-pantalla (la app de Kendra), todo queda como siempre. */
 const PANT = {
   rotulo: (simbolo, texto) => texto,
+  apertura: () => '',
   una: () => false, aprobar: 'Por aprobar',
   titulo: (id) => TABS.find((x) => x[0] === id),
   ruta: (r) => r,
@@ -173,7 +174,7 @@ function renderApprovedTabletHome(M, X) {
   const P = projById(UI.pSel), msgs = chatsOf(P.id);
   const typing = UI.js === 'pensando' || UI.js === 'ejecutando';
   const thread = '<div id="thr" class="thr jh-thread" role="log" aria-label="' + tr("Conversación con Janus") + '">' +
-    msgs.map(m => m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') + chatLive() +
+    (msgs.length ? msgs.map(m => m.who === 'me' ? meMsg(m) : jaMsg(m)).join('') : PANT.apertura()) + chatLive() +
     (typing ? '<div class="jh-typing">' + (robotOn() ? '<div class="mjw">' + miniJano() + '</div>' : '') + '<span>' + tr("Janus está preparando la respuesta…") + '</span></div>' : '') + '</div>';
   // Cuatro atajos en una fila, pegados a la caja: preguntan a Janus y la respuesta sale en el chat.
   const quick = '<div class="jh-quick">' + HOME_ASK.map(([e, word, q]) => '<button type="button" data-act="suggest" data-arg="' + esc(homeAsk(q)) + '">' + icon(e) + '<span>' + esc(tr(word)) + '</span></button>').join('') + '</div>';

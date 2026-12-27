@@ -3,7 +3,7 @@
 const ecParts = (w) => [[ecT('Mañana', 'Ochtend'), w.parts.manana], [ecT('Tarde', 'Middag'), w.parts.tarde], [ecT('Noche', 'Avond'), w.parts.noche]]; // las partes de hoy; los demás días, en su pestaña
 wxHome = function () {
   const w = EC.wx.data, S = EC.wx; if (!ecPlace()) return '<p class="jh-empty">' + ecT('Sin ubicación', 'Geen locatie') + '</p>';
-  if (!w) return S.err ? ecNone(S) : '<p class="jh-empty">…</p>';
+  if (!w) return '<p class="jh-empty">' + ecT('Clima', 'Weer') + ' · ' + esc(S.err ? ecErr(S) : ecT('leyendo…', 'lezen…')) + '</p>';
   const wind = ecWind();
   const parts = ecParts(w).filter(([, x]) => x.t != null).map(([n, x]) => '<span><small>' + n + '</small>' + (x.sky ? '<img src="' + ecSky(x.sky) + '" alt="">' : '') + '<b>' + ecDeg(x.t) + '</b></span>').join('');
   return '<div class="jh-wx"><div class="wx-now"><img src="' + ecSky(w.sky) + '" alt=""><strong>' + ecDeg(w.temp != null ? w.temp : w.max) + '</strong><p>' + (w.min == null || w.max == null ? '' : '<b>' + ecDeg(w.min) + ' / ' + ecDeg(w.max) + '</b>') + '<small>' + esc(w.place) + '</small></p></div>' +

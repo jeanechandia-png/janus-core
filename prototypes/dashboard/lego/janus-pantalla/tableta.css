@@ -4,6 +4,8 @@
   /* ---- Portada: Janus grande, el chat ancho y el clima en una tarjeta pequeña junto a la cabecera ---- */
   .jh-shell{--bw:clamp(min(104px,(100vw - 104px)/8),9.7vw,150px)}
   .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+  /* El clima ocupa su sitio desde el primer momento: nunca una rendija con «…» (Jean, 28-12-2026). */
+  .jh-shell .jh-card[data-home-card="clima"]{min-width:var(--wx,clamp(240px,26vw,340px))}.jh-shell .jh-card[data-home-card="clima"] .jh-empty{margin:0;text-align:center;font-size:15px}
   .jh-shell>.jh-header.jh-header{grid-column:1;grid-row:1}
   .jh-shell.jh-shell>.jh-cards.jh-cards.jh-cards{grid-column:2;grid-row:1;display:flex;align-self:stretch}
   .jh-shell>.jh-hero{grid-column:1/-1;grid-row:2}.jh-shell>.jh-nav.jh-nav{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(8,var(--bw))!important;justify-content:center}
