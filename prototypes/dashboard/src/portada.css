@@ -550,12 +550,12 @@
   .jh-shell.jh-shell.jh-shell{gap:16px}
   .jh-shell.jh-shell .jh-hero.jh-hero{flex:1 1 0;min-height:max-content;max-height:calc(50vw + 118px);display:flex;flex-direction:column;position:relative}
   .jh-shell.jh-shell .jh-hero .jh-presence.jh-presence{flex:1 1 0;min-height:78px;container-type:size;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:start}
-  .jh-shell.jh-shell .jh-hero .jh-presence .jh-robot{flex:none;width:min(106cqh,59cqw);max-width:none;height:auto;margin-inline:-14px -10px}
+  .jh-shell.jh-shell .jh-hero .jh-presence .jh-robot{flex:none;width:min(95cqh,52cqw);max-width:none;height:auto;margin-inline:-6px -8px}
   .jh-shell.jh-shell .jh-hero .jh-who{flex:1 1 0;min-width:0;align-items:flex-start}
   /* Al hablar, el estado ocupa el sitio del saludo: la tarjeta no crece y la portada no se mueve. */
   .jh-shell.jh-shell .jh-hero:has(.jh-chat .esc) .jh-who [data-founder-welcome]{visibility:hidden}
   .jh-shell.jh-shell .jh-hero .jh-chat .esc{position:absolute;inset:calc(50% - 74px) 12px auto auto;width:calc(48% - 22px);min-height:42px;box-sizing:border-box}
-  .jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:20px;line-height:1.25}
+  .jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:20px;line-height:1.25;text-wrap:balance}
 }
 @media (max-width:47.5em) and (max-aspect-ratio:1/1) and (max-height:720px){.jh-shell.jh-shell.jh-shell{gap:12px;padding-top:7px}.jh-shell.jh-shell .jh-nav.jh-nav{row-gap:11px}.jh-shell .jh-last{-webkit-line-clamp:1;padding:4px 12px;font-size:15px}.jh-shell.jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:18px}}
 .jh-wx .wx-air i{font-style:normal}
