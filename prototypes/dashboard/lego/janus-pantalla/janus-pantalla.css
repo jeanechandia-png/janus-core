@@ -114,3 +114,5 @@ html,body,.stage,.stage *,#pt-patron{-webkit-text-size-adjust:var(--pt-letra,100
 #view.pt-varias .vb .cd>.pb.pb{justify-content:flex-start!important}
 /* Ya repartido: el último cuadro de la pantalla llega hasta abajo. */
 #view#view.pt-lista .vb .cd.cd.pt-ult{flex:1 0 auto!important}
+/* Con una letra ancha o una ciudad larga, el nombre no roza el aviso de viento. */
+@media (max-width:27.5em) and (max-aspect-ratio:1/1){.jh-shell.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now.wx-now{right:188px}}

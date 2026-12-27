@@ -6,6 +6,7 @@
 Object.assign(PANT, {
   /** ¿Cada pestaña ocupa la pantalla entera y habla solo de su tema? Sí, en teléfono, tablet y computador (Jean, 27-12-2026). */
   una: () => true,
+  rotulo: (simbolo, texto) => simbolo + '<span>' + texto + '</span>',
   aprobar: 'Aprobar', // una palabra (Jean, 27-12-2026)
   /** [id, icono, título] de una pantalla. */
   titulo: (id, sub) => (id === 'janus' && sub === 'aprob' ? ['janus', '✅', PANT.aprobar] : TABS.find((x) => x[0] === id)),
