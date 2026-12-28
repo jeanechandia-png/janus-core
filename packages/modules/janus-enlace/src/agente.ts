@@ -20,7 +20,21 @@ export interface EnlaceSocket {
   on(event: 'message', listener: (data: Buffer | ArrayBuffer | Buffer[], binary: boolean) => void): unknown;
   on(event: 'ping' | 'close' | 'error', listener: () => void): unknown;
 }
+/** Face ID del teléfono. Lo pone el núcleo (llaves de acceso con verificación del usuario); aquí nunca se ve una cara. */
+export interface EnlaceCara {
+  /** Opciones para entrar con una cara ya dada de alta (`null` si aún no hay ninguna) y para dar de alta una nueva. */
+  opciones(): { entrar: object | null; alta: object };
+  /** Comprueba la cara ya dada de alta. Lanza si no vale. */
+  entra(respuesta: Record<string, unknown>): void;
+  /** Comprueba una cara nueva SIN guardarla todavía: `guarda` se llama solo cuando el dueño dice que sí en la tablet. */
+  nueva(respuesta: Record<string, unknown>): { guarda: () => void };
+  /** Quitar los teléfonos olvida también sus caras: para volver hace falta otro sí en la tablet. */
+  olvida(): void;
+}
+/** Un teléfono nuevo que espera el sí del dueño. `dibujo` se ve igual en los dos aparatos. */
+export interface EnlaceVisita { id: string; name: string; dibujo: string }
 export interface EnlaceOptions {
+  cara: () => EnlaceCara | null;
   connect: (url: string) => EnlaceSocket;
   /** Dirección pública, siempre https (en pruebas, http://127.0.0.1). */
   url: string;
@@ -35,17 +49,19 @@ export interface Enlace {
   devices(): EnlaceDevice[];
   /** Llaves públicas de los aparatos dados de alta. */
   keys(): string[];
-  /** Código de un solo uso; `null` si todavía no hay conexión con la dirección. */
-  code(): { code: string; minutes: number } | null;
-  /** El código, solo si hay un teléfono esperándolo ahora mismo. */
-  requested(): string | null;
+  /** El teléfono nuevo que espera el sí del dueño, si hay alguno. */
+  waiting(): EnlaceVisita | null;
+  /** El sí o el no del dueño, tocado en la tablet. `false` si esa visita ya no existe. */
+  decide(id: string, yes: boolean): boolean;
   revoke(id?: string): number;
   /** El aparato que hace esta petición; `null` si no vino por el enlace. */
   device(request: IncomingMessage): EnlaceDevice | null;
   stop(): void;
 }
 
-const CODE_MS = 10 * 60_000, CODE_TRIES = 5, MAX_DEVICES = 5, MAX_BUFFER = 20 * 1024 * 1024, HIGH_WATER = 1024 * 1024;
+const VISIT_MS = 3 * 60_000, MAX_VISITS = 3, MAX_DEVICES = 5, MAX_INPUT = 16 * 1024;
+const DIBUJOS = ['⭐', '🍎', '🚗', '🐶', '🌙', '⚽', '🎸', '🌵', '🐟', '🎈', '🔑', '🍋'];
+const MAX_BUFFER = 20 * 1024 * 1024, HIGH_WATER = 1024 * 1024;
 const COOKIE_DAYS = 400, OPEN = 1;
 const zip = promisify(gzip);
 const sha = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
@@ -82,7 +98,9 @@ export function startEnlace(options: EnlaceOptions): Enlace {
   const spki = createPublicKey(state.privateKeyPem).export({ type: 'spki', format: 'der' });
   const { canal } = canalDe(sha(spki));
 
-  let pending: { code: string; until: number; tries: number } | null = null, asked = 0;
+  interface Visit extends EnlaceVisita { turno: string; llave: string; until: number; yes: boolean; guarda: () => void }
+  let visits: Visit[] = [];
+  const current = () => (visits = visits.filter((item) => item.until > now()));
   let socket: EnlaceSocket | null = null, ready = false, stopped = false, retry = 1000, timer: NodeJS.Timeout | undefined, alive = 0;
   let bigPage: { tag: string; data: Buffer } | null = null;
   const live = new Map<number, { upstream?: ClientRequest; parts?: Buffer[]; size: number }>();
@@ -111,29 +129,47 @@ export function startEnlace(options: EnlaceOptions): Enlace {
       send(T.DATA, id, JSON.stringify(content)); send(T.FIN, id);
     };
 
-    /** Alta: el código que se está viendo en la tablet, una sola vez. */
-    function enroll(id: number, raw: Buffer, agentName: string) {
-      let input: { codigo?: unknown; llave?: unknown } = {};
-      try { input = JSON.parse(raw.toString('utf8')) as typeof input; } catch { /* se rechaza abajo */ }
-      const typed = String(input.codigo ?? '').replace(/\D/g, '');
-      if (pending && (pending.until <= now() || pending.tries >= CODE_TRIES)) pending = null;
-      if (pending) pending.tries += 1;
-      if (!pending || !same(pending.code, typed)) { answer(id, 403, { ok: false, error: 'Ese código no es. Mira el que sale en la tablet.' }); return; }
-      let publicKeyPem: string;
-      try { publicKeyPem = p256Pem(input.llave); } catch { answer(id, 422, { ok: false, error: 'Este navegador no pudo crear su llave segura.' }); return; }
-      pending = null; asked = 0;
+    const deviceName = (agent: string) => /iPhone/i.test(agent) ? 'iPhone' : /iPad/i.test(agent) ? 'iPad' : /Android/i.test(agent) ? 'Android' : 'Ordenador';
+    /** El aparato queda dentro: su llave vale como la del dueño hasta que se quite. */
+    function admit(id: number, publicKeyPem: string, name: string) {
       const token = randomBytes(32).toString('base64url'), at = new Date(now()).toISOString();
-      const name = /iPhone/i.test(agentName) ? 'iPhone' : /iPad/i.test(agentName) ? 'iPad' : /Android/i.test(agentName) ? 'Android' : 'Ordenador';
       state.devices = [...state.devices.filter((item) => item.publicKeyPem !== publicKeyPem), { id: randomBytes(6).toString('hex'), name, createdAt: at, seenAt: at, tokenHash: sha(token), publicKeyPem }].slice(-MAX_DEVICES);
-      save(); log(`aparato dado de alta: ${name}`);
-      answer(id, 200, { ok: true }, { 'set-cookie': setCookie(token) });
+      save(); log(`aparato dentro: ${name}`);
+      answer(id, 201, { ok: true }, { 'set-cookie': setCookie(token) });
+    }
+
+    /** La puerta: la cara y nada más. Un teléfono nuevo necesita además, una sola vez, el sí del dueño en la tablet. */
+    function face(id: number, raw: Buffer) {
+      let input: Record<string, unknown> = {};
+      try { input = JSON.parse(raw.toString('utf8')) as Record<string, unknown>; } catch { /* se rechaza abajo */ }
+      const cara = options.cara();
+      if (!cara) { answer(id, 409, { ok: false, error: 'El Face ID está apagado en este Janus.' }); return; }
+      if (input.paso === 'empieza') { answer(id, 200, { ok: true, ...cara.opciones() }); return; }
+      if (input.paso === 'espera') {
+        const visit = current().find((item) => typeof input.turno === 'string' && same(item.turno, input.turno));
+        if (!visit) { answer(id, 403, { ok: false, error: 'No se confirmó en la tablet. Toca otra vez para entrar.' }); return; }
+        if (!visit.yes) { answer(id, 202, { ok: true }); return; }
+        visits = visits.filter((item) => item !== visit); admit(id, visit.llave, visit.name); return;
+      }
+      const name = deviceName(String(input.aparato ?? '')), respuesta = (input.respuesta && typeof input.respuesta === 'object' ? input.respuesta : {}) as Record<string, unknown>;
+      let llave: string;
+      try { llave = p256Pem(input.llave); } catch { answer(id, 422, { ok: false, error: 'Este navegador no pudo crear su llave segura.' }); return; }
+      try {
+        if (input.paso === 'entra') { cara.entra(respuesta); admit(id, llave, name); return; }
+        if (input.paso === 'nueva') {
+          if (current().length >= MAX_VISITS) { answer(id, 429, { ok: false, error: 'Hay otro teléfono esperando. Prueba en tres minutos.' }); return; }
+          const { guarda } = cara.nueva(respuesta), free = DIBUJOS.filter((item) => !visits.some((visit) => visit.dibujo === item));
+          const visit: Visit = { id: randomBytes(6).toString('hex'), turno: randomBytes(24).toString('base64url'), name, dibujo: free[randomInt(free.length)]!, llave, until: now() + VISIT_MS, yes: false, guarda };
+          visits.push(visit); answer(id, 202, { ok: true, turno: visit.turno, dibujo: visit.dibujo }); return;
+        }
+      } catch { answer(id, 403, { ok: false, error: 'No se reconoció tu cara. Inténtalo otra vez.' }); return; }
+      answer(id, 400, { ok: false, error: 'Petición no válida.' });
     }
 
     function forward(id: number, head: { m: string; u: string; h: Record<string, string> }) {
       const entry: { upstream?: ClientRequest; parts?: Buffer[]; size: number } = { size: 0 };
       live.set(id, entry);
-      if (head.m === 'POST' && head.u === '/enlace/alta') { entry.parts = []; return; }
-      if (head.m === 'POST' && head.u === '/enlace/pide') { asked = now(); answer(id, 200, { ok: true }); return; }
+      if (head.m === 'POST' && head.u === '/enlace/cara') { entry.parts = []; return; }
       const device = findDevice(head.h.cookie);
       if (!device) { live.delete(id); send(T.RES, id, { s: 401, puerta: true, h: {} }); send(T.FIN, id); return; }
       if (head.h.origin && head.h.origin !== base.origin) { answer(id, 403, { ok: false, error: 'Origen no permitido.' }); return; }
@@ -210,10 +246,10 @@ export function startEnlace(options: EnlaceOptions): Enlace {
       const entry = live.get(frame.id);
       if (!entry) return;
       if (frame.type === T.BODY) {
-        if (entry.parts) { entry.size += frame.body.length; if (entry.size > 8192) answer(frame.id, 413, { ok: false, error: 'Demasiado grande.' }); else entry.parts.push(Buffer.from(frame.body)); }
+        if (entry.parts) { entry.size += frame.body.length; if (entry.size > MAX_INPUT) answer(frame.id, 413, { ok: false, error: 'Demasiado grande.' }); else entry.parts.push(Buffer.from(frame.body)); }
         else entry.upstream?.write(Buffer.from(frame.body));
       } else if (frame.type === T.END) {
-        if (entry.parts) { const body = Buffer.concat(entry.parts); let agent = ''; try { agent = String((JSON.parse(body.toString('utf8')) as { aparato?: unknown }).aparato ?? '').slice(0, 300); } catch { /* sin nombre */ } enroll(frame.id, body, agent); }
+        if (entry.parts) face(frame.id, Buffer.concat(entry.parts));
         else entry.upstream?.end();
       } else if (frame.type === T.ABORT) { live.delete(frame.id); entry.upstream?.destroy(); }
     });
@@ -238,15 +274,16 @@ export function startEnlace(options: EnlaceOptions): Enlace {
     get connected() { return ready; },
     devices: () => state.devices.map(publicView),
     keys: () => state.devices.map((item) => item.publicKeyPem),
-    code() {
-      if (!ready) return null;
-      // El que ya se está enseñando sigue valiendo: dos sitios de la tablet nunca muestran códigos distintos.
-      if (!pending || pending.tries >= CODE_TRIES || pending.until - now() < 60_000) pending = { code: String(randomInt(1_000_000)).padStart(6, '0'), until: now() + CODE_MS, tries: 0 };
-      return { code: `${pending.code.slice(0, 3)} ${pending.code.slice(3)}`, minutes: Math.ceil((pending.until - now()) / 60_000) };
+    waiting() { const visit = current().find((item) => !item.yes); return visit ? { id: visit.id, name: visit.name, dibujo: visit.dibujo } : null; },
+    decide(id, yes) {
+      const visit = current().find((item) => item.id === id && !item.yes);
+      if (!visit) return false;
+      if (yes) { visit.guarda(); visit.yes = true; visit.until = now() + VISIT_MS; } else visits = visits.filter((item) => item !== visit);
+      return true;
     },
-    requested() { return asked && now() - asked < CODE_MS ? this.code()?.code ?? null : null; },
     revoke(id) {
       const before = state.devices.length;
+      options.cara()?.olvida(); visits = [];
       state.devices = id ? state.devices.filter((item) => item.id !== id) : [];
       // Lo que ese aparato tuviera abierto se corta también (con un respiro para que salga la respuesta de esta orden).
       if (state.devices.length !== before) { save(); setTimeout(() => socket?.terminate(), 800).unref(); }

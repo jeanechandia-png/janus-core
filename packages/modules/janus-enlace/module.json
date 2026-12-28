@@ -1,6 +1,6 @@
 {
   "id": "janus-enlace",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "capability-module",
   "summary": "Dirección propia de Janus: el teléfono abre https://… y habla con el Janus de la tablet, sin abrir puertos en casa",
   "entry": "src/agente.ts",
@@ -13,9 +13,9 @@
   "invariants": [
     "La puerta está en la tablet: sin aparato dado de alta no se reenvía nada a Janus",
     "El relevo solo publica la puerta y el icono; no guarda peticiones, respuestas ni claves",
-    "El código de alta se ve únicamente en la tablet, caduca en 10 minutos, vale una vez y muere a los 5 fallos",
+    "Se entra con Face ID (WebAuthn con verificación del usuario) y nunca con códigos; un teléfono nuevo necesita una vez el sí del dueño en la tablet, que caduca a los 3 minutos",
     "Toda petición reenviada lleva x-forwarded-for: nunca se confunde con alguien delante de la tablet",
-    "Quitar un aparato corta su acceso en la siguiente petición"
+    "Quitar los aparatos corta su acceso en la siguiente petición y olvida sus caras"
   ],
-  "reuseNotes": "Otro producto: startEnlace({ url, port, statePath, connect }) en el equipo de casa y el paquete de scripts/enlace-paquete.mjs en un hosting con Node.js."
+  "reuseNotes": "Otro producto: startEnlace({ url, port, statePath, connect, cara }) en el equipo de casa y el paquete de scripts/enlace-paquete.mjs en un hosting con Node.js."
 }

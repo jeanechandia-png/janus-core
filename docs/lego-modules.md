@@ -20,7 +20,7 @@ Regla del Founder: cada pieza de Janus debe poder usarse en otros productos de I
 | `face-id` | Identificación facial de hogar en conjunto cerrado (comodidad, nunca autenticación). | `face-recognition-adapter.ts` → pista fusionada con la voz |
 | `infinity-interpreter` | Traducción contextual reutilizable (Connect como producto principal), glosario, registro y consentimiento explícito. | `infinity-interpreter-tool-adapter.ts` → herramienta `interpreter`; reutiliza Model Gateway y posteriormente STT/TTS |
 | `voice-forge` | Voces propias sin proveedor: crearlas describiéndolas, ajustarlas de oído, clonar la de una persona adulta que lo autoriza y hablar con ellas en el propio aparato, sin Internet. Español y neerlandés. | `own-voice-engine.ts` y `own-voice-tts-adapter.ts`; `apps/runtime/voice-forge-runtime.ts` (`/api/voice/own`), `apps/pwa/founder-voces.js`; ADR-014 |
-| `janus-enlace` | Dirección propia por https para usar desde el teléfono el Janus de la tablet: conexión saliente, alta con código de un solo uso, Face ID y corte inmediato. | `apps/runtime/server.ts` (`startEnlace`); relevo en un hosting con Node.js, paquete `scripts/enlace-paquete.mjs` |
+| `janus-enlace` | Dirección propia por https para usar desde el teléfono el Janus de la tablet: conexión saliente, entrada con Face ID y un sí en la tablet la primera vez, Face ID y corte inmediato. | `apps/runtime/server.ts` (`startEnlace`); relevo en un hosting con Node.js, paquete `scripts/enlace-paquete.mjs` |
 | `speaker-id` | Consentimiento, bóveda cifrada AES-256-GCM, identificación de hablante en conjunto cerrado. | `speaker-recognition-adapter.ts` → pista opcional `VoiceSpeakerHint` |
 
 ## Reutilizar en otro producto

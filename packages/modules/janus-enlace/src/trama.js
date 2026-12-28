@@ -18,7 +18,7 @@ export function* slices(buffer) { for (let at = 0; at < buffer.length; at += TRO
 
 /** Lo que firma la tablet para demostrar quién es. Lleva la dirección: no sirve para otro relevo. */
 export const reto = (host, nonce) => `janus-enlace-v1\n${host}\n${nonce}`;
-/** De la huella de la llave salen el canal (32 letras) y las 4 cifras con las que empieza el código. */
+/** De la huella de la llave sale el canal (32 letras). */
 export const canalDe = (huella) => ({ canal: huella.slice(0, 32) });
 
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade']);

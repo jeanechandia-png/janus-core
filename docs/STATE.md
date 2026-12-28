@@ -1,3 +1,14 @@
+## 28-dic-2026 · Al teléfono se entra solo con la cara
+
+**Orden Founder (28-dic):** «A mí no me pidas códigos… es tan simple como reconocimiento facial». «Es para mí… la que tiene que tener estas complicaciones son dashboards de colaboradores, nunca la mía».
+**(a) Qué se cambió**
+- `janus-enlace` 2.0.0: fuera el código de seis números, en la puerta, en la tablet y en Conexiones. Un botón, «Entrar con mi cara», y dentro.
+- La primera vez de cada teléfono, un toque en «Sí, soy yo» en la tablet. Después, solo la cara, también desde el icono.
+- `QUITAR` olvida además las caras dadas de alta.
+**(b) Verificado:** `tests/janus-enlace.test.ts` y recorrido completo en navegador con teléfono y tablet simulados.
+**No comprobado:** el iPhone y la tablet reales de Jean.
+**Lección:** en los productos del Founder, nunca códigos ni pasos que se puedan evitar.
+
 ## 28-dic-2026 · Dirección propia de Janus para el teléfono
 
 **Orden Founder (28-dic):** «Sí, te autorizo, crea janus.infinityseed.group y conéctala con la tablet». Antes: «necesito el enlace directo, no necesito entrar por medio de Claude».

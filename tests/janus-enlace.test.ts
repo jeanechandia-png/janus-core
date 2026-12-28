@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
-import { enlaceUrl, startEnlace, type Enlace } from '../packages/modules/janus-enlace/src/agente.js';
+import { enlaceUrl, startEnlace, type Enlace, type EnlaceCara } from '../packages/modules/janus-enlace/src/agente.js';
 import { canalDe, cookieDe, cruzan, pack, reto, unpack } from '../packages/modules/janus-enlace/src/trama.js';
 
 // La carpeta queda dentro del repositorio para que el paquete encuentre `ws` igual que en el hosting.
@@ -29,8 +29,38 @@ const ask = (path: string, options: { method?: string; headers?: Record<string, 
 });
 const phoneKey = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const pem = (pair: ReturnType<typeof phoneKey>) => pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
-const enroll = (codigo: string, llave = pem(phoneKey()), headers: Record<string, string> = {}) => ask('/enlace/alta', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)', ...headers }, body: JSON.stringify({ codigo, llave }) });
+// La cara de prueba: «buena» entra si ya se guardó una; una nueva solo se guarda con el sí de la tablet.
+let saved = 0;
+const cara = (): EnlaceCara => ({
+  opciones: () => ({ entrar: saved ? { prueba: 1 } : null, alta: { prueba: 2 } }),
+  entra: (answer) => { if (!saved || answer.cara !== 'buena') throw new Error('cara'); },
+  nueva: (answer) => { if (answer.cara !== 'buena') throw new Error('cara'); return { guarda: () => { saved += 1; } }; },
+  olvida: () => { saved = 0; },
+});
+const door = (paso: string, extra: object = {}, headers: Record<string, string> = {}, port = relayPort) => ask('/enlace/cara', { port, method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0)', ...(port === relayPort ? {} : { host: `localhost:${port}` }), ...headers }, body: JSON.stringify({ paso, ...extra }) });
+const visit = (from: string, llave = pem(phoneKey())) => door('nueva', { llave, respuesta: { cara: 'buena' } }, { 'x-forwarded-for': from });
+/** Alta completa: Face ID, el sí en la tablet y dentro. */
+const join1 = async (from: string) => { const asked = await visit(from); assert.equal(asked.status, 202, asked.text); assert.equal(enlace.decide(enlace.waiting()!.id, true), true); return door('espera', { turno: JSON.parse(asked.text).turno }, { 'x-forwarded-for': from }); };
 const cookieOf = (reply: Reply) => String(reply.headers['set-cookie']?.[0]).split(';')[0]!;
+/** Un Face ID de mentira con cuentas de verdad: crea llaves y firma como lo hace un teléfono. */
+function authenticator(origin: string) {
+  const pair = phoneKey(), id = randomBytes(20), jwk = pair.publicKey.export({ format: 'jwk' }), hash = (data: Buffer | string) => createHash('sha256').update(data).digest();
+  const client = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false }));
+  const data = (flags: number, more = Buffer.alloc(0)) => Buffer.concat([hash(new URL(origin).hostname), Buffer.from([flags, 0, 0, 0, 0]), more]);
+  return {
+    create(options: { challengeId: string; publicKey: { challenge: string } }, face = true) {
+      const key = Buffer.concat([Buffer.from([0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 32]), Buffer.from(jwk.x!, 'base64url'), Buffer.from([0x22, 0x58, 32]), Buffer.from(jwk.y!, 'base64url')]);
+      const auth = data(face ? 0x45 : 0x41, Buffer.concat([Buffer.alloc(16), Buffer.from([0, id.length]), id, key]));
+      const text = (value: string) => Buffer.concat([Buffer.from([0x60 + value.length]), Buffer.from(value)]);
+      const attestation = Buffer.concat([Buffer.from([0xa3]), text('fmt'), text('none'), text('attStmt'), Buffer.from([0xa0]), text('authData'), Buffer.from([0x58, auth.length]), auth]);
+      return { challengeId: options.challengeId, clientDataJSON: client('webauthn.create', options.publicKey.challenge).toString('base64url'), attestationObject: attestation.toString('base64url') };
+    },
+    get(options: { challengeId: string; publicKey: { challenge: string } }) {
+      const auth = data(0x05), json = client('webauthn.get', options.publicKey.challenge);
+      return { challengeId: options.challengeId, credentialId: id.toString('base64url'), clientDataJSON: json.toString('base64url'), authenticatorData: auth.toString('base64url'), signature: sign('sha256', Buffer.concat([auth, hash(json)]), pair.privateKey).toString('base64url') };
+    },
+  };
+}
 const big = Buffer.from('<!doctype html>' + 'janus '.repeat(500_000));
 
 before(async () => {
@@ -50,7 +80,7 @@ before(async () => {
   const holder = createServer(); relayPort = await listen(holder); await new Promise((done) => holder.close(done));
   relay = createRelevo({ host: `127.0.0.1:${relayPort}`, publicDir: join(work, 'relevo/publico'), ownerPath: join(work, 'dueno.json') });
   await new Promise<void>((done) => relay.listen(relayPort, '127.0.0.1', () => done()));
-  enlace = startEnlace({ connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'enlace.json') });
+  enlace = startEnlace({ cara, connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'enlace.json') });
   await until(() => enlace.connected);
 });
 after(() => { enlace.stop(); relay.close(); relay.closeAllConnections(); janus.close(); janus.closeAllConnections(); rmSync(work, { recursive: true, force: true }); });
@@ -70,12 +100,12 @@ test('un extraño no ve nada: ni páginas, ni datos, ni piezas; solo la puerta y
     assert.notEqual((await ask(path, { headers: { cookie: forged } })).status, 200, path);
   }
   const door = await ask('/dashboard/a', { headers: { accept: 'text/html' } });
-  assert.equal(door.status, 200); assert.match(door.text, /Ponlo en tu teléfono/); assert.match(door.text, /rel="apple-touch-icon" href="\/icons\/janus-icon-180\.png"/); assert.match(String(door.headers['cache-control']), /no-store/); assert.match(String(door.headers['content-security-policy']), /default-src 'none'/);
+  assert.equal(door.status, 200); assert.match(door.text, /Entrar con mi cara/); assert.match(door.text, /rel="apple-touch-icon" href="\/icons\/janus-icon-180\.png"/); assert.match(String(door.headers['cache-control']), /no-store/); assert.match(String(door.headers['content-security-policy']), /default-src 'none'/);
   for (const path of ['/manifest.webmanifest', '/icons/janus-icon-180.png', '/apple-touch-icon.png', '/founder-session.js', '/enlace/puerta.js']) assert.equal((await ask(path)).status, 200, path);
   assert.equal(seen.length, 0, 'ninguna petición de un extraño llegó a Janus');
   // Ni siquiera acertando el canal: la llave la comprueba la tablet.
   const { canal } = canalDe(createHash('sha256').update(createPublicKey(JSON.parse(readFileSync(join(work, 'enlace.json'), 'utf8')).privateKeyPem).export({ type: 'spki', format: 'der' })).digest('hex'));
-  const near = await ask('/dashboard/a', { headers: { cookie: `__Host-janus=${canal}.${'b'.repeat(43)}`, accept: 'text/html' } }); assert.equal(near.status, 200); assert.match(near.text, /Ponlo en tu teléfono/); assert.equal(seen.length, 0);
+  const near = await ask('/dashboard/a', { headers: { cookie: `__Host-janus=${canal}.${'b'.repeat(43)}`, accept: 'text/html' } }); assert.equal(near.status, 200); assert.match(near.text, /Entrar con mi cara/); assert.equal(seen.length, 0);
 });
 
 test('una tablet falsa no puede hacerse pasar por la de Jean', async () => {
@@ -89,31 +119,51 @@ test('una tablet falsa no puede hacerse pasar por la de Jean', async () => {
 });
 
 test('con dos tablets y sin dueña no se adivina: nadie entra', async () => {
-  const other = startEnlace({ connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'intrusa.json') }); await until(() => other.connected);
-  assert.equal((await ask('/enlace/pide', { method: 'POST' })).status, 503); assert.equal((await enroll(enlace.code()!.code)).status, 503); assert.equal((await enroll(other.code()!.code)).status, 503);
+  const other = startEnlace({ cara, connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'intrusa.json') }); await until(() => other.connected);
+  assert.equal((await door('empieza')).status, 503); assert.equal((await visit('10.0.0.1')).status, 503);
   other.stop(); await new Promise((next) => setTimeout(next, 200)); assert.equal(enlace.keys().length, 0);
 });
 
-test('el código: caduca, vale una vez y muere a los cinco fallos', async () => {
-  assert.equal((await enroll('123')).status, 422);
-  assert.equal(enlace.requested(), null, 'nadie lo ha pedido: la tablet no enseña nada');
-  const wanted = await ask('/enlace/pide', { method: 'POST' }); assert.equal(wanted.status, 200); assert.doesNotMatch(wanted.text, /\d/, 'el código no viaja al teléfono'); assert.equal(enlace.requested(), enlace.code()!.code);
-  const first = enlace.code()!; assert.match(first.code, /^\d{3} \d{3}$/); assert.equal(first.minutes, 10);
-  const wrong = String((Number(first.code.replace(' ', '')) + 1) % 1_000_000).padStart(6, '0');
-  for (let i = 0; i < 5; i += 1) assert.equal((await enroll(wrong, undefined, { 'x-forwarded-for': `10.0.0.${i}` })).status, 403);
-  assert.equal((await enroll(first.code, undefined, { 'x-forwarded-for': '10.0.0.9' })).status, 403, 'el bueno ya no vale tras cinco fallos');
-  const second = enlace.code()!; assert.equal((await enroll(second.code, 'no es una llave', { 'x-forwarded-for': '10.0.0.10' })).status, 422);
-  const good = await enroll(second.code, undefined, { 'x-forwarded-for': '10.0.0.11' }); assert.equal(good.status, 200, good.text); assert.equal(enlace.requested(), null, 'dentro ya, el código se quita de la tablet');
+test('solo la cara: la primera vez con el sí de la tablet, después sin nada más y nunca con códigos', async () => {
+  assert.equal((await ask('/enlace/cara')).status, 405); assert.equal((await door('otra')).status, 422);
+  assert.equal(enlace.waiting(), null, 'nadie llama: la tablet no pregunta nada');
+  assert.deepEqual(JSON.parse((await door('empieza')).text), { ok: true, entrar: null, alta: { prueba: 2 } });
+  assert.equal((await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'buena' } }, { 'x-forwarded-for': '10.0.0.2' })).status, 403, 'una cara sin dar de alta no entra');
+  assert.equal((await door('nueva', { llave: pem(phoneKey()), respuesta: { cara: 'mala' } }, { 'x-forwarded-for': '10.0.0.2' })).status, 403);
+  assert.equal((await visit('10.0.0.2', 'no es una llave')).status, 422); assert.equal(enlace.waiting(), null);
+  const mine = pem(phoneKey()), asked = await visit('10.0.0.3', mine), { turno, dibujo } = JSON.parse(asked.text); assert.equal(asked.status, 202); assert.equal(asked.headers['set-cookie'], undefined);
+  const seenOnTablet = enlace.waiting()!; assert.equal(seenOnTablet.dibujo, dibujo, 'el mismo dibujo en los dos'); assert.equal(seenOnTablet.name, 'iPhone'); assert.equal(JSON.stringify(seenOnTablet).includes(turno), false);
+  assert.equal((await door('espera', { turno })).status, 202, 'sin el sí, espera'); assert.equal(enlace.keys().length, 0); assert.equal(saved, 0);
+  assert.equal((await door('espera', { turno: 'x'.repeat(turno.length) })).status, 403, 'nadie entra con el turno de otro');
+  // Un segundo teléfono a la vez enseña otro dibujo, y un «no» lo deja fuera.
+  const other = JSON.parse((await visit('10.0.0.4')).text); assert.notEqual(other.dibujo, dibujo);
+  assert.equal(enlace.decide(seenOnTablet.id, true), true); assert.equal(enlace.decide(seenOnTablet.id, true), false, 'un sí vale una vez');
+  assert.equal(enlace.decide(enlace.waiting()!.id, false), true); assert.equal((await door('espera', { turno: other.turno })).status, 403);
+  const good = await door('espera', { turno }); assert.equal(good.status, 201, good.text); assert.deepEqual(enlace.keys(), [mine]); assert.equal(saved, 1);
   assert.match(String(good.headers['set-cookie']), /^__Host-janus=[0-9a-f]{32}\.[\w-]{43}; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Lax$/);
-  assert.equal((await enroll(second.code, undefined, { 'x-forwarded-for': '10.0.0.12' })).status, 403, 'una sola vez');
-  assert.deepEqual(enlace.devices().map((item) => item.name), ['iPhone']);
-  const disk = readFileSync(join(work, 'enlace.json'), 'utf8'); assert.equal(statSync(join(work, 'enlace.json')).mode & 0o777, 0o600); assert.equal(disk.includes(cookieOf(good).split('.')[1]!), false, 'en disco solo queda la huella');
-  const old = startEnlace({ connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'otra.json') });
-  await new Promise((next) => setTimeout(next, 400)); assert.equal(old.connected, false, 'con dueña, ninguna otra tablet entra'); assert.equal(old.code(), null); old.stop();
+  assert.equal((await door('espera', { turno })).status, 403, 'una sola vez');
+  const again = await door('entra', { llave: mine, respuesta: { cara: 'buena' } }, { 'x-forwarded-for': '10.0.0.5' }); assert.equal(again.status, 201, 'desde ahora, solo la cara'); assert.equal(enlace.waiting(), null); assert.equal(enlace.devices().length, 1);
+  assert.equal((await door('entra', { llave: mine, respuesta: { cara: 'mala' } }, { 'x-forwarded-for': '10.0.0.5' })).status, 403);
+  const disk = readFileSync(join(work, 'enlace.json'), 'utf8'); assert.equal(statSync(join(work, 'enlace.json')).mode & 0o777, 0o600); assert.equal(disk.includes(cookieOf(again).split('.')[1]!), false, 'en disco solo queda la huella');
+  const old = startEnlace({ cara, connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'otra.json') });
+  await new Promise((next) => setTimeout(next, 400)); assert.equal(old.connected, false, 'con dueña, ninguna otra tablet entra'); old.stop();
+});
+
+test('una visita sin respuesta caduca a los tres minutos y no se acumulan', async () => {
+  let clock = Date.now(); const { createRelevo } = await import(pathToFileURL(join(work, 'relevo/relevo.mjs')).href) as { createRelevo: (options: object) => Server };
+  const holder = createServer(), at = await listen(holder); await new Promise((done) => holder.close(done));
+  const two = createRelevo({ host: `localhost:${at}`, publicDir: join(work, 'relevo/publico'), ownerPath: join(work, 'dueno-reloj.json') }); await new Promise<void>((done) => two.listen(at, () => done()));
+  const home = startEnlace({ cara, connect, url: `http://localhost:${at}`, port: janusPort, statePath: join(work, 'reloj.json'), now: () => clock });
+  try {
+    await until(() => home.connected);
+    const call = () => door('nueva', { llave: pem(phoneKey()), respuesta: { cara: 'buena' } }, {}, at), first = JSON.parse((await call()).text), { id } = home.waiting()!;
+    await call(); await call(); assert.equal((await call()).status, 429);
+    clock += 3 * 60_000 + 1; assert.equal(home.waiting(), null); assert.equal(home.decide(id, true), false, 'un sí tardío no vale'); assert.equal((await door('espera', { turno: first.turno }, {}, at)).status, 403); assert.equal(home.keys().length, 0);
+  } finally { home.stop(); two.close(); two.closeAllConnections(); }
 });
 
 test('el teléfono dado de alta usa Janus entero: página, órdenes, avisos en directo y nada se cuela en cachés', async () => {
-  const cookie = cookieOf(await enroll(enlace.code()!.code, undefined, { 'x-forwarded-for': '10.0.1.1' })); seen.length = 0;
+  const cookie = cookieOf(await join1('10.0.1.1')); seen.length = 0;
   const page = await ask('/', { headers: { cookie, 'accept-encoding': 'gzip', 'x-forwarded-for': '127.0.0.1', 'x-janus-enlace': 'falsa' } });
   assert.equal(page.status, 200); assert.deepEqual(gunzipSync(page.body), big); assert.ok(page.body.length < big.length / 10);
   assert.equal(page.headers['cache-control'], 'private, no-cache'); assert.match(String(page.headers.vary), /cookie/);
@@ -131,22 +181,23 @@ test('el teléfono dado de alta usa Janus entero: página, órdenes, avisos en d
 });
 
 test('quitar el teléfono lo deja fuera; la tablet apagada se dice y al volver sigue igual', async () => {
-  const cookie = cookieOf(await enroll(enlace.code()!.code, undefined, { 'x-forwarded-for': '10.0.2.1' }));
+  const cookie = cookieOf(await join1('10.0.2.1'));
   enlace.stop(); await until(() => !enlace.connected);
   await new Promise((next) => setTimeout(next, 100));
   const off = await ask('/', { headers: { cookie, accept: 'text/html' } }); assert.equal(off.status, 503); assert.match(off.text, /La tablet no está en línea/);
-  enlace = startEnlace({ connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'enlace.json') }); await until(() => enlace.connected);
-  assert.equal((await ask('/', { headers: { cookie } })).status, 200, 'no hay que volver a escribir el código');
-  assert.ok(enlace.revoke() >= 1); assert.equal((await ask('/api/x', { headers: { cookie } })).status, 401); assert.equal(enlace.keys().length, 0);
+  enlace = startEnlace({ cara, connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'enlace.json') }); await until(() => enlace.connected);
+  assert.equal((await ask('/', { headers: { cookie } })).status, 200, 'no hay que volver a hacer nada');
+  assert.ok(enlace.revoke() >= 1); assert.equal((await ask('/api/x', { headers: { cookie } })).status, 401); assert.equal(enlace.keys().length, 0); assert.equal(saved, 0, 'su cara también se olvida');
+  assert.equal((await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'buena' } }, { 'x-forwarded-for': '10.0.2.2' })).status, 403);
 });
 
 test('demasiados intentos desde un mismo sitio se frenan en la dirección', async () => {
-  let last = 0; for (let i = 0; i < 9; i += 1) last = (await enroll('000000', undefined, { 'x-forwarded-for': '10.9.9.9' })).status; assert.equal(last, 429);
+  let last = 0; for (let i = 0; i < 13; i += 1) last = (await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'mala' } }, { 'x-forwarded-for': '10.9.9.9' })).status; assert.equal(last, 429);
 });
 
 test('la dirección viene puesta solo en la tablet', () => {
   assert.equal(enlaceUrl({}), null); assert.match(String(enlaceUrl({ PREFIX: '/data/data/com.termux/files/usr' })), /^https:\/\/janus\./);
-  assert.equal(enlaceUrl({ PREFIX: '/data/data/com.termux/files/usr', JANUS_ENLACE_URL: 'off' }), null); assert.throws(() => startEnlace({ connect, url: 'http://ejemplo.test', port: 1, statePath: join(work, 'x.json') }));
+  assert.equal(enlaceUrl({ PREFIX: '/data/data/com.termux/files/usr', JANUS_ENLACE_URL: 'off' }), null); assert.throws(() => startEnlace({ cara, connect, url: 'http://ejemplo.test', port: 1, statePath: join(work, 'x.json') }));
 });
 
 test('Janus de verdad: el teléfono entra como el Founder solo mientras está dado de alta', { timeout: 60_000 }, async () => {
@@ -163,21 +214,32 @@ test('Janus de verdad: el teléfono entra como el Founder solo mientras está da
     const phone = phoneKey(); assert.notEqual((await enter(port, phone)).status, 200, 'sin alta, su llave no vale');
     const tablet = { authorization: `Bearer ${(await enter(port, tabletKey)).json.session.token}` };
     const row = (await call(port, '/api/ecosystem', { headers: tablet })).json.connections.find((item: { id: string }) => item.id === 'phone'); assert.equal(row.connected, false); assert.match(row.gives, /localhost/);
-    const shown = (await call(port, '/api/ecosystem/connections', { headers: tablet, body: { id: 'phone' } })).json.message as string; const code = /\d{3} \d{3}/.exec(shown)![0];
-    assert.equal((await call(port, '/api/phone-code', { headers: tablet })).json.code, null); assert.equal((await ask('/enlace/pide', { port: out2, method: 'POST', headers: { host: `localhost:${out2}` } })).status, 200);
-    assert.equal((await call(port, '/api/phone-code', { headers: tablet })).json.code, code, 'sale solo en la tablet, y es el mismo'); assert.equal((await call(port, '/api/phone-code')).status, 401, 'sin sesión del Founder no se enseña');
-    const joined = await ask('/enlace/alta', { port: out2, method: 'POST', headers: { host: `localhost:${out2}`, 'user-agent': 'iPhone' }, body: JSON.stringify({ codigo: code, llave: pem(phone) }) }); assert.equal(joined.status, 200, joined.text);
-    const cookie = { cookie: cookieOf(joined) }, session = await enter(out2, phone, cookie); assert.equal(session.status, 200, session.text);
+    assert.match((await call(port, '/api/ecosystem/connections', { headers: tablet, body: { id: 'phone' } })).json.message, /Entrar con mi cara/);
+    // Face ID de verdad (WebAuthn): el aparato firma, la tablet dice que sí y desde ahí basta la cara.
+    const device = authenticator(`http://localhost:${out2}`), start = async () => JSON.parse((await door('empieza', {}, {}, out2)).text);
+    const first = await start(); assert.equal(first.entrar, null);
+    assert.equal((await call(port, '/api/phone-entry', { headers: tablet })).json.visit, null);
+    assert.equal((await door('nueva', { llave: pem(phone), respuesta: device.create(first.alta, false) }, {}, out2)).status, 403, 'sin Face ID no hay alta');
+    const knock = await door('nueva', { llave: pem(phone), respuesta: device.create((await start()).alta) }, {}, out2); assert.equal(knock.status, 202, knock.text);
+    const { turno, dibujo } = JSON.parse(knock.text), asked = (await call(port, '/api/phone-entry', { headers: tablet })).json.visit; assert.equal(asked.dibujo, dibujo);
+    assert.equal((await call(port, '/api/phone-entry')).status, 401, 'sin sesión del Founder no se pregunta'); assert.equal((await call(port, '/api/phone-entry', { body: { id: asked.id, yes: true } })).status, 401);
+    assert.equal((await start()).entrar, null, 'sin el sí, esa cara no queda guardada');
+    assert.equal((await call(port, '/api/phone-entry', { headers: tablet, body: { id: asked.id, yes: true } })).json.ok, true);
+    const joined = await door('espera', { turno }, {}, out2); assert.equal(joined.status, 201, joined.text);
+    const next = await start(), again = await door('entra', { llave: pem(phone), respuesta: device.get(next.entrar) }, {}, out2); assert.equal(again.status, 201, 'la segunda vez, solo la cara');
+    assert.equal((await door('entra', { llave: pem(phoneKey()), respuesta: device.get(next.entrar) }, {}, out2)).status, 403, 'la misma firma no vale dos veces');
+    const cookie = { cookie: cookieOf(again) }, session = await enter(out2, phone, cookie); assert.equal(session.status, 200, session.text);
     const mine = { ...cookie, authorization: `Bearer ${session.json.session.token}` };
     assert.equal((await call(out2, '/api/auth/session', { headers: mine })).json.principal.role, 'founder_director'); assert.equal((await call(out2, '/api/auth/session', { headers: { authorization: mine.authorization } })).status, 401, 'sin la llave del enlace, ni con sesión');
     assert.deepEqual([(await call(out2, '/dashboard/a', { headers: cookie })).status, (await call(out2, '/dashboard-access.js', { headers: cookie })).status], [200, 200]);
-    await ask('/enlace/pide', { port: out2, method: 'POST', headers: { host: `localhost:${out2}` } }); assert.equal((await call(out2, '/api/phone-code', { headers: mine })).json.code, null, 'por la dirección, nunca');
+    await door('nueva', { llave: pem(phoneKey()), respuesta: authenticator(`http://localhost:${out2}`).create((await start()).alta) }, {}, out2); const stranger = (await call(port, '/api/phone-entry', { headers: tablet })).json.visit;
+    assert.equal((await call(out2, '/api/phone-entry', { headers: mine })).json.visit, null, 'por la dirección, nunca'); assert.equal((await call(out2, '/api/phone-entry', { headers: mine, body: { id: stranger.id, yes: true } })).status, 403);
     const events = await new Promise<string>((done) => { const live = httpRequest({ host: '127.0.0.1', port: out2, path: '/api/events', headers: { host: `localhost:${out2}`, ...cookie } }, (response) => { done(`${response.statusCode} ${response.headers['content-type']}`); live.destroy(); }); live.on('error', () => {}); live.end(); });
     assert.match(events, /^200 text\/event-stream/);
-    const face = (await call(out2, '/api/auth/passkey/status', { headers: mine })).json; assert.equal(face.canEnrollNow, true);
-    const options = (await call(out2, '/api/auth/passkey/register/options', { headers: { ...mine, origin: `http://localhost:${out2}` }, body: {} })); assert.equal(typeof options.json, 'object');
+    const face = (await call(out2, '/api/auth/passkey/status', { headers: mine })).json; assert.equal(face.activePasskeys, 1, 'la misma cara sirve para aprobar'); assert.equal(face.canEnrollNow, false);
     assert.match((await call(port, '/api/ecosystem/connections', { headers: tablet, body: { id: 'phone', input: 'quitar' } })).json.message, /Ya no pueden entrar/);
     assert.equal((await call(out2, '/api/auth/session', { headers: mine })).status, 401); assert.notEqual((await enter(port, phone)).status, 200, 'quitado, su llave deja de valer');
+    assert.equal((await start()).entrar, null, 'quitado, su cara también');
     assert.equal((await enter(port, tabletKey)).status, 200, 'la tablet sigue entrando como siempre');
   } finally { child.kill(); relayTwo.close(); relayTwo.closeAllConnections(); }
 });

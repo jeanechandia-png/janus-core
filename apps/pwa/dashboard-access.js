@@ -5,7 +5,7 @@ import { currentLanguage, mountLanguageButtons, uiLabel } from './language-butto
 import { authFailure, authHeaders, autoEntryAllowed, coreAnswers, forgetSession, loadDeviceKey, sessionToken, signIn } from './founder-session.js';
 import { mountTeamPanel } from './team-panel.js';
 import { mountApprovalChip } from './approval-chip.js';
-import { mountPhoneCode } from './phone-code.js';
+import { mountPhoneEntry } from './phone-entry.js';
 import { registerWithAutoUpdate } from './pwa-update.js';
 import { mountFounderHomeData } from './founder-home-data.js';
 import { mountFounderAgenda } from './founder-agenda.js';
@@ -90,7 +90,7 @@ reminders.addEventListener('click', () => { menu.open = false; void agenda.open(
 accessList.prepend(reminders);
 // Los productos reales y las claves que los abren: todo desde aquí, sin salir de la dashboard.
 const ecosystem = mountFounderEcosystem();
-mountPhoneCode();
+mountPhoneEntry();
 for (const [id, key, label] of [['links', 'connections', 'Conexiones'], ['products', 'ecosystem', 'Mi ecosistema']]) {
   const entry = document.createElement('button'); entry.type = 'button'; entry.textContent = uiLabel('founder', key, label);
   entry.addEventListener('click', () => { menu.open = false; ecosystem.open(id); });

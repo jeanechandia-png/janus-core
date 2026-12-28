@@ -47,10 +47,8 @@ async function status() {
   return response.json().catch(() => null);
 }
 
-/** Alta única de la llave de acceso en este aparato (pide el Face ID/huella del sistema). */
-export async function enrollDeviceFace() {
-  if (!deviceFaceSupported()) throw new Error('Este navegador no admite el Face ID del aparato.');
-  const options = (await post('/api/auth/passkey/register/options')).options;
+/** Pide el Face ID para crear una llave de acceso y devuelve la respuesta lista para enviar. */
+export async function createDeviceFace(options) {
   const pk = options.publicKey;
   const credential = await navigator.credentials.create({
     publicKey: {
@@ -61,11 +59,37 @@ export async function enrollDeviceFace() {
     },
   });
   if (!credential) throw new Error('Alta cancelada.');
-  await post('/api/auth/passkey/register/verify', {
+  return {
     challengeId: options.challengeId,
     clientDataJSON: bufToB64u(credential.response.clientDataJSON),
     attestationObject: bufToB64u(credential.response.attestationObject),
+  };
+}
+
+/** Pide el Face ID con una llave ya creada y devuelve la firma lista para enviar. */
+export async function assertDeviceFace(options) {
+  const pk = options.publicKey;
+  const credential = await navigator.credentials.get({
+    publicKey: {
+      ...pk,
+      challenge: b64uToBuf(pk.challenge),
+      allowCredentials: (pk.allowCredentials || []).map((item) => ({ type: item.type, id: b64uToBuf(item.id) })),
+    },
   });
+  if (!credential) throw new Error('Confirmación cancelada.');
+  return {
+    challengeId: options.challengeId,
+    credentialId: bufToB64u(credential.rawId),
+    clientDataJSON: bufToB64u(credential.response.clientDataJSON),
+    authenticatorData: bufToB64u(credential.response.authenticatorData),
+    signature: bufToB64u(credential.response.signature),
+  };
+}
+
+/** Alta única de la llave de acceso en este aparato (pide el Face ID/huella del sistema). */
+export async function enrollDeviceFace() {
+  if (!deviceFaceSupported()) throw new Error('Este navegador no admite el Face ID del aparato.');
+  await post('/api/auth/passkey/register/verify', await createDeviceFace((await post('/api/auth/passkey/register/options')).options));
 }
 
 /**
@@ -80,23 +104,7 @@ export async function deviceFaceProof(action) {
     if (!current.canEnrollNow) throw new Error('Falta activar el Face ID en este aparato. Ábrelo en la tablet donde corre JANUS.');
     await enrollDeviceFace();
   }
-  const options = (await post('/api/auth/passkey/assert/options', { action })).options;
-  const pk = options.publicKey;
-  const credential = await navigator.credentials.get({
-    publicKey: {
-      ...pk,
-      challenge: b64uToBuf(pk.challenge),
-      allowCredentials: (pk.allowCredentials || []).map((item) => ({ type: item.type, id: b64uToBuf(item.id) })),
-    },
-  });
-  if (!credential) throw new Error('Confirmación cancelada.');
-  const result = await post('/api/auth/passkey/assert/verify', {
-    challengeId: options.challengeId,
-    credentialId: bufToB64u(credential.rawId),
-    clientDataJSON: bufToB64u(credential.response.clientDataJSON),
-    authenticatorData: bufToB64u(credential.response.authenticatorData),
-    signature: bufToB64u(credential.response.signature),
-  });
+  const result = await post('/api/auth/passkey/assert/verify', await assertDeviceFace((await post('/api/auth/passkey/assert/options', { action })).options));
   const proofId = result.proof?.proofId ?? result.proof?.id;
   if (typeof proofId !== 'string' || !proofId) throw new Error('El Core no devolvió la prueba de Face ID.');
   return proofId;

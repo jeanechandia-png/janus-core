@@ -37,7 +37,7 @@ export interface EcosystemRuntimeOptions {
   storeToken: (service: string, token: string) => Promise<void>;
   mailReady?: () => boolean;
   /** Dirección propia para el teléfono; sin ella la conexión no se enseña. */
-  phone?: { address: string; devices: () => ReadonlyArray<{ name: string; createdAt: string }>; code: () => { code: string; minutes: number } | null; revoke: () => number };
+  phone?: { address: string; devices: () => ReadonlyArray<{ name: string; createdAt: string }>; revoke: () => number };
   /** Comprueba y guarda un buzón, solo para leer. */
   connectMail?: (account: string, key: string, host: string) => Promise<string>;
   /** Comprueba y guarda una red social. Devuelve lo que se dice en pantalla. */
@@ -52,7 +52,7 @@ interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (tex
 
 const STATUS_FRESH_MS = 60_000;
 const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; /** Una página de claves por proveedor. */ links?: ReadonlyArray<{ label: string; url: string }>; steps: string; fields?: readonly ConnectionField[]; action?: string; /** Admite varias cuentas. */ several?: boolean }> = [
-  { id: 'phone', name: 'Mi teléfono', gives: 'Abrir este mismo Janus en tu teléfono, desde su icono.', steps: 'En el teléfono abre la dirección, añádela a la pantalla de inicio y abre su icono: el código saldrá solo en esta pantalla.', action: 'Ver el código', several: true,
+  { id: 'phone', name: 'Mi teléfono', gives: 'Abrir este mismo Janus en tu teléfono, desde su icono.', steps: 'En el teléfono abre la dirección y toca «Entrar con mi cara». La primera vez, toca «Sí, soy yo» en esta pantalla.', action: 'Ver la dirección', several: true,
     fields: [{ name: 'input', label: 'Para desconectar los teléfonos escribe QUITAR', optional: true }] },
   { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key. Si te pide permisos, activa «Text to Speech», «Voices» (leer) y «Agents» (leer).' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
@@ -191,10 +191,8 @@ export class EcosystemRuntime {
       const phone = this.options.phone, word = text('input').toLowerCase();
       if (!phone) throw new Error('Esa conexión no está disponible en este dispositivo.');
       if (word === 'quitar') { const gone = phone.revoke(); return { message: gone ? 'Teléfonos desconectados. Ya no pueden entrar.' : 'No había ningún teléfono conectado.', restart: false }; }
-      if (word) throw new Error('Para desconectar los teléfonos escribe exactamente QUITAR. Para ver el código, deja la casilla vacía.');
-      const code = phone.code();
-      if (!code) throw new Error('Todavía no hay conexión con la dirección. Comprueba el internet de la tablet e inténtalo en un minuto.');
-      return { message: `Código: ${code.code}. Escríbelo en el teléfono, en ${phone.address}. Vale ${code.minutes} minutos y una sola vez.`, restart: false };
+      if (word) throw new Error('Para desconectar los teléfonos escribe exactamente QUITAR. Para ver la dirección, deja la casilla vacía.');
+      return { message: `Abre ${phone.address} en el teléfono y toca «Entrar con mi cara».`, restart: false };
     }
     if (id === 'tv') {
       const host = text('host'), input = text('input');

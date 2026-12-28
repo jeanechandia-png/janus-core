@@ -163,8 +163,8 @@ Para recibirlos con la app cerrada: ☰ → «Recordatorios» → «Activar avis
 ## Usarlo desde el teléfono (28 diciembre)
 La dirección es `https://janus.infinityseed.group` y habla con esta tablet, que debe estar encendida y con internet.
 
-1. En el iPhone, abrir la dirección → Compartir (en iOS 27, dentro de las tres rayitas de la barra) → Añadir a pantalla de inicio → abrir el icono.
-2. El código sale solo en la pantalla de la tablet: escribirlo en el teléfono.
-3. Activar Face ID. Solo se hace una vez.
+1. En el teléfono, abrir la dirección y tocar «Entrar con mi cara».
+2. Solo la primera vez, tocar «Sí, soy yo» en la pantalla de la tablet. No hay códigos.
+3. Si se quiere el icono: Compartir (en iOS 27, dentro de las tres rayitas de la barra) → Añadir a pantalla de inicio.
 
 Para quitar los teléfonos: ☰ → Conexiones → Mi teléfono, escribiendo `QUITAR`. Para apagar la conexión: `JANUS_ENLACE_URL=off` en `janus.env`. Detalles: `packages/modules/janus-enlace/README.md`.

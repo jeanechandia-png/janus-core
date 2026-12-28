@@ -1,9 +1,9 @@
-// La puerta: instalar → código que sale solo en la tablet → Face ID → Janus. La llave del teléfono nace aquí y no sale de él.
+// La puerta: Face ID y dentro. La llave del teléfono nace aquí y no sale de él; la cara tampoco: solo una firma del aparato.
 import { createDeviceKey, devicePublicKeyPem, loadDeviceKey, signIn } from '/founder-session.js';
-import { deviceFaceSupported, enrollDeviceFace } from '/founder-face.js';
+import { assertDeviceFace, createDeviceFace, deviceFaceSupported } from '/founder-face.js';
 
 const $ = (id) => document.getElementById(id), HOME = '/dashboard/a';
-const only = (id) => { for (const name of ['instalar', 'espera', 'entrar', 'cara']) $(name).hidden = name !== id; };
+const only = (id) => { for (const name of ['espera', 'entrar', 'confirma']) $(name).hidden = name !== id; };
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const phone = /iPhone|iPad|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
 // Dónde está el botón en cada Safari: desde iOS 27 «Compartir» va dentro de las tres rayitas de la barra de la dirección.
@@ -15,41 +15,63 @@ function steps() {
   return [`Toca <strong>Compartir</strong> ${FLECHA} (si no lo ves, está dentro de <strong>⋯</strong>)`, add];
 }
 
-if (!$('entrar')) {
+const say = (text) => { $('aviso').textContent = text; };
+const waitText = (text) => { $('espera').firstElementChild.textContent = text; only('espera'); };
+const later = (ms) => new Promise((next) => setTimeout(next, ms));
+
+/** Un paso de la puerta. Sin red cuenta como tablet apagada. */
+async function step(paso, extra = {}) {
+  try {
+    const response = await fetch('/enlace/cara', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ paso, ...extra }) });
+    return { status: response.status, data: await response.json().catch(() => ({})) };
+  } catch { return { status: 503, data: { error: 'No hay conexión. Inténtalo otra vez.' } }; }
+}
+
+let ready = null, busy = false;
+/** Las opciones se piden antes de tocar: así el Face ID sale en el mismo toque. Caducan a los dos minutos. */
+async function prepare() {
+  if (busy || document.hidden) return;
+  const { status, data } = await step('empieza');
+  if (busy) return;
+  if (status === 200) { ready = data; if ($('entrar').hidden) only('entrar'); return; }
+  ready = null;
+  if (status === 401) waitText('La tablet está recibiendo la mejora. Déjala encendida: entro solo en cuanto termine.');
+  else if (status === 503) waitText('La tablet todavía no está conectada. Déjala encendida y con internet.');
+  else waitText(data.error || 'Un momento…');
+}
+
+async function enter(isNew) {
+  if (busy || !ready) return;
+  busy = true; say(''); $('cara').disabled = $('nuevo').disabled = true;
+  const options = ready, fresh = isNew || !options.entrar;
+  try {
+    const respuesta = await (fresh ? createDeviceFace(options.alta) : assertDeviceFace(options.entrar));
+    const pair = await loadDeviceKey() ?? await createDeviceKey();
+    let { status, data } = await step(fresh ? 'nueva' : 'entra', { respuesta, llave: await devicePublicKeyPem(pair) });
+    if (status === 202) {
+      const { turno } = data; $('dibujo').textContent = data.dibujo; only('confirma');
+      while (status === 202 || status === 503) { await later(1500); ({ status, data } = await step('espera', { turno })); }
+    }
+    if (status !== 201) throw new Error(data.error || 'No se pudo entrar. Inténtalo otra vez.');
+    waitText('Entrando…'); await signIn(pair).catch(() => null); location.replace(HOME); return;
+  } catch (error) {
+    // Cancelado, o este teléfono todavía no tiene su cara dada de alta.
+    say(['NotAllowedError', 'AbortError'].includes(error?.name) ? 'No se completó el Face ID. Toca otra vez.' : error?.name === 'InvalidStateError' ? 'Tu cara ya está en este teléfono. Toca «Entrar con mi cara».' : error.message);
+    $('nuevo').hidden = fresh;
+  }
+  busy = false; ready = null; $('cara').disabled = $('nuevo').disabled = false; only('entrar'); void prepare();
+}
+
+if (!$('cara')) {
   // La tablet no contesta: en cuanto vuelva, se entra solo.
   setInterval(async () => { if (!document.hidden && await fetch('/health', { cache: 'no-store' }).then((r) => r.ok || r.status === 401, () => false)) location.reload(); }, 5000);
-} else {
-  /** Pide que el código salga en la tablet. Si aún no está conectada, se sigue intentando solo. */
-  const ask = async () => {
-    const status = await fetch('/enlace/pide', { method: 'POST', cache: 'no-store' }).then((r) => r.status, () => 0);
-    if (status === 503 || status === 0) { only('espera'); setTimeout(ask, 5000); return; }
-    if ($('entrar').hidden) { only('entrar'); $('codigo').focus(); }
-  };
-  if (installed || !phone) void ask();
-  else { $('pasos').innerHTML = [...steps(), 'Abre <strong>JANUS</strong> desde su icono'].map((text, i) => `<li><b>${i + 1}</b><span>${text}</span></li>`).join(''); only('instalar'); $('aqui').onclick = () => { void ask(); }; }
-  $('codigo').oninput = (event) => {
-    $('aviso').textContent = '';
-    const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
-    event.target.value = [digits.slice(0, 3), digits.slice(3)].filter(Boolean).join(' ');
-  };
-  $('entrar').onsubmit = async (event) => {
-    event.preventDefault();
-    const button = event.target.querySelector('button'); button.disabled = true; $('aviso').textContent = 'Comprobando…';
-    try {
-      const pair = await loadDeviceKey() ?? await createDeviceKey();
-      const response = await fetch('/enlace/alta', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo: $('codigo').value, llave: await devicePublicKeyPem(pair) }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'No se pudo entrar. Inténtalo otra vez.');
-      $('aviso').textContent = '';
-      const session = await signIn(pair).catch(() => null);
-      if (session && deviceFaceSupported()) only('cara'); else location.replace(HOME);
-    } catch (error) { $('aviso').textContent = error?.name === 'TypeError' ? 'No hay conexión. Inténtalo otra vez.' : error.message; if (error?.name !== 'TypeError') { $('codigo').value = ''; void ask(); } }
-    button.disabled = false;
-  };
-  $('faceid').onclick = async () => {
-    $('faceid').disabled = true; $('aviso').textContent = '';
-    try { await enrollDeviceFace(); location.replace(HOME); }
-    catch { $('aviso').textContent = 'No se activó. Puedes intentarlo otra vez o entrar sin ello.'; $('faceid').disabled = false; }
-  };
-  $('luego').onclick = () => location.replace(HOME);
+} else if (!deviceFaceSupported()) waitText('Abre esta misma dirección en Safari: aquí no funciona el Face ID.');
+else {
+  $('cara').onclick = () => { void enter(false); };
+  $('nuevo').onclick = () => { void enter(true); };
+  if (phone && !installed) { $('pasos').innerHTML = steps().map((text, i) => `<li><b>${i + 1}</b><span>${text}</span></li>`).join(''); $('icono').hidden = false; }
+  void prepare();
+  setInterval(() => { if (!ready) void prepare(); }, 5000);
+  setInterval(() => { void prepare(); }, 60_000);
+  document.addEventListener('visibilitychange', () => { void prepare(); });
 }

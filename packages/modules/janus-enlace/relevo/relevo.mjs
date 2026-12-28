@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import { T, canalDe, cookieDe, cruzan, pack, reto, slices, unpack } from './trama.js';
 import { apagada, puerta } from './puerta.mjs';
 
-const MAX_TABLETS = 5, MAX_LIVE = 128, MAX_BODY = 40 * 1024 * 1024, HIGH_WATER = 4 * 1024 * 1024, WINDOW = 10 * 60_000;
+const MAX_TABLETS = 5, MAX_LIVE = 128, MAX_BODY = 40 * 1024 * 1024, MAX_FACE = 14 * 1024, HIGH_WATER = 4 * 1024 * 1024, WINDOW = 10 * 60_000;
 const PUBLIC = {
   '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
   '/icons/janus-icon-180.png': ['janus-icon-180.png', 'image/png'], '/icons/janus-icon-192.png': ['janus-icon-192.png', 'image/png'], '/icons/janus-icon-512.png': ['janus-icon-512.png', 'image/png'],
@@ -19,7 +19,7 @@ const DOOR_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inlin
 
 export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
   const tablets = new Map(); // canal → { ws, live, next }
-  const fails = new Map();   // origen → momentos de los códigos fallidos
+  const tries = new Map();   // origen → momentos de sus intentos
   let owner = null;
   try { if (existsSync(ownerPath)) owner = JSON.parse(readFileSync(ownerPath, 'utf8')).canal ?? null; } catch { owner = null; }
   const files = new Map(Object.entries(PUBLIC).map(([path, [file, type]]) => [path, { type, body: readFileSync(join(publicDir, file)) }]));
@@ -30,20 +30,11 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
   const door = (request, response) => wantsPage(request) ? send(response, 200, 'text/html; charset=utf-8', puerta, { 'content-security-policy': DOOR_CSP }) : say(response, 401, { ok: false, error: 'Este aparato no está conectado con Janus.' });
   const asleep = (request, response) => wantsPage(request) ? send(response, 503, 'text/html; charset=utf-8', apagada, { 'content-security-policy': DOOR_CSP, 'retry-after': '10' }) : say(response, 503, { ok: false, error: 'La tablet no está en línea.' });
 
-  const recent = (key) => { const list = (fails.get(key) ?? []).filter((at) => now() - at < WINDOW); if (list.length) fails.set(key, list); else fails.delete(key); return list; };
+  const recent = (key) => { const list = (tries.get(key) ?? []).filter((at) => now() - at < WINDOW); if (list.length) tries.set(key, list); else tries.delete(key); return list; };
   const origin = (request) => String(request.headers['x-forwarded-for'] ?? '').split(',')[0].trim().slice(0, 64) || request.socket.remoteAddress || '?';
 
   /** La tablet de la casa. Sin dueña todavía, solo vale si hay una sola: con dos no se adivina. */
   const home = () => owner ? [owner, tablets.get(owner)] : tablets.size === 1 ? [...tablets][0] : [];
-
-  /** El teléfono pide que su código salga en la tablet. */
-  function call(request, response) {
-    const from = `pide ${origin(request)}`, tablet = home()[1];
-    if (!tablet) { request.resume(); say(response, 503, { ok: false, error: 'La tablet no está en línea.' }); return; }
-    if (recent(from).length >= 12 || recent('pide').length >= 60) { request.resume(); say(response, 429, { ok: false, error: 'Demasiados intentos. Espera diez minutos.' }); return; }
-    for (const key of [from, 'pide']) fails.set(key, [...recent(key), now()]);
-    relay(tablet, request, response);
-  }
 
   /** Pasa una petición a la tablet y devuelve lo que conteste, trozo a trozo. */
   function relay(tablet, request, response, body, onStatus) {
@@ -65,24 +56,26 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
     request.on('end', () => { if (tablet.live.has(id) && tablet.ws.readyState === 1) tablet.ws.send(pack(T.END, id)); });
   }
 
-  function enroll(request, response) {
-    const from = origin(request);
-    if (recent(from).length >= 8 || recent('*').length >= 60) { say(response, 429, { ok: false, error: 'Demasiados intentos. Espera diez minutos.' }); request.resume(); return; }
-    const parts = []; let size = 0;
-    request.on('data', (chunk) => { size += chunk.length; if (size <= 4096) parts.push(chunk); });
+  /** La puerta: lo que diga la tablet sobre esa cara. Aquí solo se frena a quien insiste demasiado. */
+  function face(request, response) {
+    const from = origin(request), parts = []; let size = 0;
+    request.on('data', (chunk) => { size += chunk.length; if (size <= MAX_FACE) parts.push(chunk); });
     request.on('end', () => {
-      const wrong = () => { for (const key of [from, '*']) fails.set(key, [...recent(key), now()]); };
       let input = null;
-      try { input = size <= 4096 ? JSON.parse(Buffer.concat(parts).toString('utf8')) : null; } catch { input = null; }
-      const code = String(input?.codigo ?? '').replace(/\D/g, '');
-      if (code.length !== 6) { wrong(); say(response, 422, { ok: false, error: 'El código tiene seis números.' }); return; }
+      try { input = size <= MAX_FACE ? JSON.parse(Buffer.concat(parts).toString('utf8')) : null; } catch { input = null; }
+      if (!input || typeof input !== 'object' || !['empieza', 'entra', 'nueva', 'espera'].includes(input.paso)) { say(response, 422, { ok: false, error: 'Petición no válida.' }); return; }
       const [canal, tablet] = home();
       if (!tablet) { say(response, 503, { ok: false, error: 'La tablet no está en línea.' }); return; }
-      const body = Buffer.from(JSON.stringify({ codigo: code, llave: String(input.llave ?? ''), aparato: String(request.headers['user-agent'] ?? '').slice(0, 300) }));
+      const waits = input.paso === 'espera' || input.paso === 'empieza', mine = `${waits ? 'mira' : 'cara'} ${from}`, all = waits ? 'mira' : 'cara';
+      if (recent(mine).length >= (waits ? 400 : 12) || recent(all).length >= (waits ? 4000 : 60)) { say(response, 429, { ok: false, error: 'Demasiados intentos. Espera diez minutos.' }); return; }
+      for (const key of [mine, all]) tries.set(key, [...recent(key), now()]);
+      const body = Buffer.from(JSON.stringify({ ...input, aparato: String(request.headers['user-agent'] ?? '').slice(0, 300) }));
       relay(tablet, request, response, body, (status) => {
-        if (status !== 200) { wrong(); return; }
-        // La primera tablet que da de alta un teléfono se queda con la dirección: desde ahí no entra ninguna otra.
-        if (!owner) { owner = canal; try { mkdirSync(dirname(ownerPath), { recursive: true }); writeFileSync(ownerPath, JSON.stringify({ canal }), { mode: 0o600 }); } catch (error) { console.error('No se pudo guardar la dueña', error.message); } for (const [other, item] of tablets) if (other !== canal) item.ws.terminate(); }
+        // La primera tablet que deja entrar un teléfono se queda con la dirección: desde ahí no entra ninguna otra.
+        if (status !== 201 || owner) return;
+        owner = canal;
+        try { mkdirSync(dirname(ownerPath), { recursive: true }); writeFileSync(ownerPath, JSON.stringify({ canal }), { mode: 0o600 }); } catch (error) { console.error('No se pudo guardar la dueña', error.message); }
+        for (const [other, item] of tablets) if (other !== canal) item.ws.terminate();
       });
     });
   }
@@ -94,8 +87,7 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
     if (file) { send(response, 200, file.type, file.body, { 'cache-control': 'public, max-age=300' }); return; }
     if (path === '/robots.txt') { send(response, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n'); return; }
     if (path === '/enlace/salud') { say(response, 200, { ok: true }); return; }
-    if (path === '/enlace/alta') { if (request.method === 'POST') enroll(request, response); else say(response, 405, { ok: false }); return; }
-    if (path === '/enlace/pide') { if (request.method === 'POST') call(request, response); else say(response, 405, { ok: false }); return; }
+    if (path === '/enlace/cara') { if (request.method === 'POST') face(request, response); else say(response, 405, { ok: false }); return; }
     const cookie = cookieDe(request.headers.cookie);
     if (!cookie) { request.resume(); door(request, response); return; }
     const tablet = tablets.get(cookie.canal);

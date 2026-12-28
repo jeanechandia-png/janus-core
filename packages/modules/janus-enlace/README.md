@@ -14,12 +14,12 @@ teléfono ──https──▶ relevo (hosting con Node.js) ◀──conexión s
 | `scripts/enlace-paquete.mjs` | aquí | junta el paquete que se sube al hosting |
 
 ## Quién entra
-1. En el teléfono: abrir la dirección → Compartir (en iOS 27, dentro de las tres rayitas de la barra) → Añadir a pantalla de inicio → abrir el icono.
-2. El código sale solo en la tablet (seis números; 10 minutos; una vez; cinco fallos lo anulan). Solo se enseña en el propio aparato y con el Founder dentro (`apps/pwa/phone-code.js`). También está en ☰ → Conexiones → **Mi teléfono**.
-3. Escribirlo en el teléfono y activar Face ID.
-4. Quitar: ☰ → Conexiones → Mi teléfono, escribiendo `QUITAR`. El acceso se corta al momento.
+1. En el teléfono: abrir la dirección y tocar **Entrar con mi cara** (Face ID). Sin códigos.
+2. Solo la primera vez, la tablet pregunta «¿Eres tú?» con el mismo dibujo que enseña el teléfono: tocar **Sí, soy yo** (`apps/pwa/phone-entry.js`). Hace falta porque el Face ID demuestra que es el dueño de ese teléfono, no que ese teléfono sea el de la casa. La pregunta caduca a los tres minutos y solo se contesta en la tablet, con el Founder dentro.
+3. Desde ahí basta la cara, también desde el icono; con la sesión puesta ni siquiera se pregunta.
+4. Quitar: ☰ → Conexiones → Mi teléfono, escribiendo `QUITAR`. El acceso se corta al momento y las caras se olvidan.
 
-La llave privada del teléfono y la de la tablet nunca salen de cada aparato. Mientras la dirección no tenga dueña, el alta solo funciona con una única tablet conectada. La primera tablet que da de alta un teléfono se queda con la dirección; ninguna otra puede ocuparla (`~/.janus-enlace/<dirección>.json` en el hosting).
+La llave privada del teléfono y la de la tablet nunca salen de cada aparato. Mientras la dirección no tenga dueña, la entrada solo funciona con una única tablet conectada. La primera tablet que da de alta un teléfono se queda con la dirección; ninguna otra puede ocuparla (`~/.janus-enlace/<dirección>.json` en el hosting).
 
 ## Límite que hay que conocer
 El tráfico va cifrado con https hasta el hosting y desde el hosting hasta la tablet. Dentro del propio hosting pasa sin cifrar, como en cualquier web alojada: no es cifrado de extremo a extremo.
