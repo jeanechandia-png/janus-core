@@ -8,9 +8,11 @@ const PANTALLAS = [['telefono', 390, 844, true], ['telefono-tumbado', 844, 390, 
 /** Colores de la cara y del entorno, leídos del propio lienzo. */
 const mide = (p, sel) => p.evaluate((s) => {
   const el = document.querySelector(s + ' .jh3'), c = el && el.querySelector('canvas'); if (!c || c.width < 60) return null;
-  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let luz = 0, rojo = 0, tot = 0, hash = 0;
-  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; tot++; const r = d[i], g = d[i + 1], b = d[i + 2]; if (r > 235 && g > 215 && b < 200) luz++; if (r > 225 && g > 75 && g < 150 && b < 80) rojo++; if (i % 1012 === 0) hash = (hash * 31 + r + g + b) | 0; }
-  return { w: c.width, tot, luz, rojo, hash, g: el.dataset.g, yaw: JanusHead(), aura: !!el.querySelector('.jh3-aura') };
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let luz = 0, rojo = 0, tot = 0, hash = 0, sx = 0, sy = 0, sxx = 0, syy = 0, y3 = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; tot++; const r = d[i], g = d[i + 1], b = d[i + 2]; if (r > 235 && g > 215 && b < 200) { const n = i / 4, x = n % c.width / c.width, y = (n / c.width | 0) / c.width; luz++; sx += x; sy += y; sxx += x * x; syy += y * y; y3 += y * y * y; } if (r > 225 && g > 75 && g < 150 && b < 80) rojo++; if (i % 1012 === 0) hash = (hash * 31 + r + g + b) | 0; }
+  // La forma de lo encendido (cantidad, ancho, alto y reparto arriba/abajo), sin que cuente dónde está la cabeza.
+  const k = luz || 1, mx = sx / k, my = sy / k, dx = Math.sqrt(sxx / k - mx * mx), dy = Math.sqrt(syy / k - my * my), forma = [luz / tot, dx, dy, (y3 / k - 3 * my * dy * dy - my * my * my) / (dy * dy * dy || 1) / 10].map((v) => +v.toFixed(4));
+  return { w: c.width, tot, luz, rojo, hash, forma, g: el.dataset.g, yaw: JanusHead(), aura: !!el.querySelector('.jh3-aura') };
 }, sel);
 (async () => {
   const br = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -25,8 +27,9 @@ const mide = (p, sel) => p.evaluate((s) => {
     ok(await p.evaluate(() => ![window.Janus3D, window.JanusNexo3D, window.JanusCreatures3D, window.JanusStage3D, window.JanusCreatureSlot, window.Companion].some(Boolean) && !document.querySelector('[data-3d],[data-go="companero"]')), t('ni otros robots ni criaturas'));
     await p.locator('#view .avopen .btn').click(); await p.locator('.av-win .avchip').first().waitFor();
     ok(await p.evaluate(() => { const v = document.querySelector('.av-win'); return v.scrollWidth <= v.clientWidth + 1 && !v.querySelector('input[type=file]') && v.querySelectorAll('[data-act="voiceSet"]').length === 2; }), t('la ventana no se desplaza de lado, ofrece las dos voces y ningún otro personaje'));
-    const seen = new Set(); let previa = -1; for (const m of ['contento', 'triste', 'enojado', 'sorprendido', 'pensativo']) { await p.locator('.av-win [data-arg="' + m + '"]').click(); let x; for (let i = 0; i < 24; i++) { await p.waitForTimeout(i ? 250 : 700); x = await mide(p, '.av-win'); if (x.g === m && x.luz !== previa) break; } previa = x.luz; seen.add(x.luz); /* se mide cuando el gesto ya está dibujado, tarde lo que tarde el equipo */ ok(x.rojo < Math.max(12, x.tot / 1000) && x.g === m, /* sombras de bronce: menos del 0,1 %; la explosión pasa del 4 % */ t(m + ': ' + JSON.stringify(x))); }
-    ok(seen.size === 5, t('cada emoción cambia la cara'));
+    const caras = []; let previa = 0; for (const m of ['contento', 'triste', 'enojado', 'sorprendido', 'pensativo']) { await p.locator('.av-win [data-arg="' + m + '"]').click(); let x; for (let i = 0; i < 24; i++) { await p.waitForTimeout(i ? 250 : 700); x = await mide(p, '.av-win'); if (x.g === m && x.hash !== previa) break; } previa = x.hash; caras.push([m, x.forma]); /* se mide cuando el gesto ya está dibujado, tarde lo que tarde el equipo */ ok(x.rojo < Math.max(12, x.tot / 1000) && x.g === m, /* sombras de bronce: menos del 0,1 %; la explosión pasa del 4 % */ t(m + ': ' + JSON.stringify(x))); }
+    const pares = caras.flatMap(([a, f], i) => caras.slice(i + 1).map(([b, g]) => [a + '/' + b, +Math.max(...f.map((v, j) => Math.abs(v - g[j]))).toFixed(4)])).sort((a, b) => a[1] - b[1]);
+    ok(caras.length === 5 && pares[0][1] > .001, t('cada emoción cambia la cara; las dos más parecidas: ' + pares[0]));
     await p.evaluate(() => { const v = window.JanusGiro = { max: 0 }; setInterval(() => { v.max = Math.max(v.max, Math.abs(JanusHead())); }, 16); });
     await p.locator('.av-win [data-arg="explosion"]').click(); await p.evaluate(() => JanusActivity.head.mood('explosion', 900000)); await p.locator('.av-win .jh3-aura').waitFor(); const giro = []; for (let i = 0; i < 60 && (i < 8 || Math.abs(giro.at(-1)) > 25); i++) { await p.waitForTimeout(250); giro.push(Math.round(await p.evaluate(() => JanusHead()))); }
     const tope = await p.evaluate(() => Math.round(JanusGiro.max)); ok(tope > 120, t('la explosión empieza con una vuelta entera ' + tope + ' ' + giro.join()));

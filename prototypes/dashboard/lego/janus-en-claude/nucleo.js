@@ -4,8 +4,14 @@
  * (con su permiso, desde sus conectores) y Claude para conversar, resumir y buscar en Internet.
  * Va el primero: el resto del dashboard pide sus datos a /api/… y aquí se contesta desde esas fuentes.
  * Nada privado se escribe en la página; lo leído queda en este aparato. Lo que solo sabe la tablet se dice, no se inventa. */
+// El iPhone puede vaciar o negar el almacén con la página abierta: lo escrito vive también en memoria. Sin esto, Hablar y Sala desaparecían (foto de Jean, 28-12-2026).
 const safeStore = (name) => {
-  try { const s = window[name]; s.setItem('janus.prueba', '1'); s.removeItem('janus.prueba'); return s; } catch (_) { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; }
+  const m = new Map(), s = () => window[name];
+  return {
+    getItem: (k) => { let v = null; try { v = s().getItem(k); } catch (_) { /* negado: queda la memoria */ } return v == null ? (m.has(k) ? m.get(k) : null) : v; },
+    setItem: (k, v) => { m.set(k, String(v)); try { s().setItem(k, String(v)); } catch (_) { /* negado o lleno */ } },
+    removeItem: (k) => { m.delete(k); try { s().removeItem(k); } catch (_) { /* negado */ } },
+  };
 };
 const localStorage = safeStore('localStorage'), sessionStorage = safeStore('sessionStorage');
 (() => { const m = document.createElement('meta'); m.name = 'janus-runtime'; m.content = 'core'; document.head.appendChild(m); sessionStorage.setItem('janus.founder.session', 'en-claude'); document.documentElement.dataset.enClaude = '1'; })();

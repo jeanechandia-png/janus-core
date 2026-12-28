@@ -3,9 +3,13 @@
  * En el teléfono, cada botón abre su propia pantalla completa y solo habla de su tema; «Más» también es una pantalla,
  * con todos los botones en relieve y las dos versiones: Opción A (negro y oro) y Opción B (fondo claro).
  * El título de cada pantalla dice lo mismo que el botón que la abre, en cualquier aparato. */
+const PANT_ABRE = hhmm();
 Object.assign(PANT, {
   /** ¿Cada pestaña ocupa la pantalla entera y habla solo de su tema? Sí, en teléfono, tablet y computador (Jean, 27-12-2026). */
   una: () => true,
+  /** Sin mensajes, la conversación la abre Janus: la portada es SIEMPRE la aprobada, nunca otra distribución (Jean, 28-12-2026). No se guarda ni se manda a nadie. */
+  apertura: () => jaMsg({ who: 'ja', at: PANT_ABRE, via: 'Janus', t: PANT.dia() }),
+  dia: () => dayGreeting() + (document.documentElement.lang === 'nl' ? ' Zeg het maar.' : ' Te escucho.'),
   rotulo: (simbolo, texto) => simbolo + '<span>' + texto + '</span>',
   aprobar: 'Aprobar', // una palabra (Jean, 27-12-2026)
   /** [id, icono, título] de una pantalla. */

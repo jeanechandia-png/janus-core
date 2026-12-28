@@ -4,6 +4,8 @@
   /* ---- Portada: Janus grande, el chat ancho y el clima en una tarjeta pequeña junto a la cabecera ---- */
   .jh-shell{--bw:clamp(min(104px,(100vw - 104px)/8),9.7vw,150px)}
   .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+  /* El clima ocupa su sitio desde el primer momento: nunca una rendija con «…» (Jean, 28-12-2026). */
+  .jh-shell .jh-card[data-home-card="clima"]{min-width:var(--wx,clamp(240px,26vw,340px))}.jh-shell .jh-card[data-home-card="clima"] .jh-empty{margin:0;text-align:center;font-size:15px}
   .jh-shell>.jh-header.jh-header{grid-column:1;grid-row:1}
   .jh-shell.jh-shell>.jh-cards.jh-cards.jh-cards{grid-column:2;grid-row:1;display:flex;align-self:stretch}
   .jh-shell>.jh-hero{grid-column:1/-1;grid-row:2}.jh-shell>.jh-nav.jh-nav{grid-column:1/-1;grid-row:3;grid-template-columns:repeat(8,var(--bw))!important;justify-content:center}
@@ -136,6 +138,7 @@
   .jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.b3d.b3d:not(.off){font-size:14px;padding-inline:2px}
 }
 @media (min-width:47.51em) and (max-width:1000px) and (min-height:31.26em) and (min-aspect-ratio:1/1){
+  .jh-shell{--wx:136px}
   .jh-shell.jh-shell{grid-template-columns:minmax(0,1fr) 150px}.jh-shell .jh-header.jh-header{min-width:0;gap:6px;flex-wrap:nowrap}
   .jh-shell .jh-header .jh-logo.jh-logo{width:46px;height:46px;inline-size:46px;block-size:46px}.jh-shell .jh-brand .jh-wordmark{width:78px}.jh-shell .jh-brand time{font-size:15px}
   .jh-shell .jh-header>.jh-alerts.jh-alerts{flex:1 1 0;min-width:0;gap:7px}.jh-shell.jh-shell .jh-header>.jh-alerts>.jh-cta.b3d:not(.off){min-width:0;width:auto;flex:1 1 0;padding-inline:2px;font-size:12.5px}
@@ -178,6 +181,7 @@
 }
 /* Teléfono estrecho tumbado: lo mismo, con la cabecera y el clima más recogidos. */
 @media (min-width:37.5em) and (max-width:47.5em) and (max-height:31.25em){
+  .jh-shell{--wx:200px}
   .jh-shell.jh-shell.jh-shell>.jh-header.jh-header{gap:6px;padding-inline:6px}.jh-shell .jh-header .jh-logo.jh-logo{width:28px;height:28px;inline-size:28px;block-size:28px}.jh-shell .jh-brand .jh-wordmark{width:58px}.jh-shell .jh-brand time{font-size:11px}
   .jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts{gap:5px}.jh-shell .jh-header>.janus-language-switch.janus-language-switch{display:flex;flex-direction:column;gap:3px;width:auto}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button::after{inset:-1px -9px}.jh-shell .janus-language-switch .janus-language-button.janus-language-button.janus-language-button{inline-size:25px;block-size:25px;width:25px;height:25px}
   .jh-shell .jh-card[data-home-card="clima"].jh-card.jh-card .jh-card-body{padding:0 6px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next{gap:5px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next img{width:13px;height:13px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next :is(small,b){font-size:10.5px}
