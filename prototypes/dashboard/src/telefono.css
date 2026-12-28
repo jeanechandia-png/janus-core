@@ -7,7 +7,8 @@
   /* Con aviso de viento sobran las ráfagas de ahora: el aviso ya lo dice, y nada se encima. */
   .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-air.wx-air>span:nth-last-child(2){display:none}
   /* Lo que no cabe entero junto al aviso baja de renglón y no se ve: nunca una palabra a medias. */
-  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now.wx-now{right:auto;width:calc(100% - 310px);min-width:26px;max-width:none;display:block;overflow:hidden}
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now.wx-now{right:auto;width:calc(100% - 205px);min-width:26px;max-width:none;display:block;overflow:hidden}
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind.largo) .wx-now.wx-now.wx-now{width:calc(100% - 310px)}
   .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now :is(strong,p){display:inline-block;margin:0;height:30px;line-height:30px;vertical-align:top}
   .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p{margin-inline-start:7px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p b{line-height:30px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p small{display:none}
 }

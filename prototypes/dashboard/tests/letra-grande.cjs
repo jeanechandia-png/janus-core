@@ -10,13 +10,13 @@ const MODOS = {
   zoom: (h) => h.replace(/var\(--pt-letra,100%\)/g, 'calc(1.25*var(--pt-letra,100%))'), // multiplica lo que pida la página
   forzado: (h) => h.replace('</head>', '<style>html.html,html body.body,html .stage.stage.stage.stage,html .stage.stage.stage.stage *,html #pt-patron#pt-patron{text-size-adjust:125%!important}</style></head>').replace('<html', '<html class="html"').replace('<body', '<body class="body"'), // no deja corregirla
 };
-const mide = () => {
+const mide = () => { // el dato del clima que baja de renglón queda recortado entero: no se ve, no cuenta
   const mal = [], vis = (e) => e.offsetParent && !e.closest('.jh-more:not([open]) .jh-more-list') && getComputedStyle(e).visibility !== 'hidden', cajas = [];
   for (const b of document.querySelectorAll('.jh-shell button,.jh-shell summary,.jh-last,#view .btn,#view .back')) {
     if (!vis(b)) continue; const c = b.getBoundingClientRect(), w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
     while (w.nextNode()) { const n = w.currentNode; if (!n.data.trim() || n.parentElement.closest('.jh-badge,[aria-hidden]')) continue; const g = document.createRange(); g.selectNodeContents(n); const a = g.getBoundingClientRect(); if (a.width > 1 && (a.left < c.left + 1 || a.right > c.right - 1 || a.bottom > c.bottom + 1 || a.top < c.top - 1)) mal.push('«' + n.data.trim() + '» se sale'); }
   }
-  for (const t of document.querySelectorAll('.jh-wx small,.jh-wx b,.jh-wx strong,.jh-wind,[data-founder-welcome],.jh-voz,.jh-brand time')) if (vis(t) && t.getBoundingClientRect().width > 1) cajas.push([t.textContent.trim().slice(0, 18), t.getBoundingClientRect(), t]);
+  for (const t of document.querySelectorAll('.jh-wx small,.jh-wx b,.jh-wx strong,.jh-wind,[data-founder-welcome],.jh-voz,.jh-brand time')) if (vis(t) && t.getBoundingClientRect().width > 1 && !(t.closest('.wx-now') && t.getBoundingClientRect().top >= t.closest('.wx-now').getBoundingClientRect().bottom - 1)) cajas.push([t.textContent.trim().slice(0, 18), t.getBoundingClientRect(), t]);
   cajas.forEach(([n, a, e], i) => { const h = e.closest('.jh-card,.jh-hero,.jh-header').getBoundingClientRect(); if (a.right > h.right - 4 || a.left < h.left + 4 || a.bottom > h.bottom) mal.push('«' + n + '» toca el borde'); cajas.slice(i + 1).forEach(([m, c, f]) => { if (!e.contains(f) && !f.contains(e) && a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 3 && c.top < a.bottom - 3) mal.push('«' + n + '» sobre «' + m + '»'); }); });
   return [...new Set(mal)];
 };
