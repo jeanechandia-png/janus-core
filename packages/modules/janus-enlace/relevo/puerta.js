@@ -28,6 +28,7 @@ if (!$('entrar')) {
   if (installed || !phone) void ask();
   else { $('pasos').innerHTML = [...steps(), 'Abre <strong>JANUS</strong> desde su icono'].map((text, i) => `<li><b>${i + 1}</b><span>${text}</span></li>`).join(''); only('instalar'); }
   $('codigo').oninput = (event) => {
+    $('aviso').textContent = '';
     const digits = event.target.value.replace(/\D/g, '').slice(0, 6);
     event.target.value = [digits.slice(0, 3), digits.slice(3)].filter(Boolean).join(' ');
   };
