@@ -128,10 +128,11 @@ function windAhead(M) {
   out.forEach((w) => { w.bad = w.peak >= s.tentBad; });
   return out;
 }
-/** «ahora – 19:00», «mañana 14:00 – 19:00», «vie 26 02:00 – 05:00». */
-function windWhen(M, w) {
+/** «ahora – 19:00», «mañana 14:00 – 19:00», «vie 26 02:00 – 05:00». `corto`: solo cuándo empieza. */
+function windWhen(M, w, corto) {
   const day = (i) => { const d = Math.floor(i / 24) - M.nowDay; return d <= 0 ? ft('hoy') : d === 1 ? ft('mañana') : dateLabel(M.raw.today + Math.floor(i / 24)).split(' ').slice(0, 2).join(' ').toLowerCase(); }, h = (i) => pad2(i % 24) + ':00', next = Math.floor((w.b - 1) / 24) !== Math.floor(w.a / 24);
-  return (w.a <= M.raw.nowIdx ? ft('ahora') : day(w.a) + ' ' + h(w.a)) + ' – ' + (next ? day(w.b) + ' ' : '') + h(w.b);
+  const empieza = w.a <= M.raw.nowIdx ? ft('ahora') : day(w.a) + ' ' + h(w.a); if (corto) return empieza;
+  return empieza + ' – ' + (next ? day(w.b) + ' ' : '') + h(w.b);
 }
 /** Tarjeta de la portada: lo necesario de un vistazo. Tocarla abre el detalle completo. */
 function wxHome(M) {
@@ -145,7 +146,7 @@ function wxHome(M) {
   return '<div class="jh-wx"><div class="wx-now"><img src="' + wxImg(e.k) + '" alt=""><strong>' + e.t + '°</strong><p><b>' + esc(ft(WX_TXT[e.k] || '')) + '</b><small>' + esc(ft('Sensación')) + ' ' + e.feel + '° · ' + esc(M.place) + '</small></p></div>' +
     '<div class="wx-next">' + parts + '</div>' +
     '<p class="wx-air"><span>' + esc(ft('Viento')) + ' <b>' + e.w + (PANT.una() && (!isPhone() || tumbado()) ? ' km/h</b></span>' : '</b></span><span>' + esc(ft('Rachas')) + ' <b>' + gust + ' km/h</b></span>') + '<span><i>' + esc(ft('Lluvia')) + '</i> <b>' + soon + '%</b></span></p>' +
-    (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + '" role="status">⛺ ' + esc(ft('Hasta')) + ' ' + wind.peak + ' km/h · ' + esc(windWhen(M, wind)) + '</p>' : '') + (wxAge() && (!wind || PANT.una()) ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
+    (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + (PANT.una() && windWhen(M, wind, true).length > 6 ? ' largo' : '') + '" role="status">⛺ ' + (PANT.una() && isPhone() && !tumbado() ? '' : esc(ft('Hasta')) + ' ') + wind.peak + ' km/h · ' + esc(windWhen(M, wind, PANT.una() && isPhone() && !tumbado())) + '</p>' : '') + (wxAge() && (!wind || PANT.una()) ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
 }
 /** La ubicación se toma sola. Si Jean eligió una ciudad a mano, manda la suya. */
 function wxLocate() {

@@ -187,6 +187,7 @@ jobs:
           node build.cjs --claude
           node tests/e2e-en-claude.cjs
           node tests/tableta.cjs
+          node tests/telefono.cjs
           node tests/una-vista.cjs 390x760 844x390 1280x740
           node tests/una-vista.cjs 430x860 740x360 800x1180
           node tests/una-vista.cjs 360x640 1138x640 1920x1000

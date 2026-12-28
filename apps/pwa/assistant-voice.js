@@ -129,7 +129,7 @@ export function mountAssistantVoiceControls(host, { ownVoices = null } = {}) {
       window.JanusAssistantVoice.ready = ready; document.dispatchEvent(new CustomEvent('janus:voice-ready'));
     } catch { /* sin red: se comprueba en la próxima entrada */ }
   };
-  document.addEventListener('janus:founder-session-changed', check); void check();
+  document.addEventListener('janus:founder-session-changed', () => { refresh(); void check(); }); void check(); // la sesión llega después de pintar el menú: la voz aparece en cuanto entra
   // Una voz propia puede ponerse o quitarse hablando con Janus o en su pantalla.
   document.addEventListener('janus:own-voices-changed', check); addEventListener('janus:core-answer', () => setTimeout(check, 400)); addEventListener('janus:voice-profile', () => { if (Object.keys(own).length) void check(); });
   refresh();
