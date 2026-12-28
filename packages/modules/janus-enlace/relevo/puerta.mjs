@@ -10,7 +10,7 @@ button{width:100%;min-height:58px;border:0;border-radius:18px;color:#fff;font-fa
 .plain{background:none;box-shadow:none;min-height:44px;color:#c4d5ff;font-weight:500;font-size:17px}[role=status]{min-height:1.45em;color:#ffd98a}</style></head><body><main><img src="/icons/janus-icon-180.png" alt=""><h1>JANUS</h1>${body}</main>${script}</body></html>`;
 
 export const puerta = page(`
-<section id="instalar" hidden style="display:grid;gap:16px;width:100%"><p>Ponlo en tu teléfono:</p><ol id="pasos"></ol></section>
+<section id="instalar" hidden style="display:grid;gap:16px;width:100%"><p>Ponlo en tu teléfono:</p><ol id="pasos"></ol><button type="button" id="aqui">Entrar ahora, sin icono</button></section>
 <section id="espera" hidden><p>La tablet todavía no está conectada. Déjala encendida y con internet.</p></section>
 <form id="entrar" hidden><label for="codigo">Mira la tablet: ahí sale un código. Escríbelo aquí.</label><input id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" required><button type="submit">Entrar</button></form>
 <section id="cara" hidden style="display:grid;gap:14px;width:100%"><p>Listo. Ahora protégelo con tu cara.</p><button type="button" id="faceid">Activar Face ID</button><button type="button" class="plain" id="luego">Ahora no</button></section>
