@@ -159,3 +159,12 @@ Después: dashboard A/B → ☰ → «Gestos con la mano» y conceder la cámara
 Dilo o escríbelo en la dashboard: «recuérdame mañana a las 9 llamar al gestor», «recuérdame cada lunes a las 10 enviar el informe», «recuérdanos a Kendra y a mí el sábado a las 11 ir a la piscina», «¿qué recordatorios tengo?». También en ☰ → «Recordatorios».
 
 Para recibirlos con la app cerrada: ☰ → «Recordatorios» → «Activar avisos con la app cerrada», acepta las notificaciones y comprueba que llega el aviso de prueba. JANUS tiene que seguir en marcha en Termux y la tablet necesita internet para la notificación; con la app abierta el aviso sale en pantalla.
+
+## Usarlo desde el teléfono (28 diciembre)
+La dirección es `https://janus.infinityseed.group` y habla con esta tablet, que debe estar encendida y con internet.
+
+1. En el iPhone, abrir la dirección → Compartir (en iOS 27, dentro de las tres rayitas de la barra) → Añadir a pantalla de inicio → abrir el icono.
+2. El código sale solo en la pantalla de la tablet: escribirlo en el teléfono.
+3. Activar Face ID. Solo se hace una vez.
+
+Para quitar los teléfonos: ☰ → Conexiones → Mi teléfono, escribiendo `QUITAR`. Para apagar la conexión: `JANUS_ENLACE_URL=off` en `janus.env`. Detalles: `packages/modules/janus-enlace/README.md`.

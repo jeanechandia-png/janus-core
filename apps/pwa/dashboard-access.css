@@ -203,6 +203,10 @@
 .janus-eco-form input{box-sizing:border-box;inline-size:100%;min-block-size:50px;padding:10px 12px;border-radius:12px;border:1px solid #8f9fca;background:#0c1220;color:#fff;color-scheme:dark;font:600 18px/1.3 Inter,system-ui,sans-serif}
 .janus-eco-note{flex:1 1 100%;margin:0;color:#ffe6ad;overflow-wrap:anywhere}
 .janus-eco-note:empty{display:none}
+.janus-phone-code{border:2px solid #c99a3c!important;border-radius:24px!important;color:#fff;box-shadow:0 24px 60px #000c}.janus-phone-code::backdrop{background:#000a}
+.janus-phone-code[open]{inline-size:min(520px,94vw);align-items:center;gap:16px;text-align:center}
+.janus-phone-code h2{flex:none}.janus-phone-code p{margin:0}.janus-phone-code button{inline-size:100%}
+.janus-phone-code output{font:800 clamp(52px,14vw,84px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:#fff}
 .janus-eco-body>.janus-agenda-hint{margin:14px 2px 0;font-size:16px;opacity:1;color:#e9e2d3}
 @media(max-width:520px){.janus-eco-dialog{padding:14px!important}.janus-eco-act{inline-size:100%}.janus-eco-act>*{flex:1 1 auto}}
 /* Voces propias: cada tema, una pantalla entera sin nada que desplazar. Marcos y esmalte de la portada aprobada (27-12-2026): A, grafito y oro; B, blanco y azul. */

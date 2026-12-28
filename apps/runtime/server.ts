@@ -1,3 +1,4 @@
+import WebSocket from 'ws';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -193,6 +194,7 @@ import {
   parsePasskeyOrigins,
   type FounderPasskeyRecord,
 } from '../../packages/security/src/founder-passkey.js';
+import { enlaceUrl, startEnlace } from '../../packages/modules/janus-enlace/src/agente.js';
 import {
   OperatorInviteError,
   assertInviteUsable,
@@ -595,7 +597,10 @@ const authorityCredentialStore: AuthorityCredentialStore = {
   upsert: (credential) => store.upsertAuthorityCredential(credential),
   revoke: (principalId, revokedAt) => store.revokeAuthorityCredential(principalId, revokedAt),
 };
-const authorityAuth = new LocalAuthorityAuthService(authorityCredentialStore);
+// Dirección propia de Janus (orden del Founder, 28-12-2026): su teléfono entra por https y la tablet decide. En casa no se abre ningún puerto.
+const enlaceAddress = dbPath === ':memory:' || dbPath === '' ? null : enlaceUrl(process.env);
+const enlace = enlaceAddress ? startEnlace({ connect: (url) => new WebSocket(url, { handshakeTimeout: 15_000, maxPayload: 4 * 1024 * 1024 }), url: enlaceAddress, port, statePath: join(dirname(dbPath), 'enlace.json'), log: (text) => console.log(`[enlace] ${text}`) }) : null;
+const authorityAuth = new LocalAuthorityAuthService(authorityCredentialStore, { founderDeviceKeys: () => enlace?.keys() ?? [] });
 const founderBiometricKeyStore: BiometricKeyStore = {
   get: (keyId) => store.getBiometricPublicKey(keyId) as BiometricKeyRegistration | null,
   list: (principalId, activeOnly) => (
@@ -617,13 +622,18 @@ function passkeyBootstrapOnDevice(request: IncomingMessage): boolean {
   const address = request.socket.remoteAddress ?? '';
   return (address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1') && !request.headers['x-forwarded-for'];
 }
+/** Un teléfono recién dado de alta con el código de la tablet puede crear su primera llave de Face ID en los 15 minutos siguientes. */
+function passkeyBootstrapOnPhone(request: IncomingMessage): boolean {
+  const device = enlace?.device(request);
+  return Boolean(device && enlace && Date.now() - Date.parse(device.createdAt) < 15 * 60_000 && process.env.JANUS_ALLOW_PASSKEY_BOOTSTRAP !== 'false');
+}
 const founderPasskey = founderPasskeyEnabled
   ? new FounderPasskeyService({
       get: (credentialId) => store.getFounderPasskey<FounderPasskeyRecord>(credentialId),
       list: (activeOnly) => store.listFounderPasskeys<FounderPasskeyRecord>(activeOnly),
       upsert: (record) => store.upsertFounderPasskey(record),
     }, {
-      origins: parsePasskeyOrigins(process.env.JANUS_PASSKEY_ORIGINS, port),
+      origins: parsePasskeyOrigins([process.env.JANUS_PASSKEY_ORIGINS, enlace?.origin].filter(Boolean).join(','), port),
       allowedActions: DEFAULT_AUTHORITY_POLICY.passkeyActions ?? [],
     })
   : null;
@@ -3384,6 +3394,7 @@ const ecosystem = new EcosystemRuntime({
   calendarConnected: (source) => { calendars.forget(source); void calendars.refresh(true).then(() => calendars.sync()); },
   storeToken: storeOwnerToken,
   mailReady: () => credentialConfigured('founder-mail'),
+  ...(enlace ? { phone: { address: new URL(enlace.origin).host, devices: () => enlace.devices(), code: () => enlace.code(), revoke: () => enlace.revoke() } } : {}),
   connectMail: (account, key, host) => mail.connect(account, key, host),
   connectSocial: (id, key, secret) => (id === 'meta' ? social.connectMeta(key) : social.connectThreads(key, secret)),
   authorize: authorizeFounderOrder,
@@ -4635,6 +4646,7 @@ function handleEvents(request: IncomingMessage, response: ServerResponse): void 
     connection: 'keep-alive',
     'x-accel-buffering': 'no',
   });
+  response.flushHeaders();
 
   const send = (event: unknown) => response.write(`data: ${JSON.stringify(event)}\n\n`);
   const replay = runId ? store.listEvents(runId) : hub.replay();
@@ -5530,19 +5542,26 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // El teléfono está pidiendo su código: solo se enseña en este aparato, nunca a quien llega por la dirección.
+  if (request.method === 'GET' && url.pathname === '/api/phone-code') {
+    try { requireFounderAuthority(request); json(response, 200, { ok: true, code: enlace && !enlace.device(request) ? enlace.requested() : null }); }
+    catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
   // ── Llave de acceso del CEO (passkey con Face ID del navegador) ──
   if (url.pathname.startsWith('/api/auth/passkey/')) {
     try {
       const session = requireFounderAuthority(request);
       if (request.method === 'GET' && url.pathname === '/api/auth/passkey/status') {
-        const status = founderPasskey?.status();
+        const phone = Boolean(enlace?.device(request)), status = founderPasskey?.status(phone ? enlace?.origin : undefined);
         json(response, 200, {
           ok: true,
           enabled: Boolean(founderPasskey),
           activePasskeys: status?.activePasskeys ?? 0,
           allowedActions: status?.allowedActions ?? [],
           // La primera llave solo se puede crear con el interruptor temporal encendido; las siguientes, con Face ID nativo.
-          canEnrollNow: Boolean(founderPasskey) && (status?.activePasskeys ?? 0) === 0 && (allowPasskeyBootstrap || passkeyBootstrapOnDevice(request)),
+          canEnrollNow: Boolean(founderPasskey) && (status?.activePasskeys ?? 0) === 0 && (allowPasskeyBootstrap || passkeyBootstrapOnDevice(request) || passkeyBootstrapOnPhone(request)),
         });
         return;
       }
@@ -5552,6 +5571,7 @@ const server = createServer(async (request, response) => {
       const origin = typeof originHeader === 'string' ? originHeader : '';
       const body = await readJson(request);
       const requireEnrollGate = () => {
+        if (passkeyBootstrapOnPhone(request) && founderPasskey.status(origin).activePasskeys === 0) return;
         if (founderPasskey.status().activePasskeys === 0) {
           if (!allowPasskeyBootstrap && !passkeyBootstrapOnDevice(request)) {
             throw new HttpRequestError(409, 'El alta de la primera llave de acceso está cerrada. Enciéndala temporalmente con JANUS_ALLOW_PASSKEY_BOOTSTRAP=true.');
@@ -5566,7 +5586,7 @@ const server = createServer(async (request, response) => {
         return;
       }
       if (url.pathname === '/api/auth/passkey/register/verify') {
-        if (founderPasskey.status().activePasskeys === 0 && !allowPasskeyBootstrap && !passkeyBootstrapOnDevice(request)) {
+        if (founderPasskey.status().activePasskeys === 0 && !allowPasskeyBootstrap && !passkeyBootstrapOnDevice(request) && !passkeyBootstrapOnPhone(request)) {
           throw new HttpRequestError(409, 'El alta de la primera llave de acceso está cerrada.');
         }
         const record = founderPasskey.verifyRegistration({ challengeId: body.challengeId, clientDataJSON: body.clientDataJSON, attestationObject: body.attestationObject });

@@ -141,7 +141,7 @@ function renderApprovedTabletHome(M, X) {
   const isB = skinNow() === 'b';
   const nl = (() => { try { return localStorage.getItem('janus.language.founder') === 'nl'; } catch (_) { return false; } })();
   const translations = {
-    'Ver detalle':'Details bekijken', 'Núcleo conectado':'Core verbonden', 'Comprobando conexión':'Verbinding controleren', 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.':'JANUS staat uit op deze tablet. Open de app Termux en kom terug.',
+    'Ver detalle':'Details bekijken', 'Núcleo conectado':'Core verbonden', 'Comprobando conexión':'Verbinding controleren', 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.':'JANUS staat uit op deze tablet. Open de app Termux en kom terug.', 'JANUS no responde. Comprueba que la tablet esté encendida.':'JANUS reageert niet. Controleer of de tablet aanstaat.',
     'Identificación necesaria':'Inloggen vereist', 'Vista previa':'Voorbeeld', 'Conversación con Janus':'Gesprek met Janus',
     'Hola. ¿En qué trabajamos hoy?':'Hallo. Waar werken we vandaag aan?', 'Janus está preparando la respuesta…':'Janus bereidt het antwoord voor…',
     'Identificarme':'Inloggen', 'Vincular este dispositivo':'Dit apparaat koppelen', 'Mensaje para Janus':'Bericht voor Janus',
@@ -170,7 +170,7 @@ function renderApprovedTabletHome(M, X) {
   const runtime = !!document.querySelector('meta[name="janus-runtime"]');
   const signed = runtime && session;
   const connected = typeof JanusGateway !== 'undefined' && JanusGateway.coreConnected();
-  const status = signed && connected ? 'Núcleo conectado' : runtime && !connected && typeof JanusGateway !== 'undefined' && JanusGateway.coreIssue() ? 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.' : runtime ? (session ? 'Comprobando conexión' : 'Identificación necesaria') : 'Vista previa';
+  const status = signed && connected ? 'Núcleo conectado' : runtime && !connected && typeof JanusGateway !== 'undefined' && JanusGateway.coreIssue() ? (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'JANUS está apagado en esta tablet. Abre la app Termux y vuelve aquí.' : 'JANUS no responde. Comprueba que la tablet esté encendida.') : runtime ? (session ? 'Comprobando conexión' : 'Identificación necesaria') : 'Vista previa';
   const P = projById(UI.pSel), msgs = chatsOf(P.id);
   const typing = UI.js === 'pensando' || UI.js === 'ejecutando';
   const thread = '<div id="thr" class="thr jh-thread" role="log" aria-label="' + tr("Conversación con Janus") + '">' +

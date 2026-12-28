@@ -1,0 +1,11 @@
+import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http';
+export declare const T: Readonly<{ REQ: 1; BODY: 2; END: 3; RES: 4; DATA: 5; FIN: 6; ABORT: 7 }>;
+export declare const TROZO: number;
+export declare const COOKIE: string;
+export declare function pack(type: number, id: number, content?: Buffer | string | object): Buffer;
+export declare function unpack(raw: Buffer | ArrayBuffer | Buffer[]): { type: number; id: number; body: Buffer } | null;
+export declare function slices(buffer: Buffer): Generator<Buffer>;
+export declare function reto(host: string, nonce: string): string;
+export declare function canalDe(huella: string): { canal: string };
+export declare function cruzan(headers: IncomingHttpHeaders | OutgoingHttpHeaders): Record<string, string | string[]>;
+export declare function cookieDe(header: string | string[] | undefined): { canal: string; token: string } | null;
