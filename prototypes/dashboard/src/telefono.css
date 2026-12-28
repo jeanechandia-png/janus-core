@@ -1,0 +1,19 @@
+/* Teléfono con el icono puesto: la portada empieza debajo de la hora y de la isla del iPhone, y el alto que sobra es de la tarjeta de la cabeza (Jean, 28-12-2026). Solo su portada, la que lleva la barra del chat: la de Kendra no cambia. */
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){
+  .jh-shell.jh-shell.jh-shell{padding-top:calc(env(safe-area-inset-top) + 9px)}
+  .jh-shell.jh-shell .jh-hero.jh-hero{max-height:none}
+  .jh-shell.jh-shell .jh-hero .jh-presence .jh-robot{width:min(95cqh,50cqw)}
+  .jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:clamp(20px,5.4vw,24px)}
+  /* Con aviso de viento sobran las ráfagas de ahora: el aviso ya lo dice, y nada se encima. */
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-air.wx-air>span:nth-last-child(2){display:none}
+  /* Lo que no cabe entero junto al aviso baja de renglón y no se ve: nunca una palabra a medias. */
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now.wx-now{right:auto;width:calc(100% - 310px);min-width:26px;max-width:none;display:block;overflow:hidden}
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now :is(strong,p){display:inline-block;margin:0;height:30px;line-height:30px;vertical-align:top}
+  .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p{margin-inline-start:7px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p b{line-height:30px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p small{display:none}
+}
+/* Teléfono estrecho: el nombre, «Mi equipo», las banderas y ☰ siguen en un solo renglón. */
+@media (max-width:25em) and (max-aspect-ratio:1/1){
+  .jh-shell.jh-shell .jh-header{column-gap:4px}.jh-shell .janus-language-switch.janus-language-switch{gap:5px}
+  .jh-shell .jh-brand .jh-logo{width:46px;height:46px}
+}
+@media (max-width:47.5em) and (max-aspect-ratio:1/1) and (max-height:720px){.jh-shell.jh-shell.jh-shell{padding-top:calc(env(safe-area-inset-top) + 7px)}.jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:18px}}

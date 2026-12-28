@@ -146,7 +146,7 @@ function wxHome(M) {
   return '<div class="jh-wx"><div class="wx-now"><img src="' + wxImg(e.k) + '" alt=""><strong>' + e.t + '°</strong><p><b>' + esc(ft(WX_TXT[e.k] || '')) + '</b><small>' + esc(ft('Sensación')) + ' ' + e.feel + '° · ' + esc(M.place) + '</small></p></div>' +
     '<div class="wx-next">' + parts + '</div>' +
     '<p class="wx-air"><span>' + esc(ft('Viento')) + ' <b>' + e.w + (PANT.una() && (!isPhone() || tumbado()) ? ' km/h</b></span>' : '</b></span><span>' + esc(ft('Rachas')) + ' <b>' + gust + ' km/h</b></span>') + '<span><i>' + esc(ft('Lluvia')) + '</i> <b>' + soon + '%</b></span></p>' +
-    (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + '" role="status">⛺ ' + esc(ft('Hasta')) + ' ' + wind.peak + ' km/h · ' + esc(windWhen(M, wind, isPhone() && !tumbado())) + '</p>' : '') + (wxAge() && (!wind || PANT.una()) ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
+    (wind ? '<p class="jh-wind' + (wind.bad ? ' bad' : '') + '" role="status">⛺ ' + esc(ft('Hasta')) + ' ' + wind.peak + ' km/h · ' + esc(windWhen(M, wind, PANT.una() && isPhone() && !tumbado())) + '</p>' : '') + (wxAge() && (!wind || PANT.una()) ? '<p class="jh-note">' + esc(wxAge()) + '</p>' : '') + '</div>';
 }
 /** La ubicación se toma sola. Si Jean eligió una ciudad a mano, manda la suya. */
 function wxLocate() {

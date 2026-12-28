@@ -96,7 +96,7 @@ let html = aparato('<!doctype html>\n<html lang="es">\n<head>\n<meta charset="ut
   'html,body{margin:0;height:100%;overflow:hidden;background:#07070a}\n*{box-sizing:border-box}\n' +
   '.stage{width:100vw;height:100vh;height:100dvh;overflow:hidden;position:relative}\n' +
   '@media (max-aspect-ratio:1/1){.stage{height:69.85vw;top:calc((100dvh - 69.85vw) / 2)}}\n' +
-  px2rem(css) + '\n' + tabletCss + '\n' + rd('src/ampliar.css') + '\n' + rd('src/portada.css') + (CLAUDE ? '\n' + rd('../../apps/pwa/language-buttons.css') + '\n' + rd('lego/janus-en-claude/janus-en-claude.css') : '') + (KENDRA ? '' : '\n' + rd('lego/janus-pantalla/janus-pantalla.css') + '\n' + rd('lego/janus-pantalla/tableta.css')) + (CLAUDE ? '\n' + rd('lego/janus-app/janus-app.css') : '') + '\n</style>\n</head>\n<body>\n' + body + '\n</body>\n</html>\n');
+  px2rem(css) + '\n' + tabletCss + '\n' + rd('src/ampliar.css') + '\n' + rd('src/portada.css') + (KENDRA ? '' : '\n' + rd('src/telefono.css')) + (CLAUDE ? '\n' + rd('../../apps/pwa/language-buttons.css') + '\n' + rd('lego/janus-en-claude/janus-en-claude.css') : '') + (KENDRA ? '' : '\n' + rd('lego/janus-pantalla/janus-pantalla.css') + '\n' + rd('lego/janus-pantalla/tableta.css')) + (CLAUDE ? '\n' + rd('lego/janus-app/janus-app.css') : '') + '\n</style>\n</head>\n<body>\n' + body + '\n</body>\n</html>\n');
 if (ASIS) { const i = html.indexOf('</style>'); html = CASA.estilo(html.slice(0, i)) + html.slice(i); }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, html);

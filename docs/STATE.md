@@ -1,3 +1,14 @@
+## 28-dic-2026 · Portada del teléfono en vertical
+
+**Orden Founder (28-dic):** «Si pongo el teléfono de forma lateral, se ve bien, pero así se ve terrible». «Eso de Jan y Melanie sale de ahí… Eso ya se ve en la configuración de las rayitas».
+**(a) Qué se cambió**
+- `prototypes/dashboard/src/telefono.css`: la portada empieza debajo de la hora y de la isla del iPhone; el alto que sobra es de la tarjeta de la cabeza; el aviso de viento no tapa el clima.
+- La voz (Melanie / Jean) sale de la portada del teléfono y se elige en ☰. En ☰ aparece en cuanto entra la sesión (`assistant-voice.js`; antes podía quedarse oculta). La tablet conserva sus dos botones.
+- La app de Kendra no lleva este archivo: queda igual.
+**(b) Verificado:** `tests/telefono.cjs`, nuevo y en CI: Janus real, márgenes del iPhone, día de viento, seis tamaños.
+**No comprobado:** el iPhone real de Jean.
+**Lección:** un diseño de teléfono se prueba con los márgenes del sistema y con el dato más largo, no solo con el tamaño de pantalla.
+
 ## 28-dic-2026 · Al teléfono se entra solo con la cara
 
 **Orden Founder (28-dic):** «A mí no me pidas códigos… es tan simple como reconocimiento facial». «Es para mí… la que tiene que tener estas complicaciones son dashboards de colaboradores, nunca la mía».
