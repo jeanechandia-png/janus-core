@@ -1,0 +1,21 @@
+{
+  "id": "janus-enlace",
+  "version": "1.0.0",
+  "kind": "capability-module",
+  "summary": "Dirección propia de Janus: el teléfono abre https://… y habla con el Janus de la tablet, sin abrir puertos en casa",
+  "entry": "src/agente.ts",
+  "dependencies": [],
+  "externalIo": "tablet: una conexión WebSocket saliente al relevo y peticiones a su propio 127.0.0.1; relevo: HTTP",
+  "network": true,
+  "secrets": true,
+  "dataClassification": "la llave privada de la tablet y los aparatos dados de alta viven solo en la tablet (enlace.json, 0600); el relevo no guarda datos",
+  "locales": ["es"],
+  "invariants": [
+    "La puerta está en la tablet: sin aparato dado de alta no se reenvía nada a Janus",
+    "El relevo solo publica la puerta y el icono; no guarda peticiones, respuestas ni claves",
+    "El código de alta se ve únicamente en la tablet, caduca en 10 minutos, vale una vez y muere a los 5 fallos",
+    "Toda petición reenviada lleva x-forwarded-for: nunca se confunde con alguien delante de la tablet",
+    "Quitar un aparato corta su acceso en la siguiente petición"
+  ],
+  "reuseNotes": "Otro producto: startEnlace({ url, port, statePath, connect }) en el equipo de casa y el paquete de scripts/enlace-paquete.mjs en un hosting con Node.js."
+}

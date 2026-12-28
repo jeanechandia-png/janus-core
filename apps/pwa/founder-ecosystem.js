@@ -14,6 +14,7 @@ const T = {
     say: 'Je kunt het Janus ook zeggen (in het Spaans): “en RutaGo cambia…”.', on: 'Verbonden', off: 'Niet verbonden', key: 'Plak hier de sleutel', connect: 'Verbinden', change: 'Sleutel wijzigen', more: 'Nog een toevoegen', where: 'Sleutel maken', again: 'Opnieuw verbinden', look: 'Zoeken… Kijk naar de tv en kies “Toestaan” met de afstandsbediening.', secret: 'De sleutel wordt gecontroleerd, alleen op dit apparaat bewaard en niet meer getoond.', live: 'LIVE', count: (n, all) => `${n} van ${all} online` },
 };
 const NL_LINKS = {
+  phone: ['Mijn telefoon', 'Deze zelfde Janus op je telefoon openen, via het pictogram.', 'Code tonen', { input: 'Typ QUITAR om de telefoons los te koppelen' }],
   mail: ['E-mail', 'Al je mailboxen bij elkaar, met je prioriteitenlijst. Alleen lezen: Janus kan niets versturen of verwijderen.', '', { account: 'E-mail', key: 'App-wachtwoord (16 letters)', host: 'IMAP-server (alleen als Janus erom vraagt)' }],
   voice: ['Stemmen', 'De officiële stem van Melanie en jouw gekloonde stem.'], github: ['GitHub', 'Wijzigingen bewaren in de code van elk product.'], hostinger: ['Hostinger', 'Publiceren op InfinitySeed Group, RutaGo, APG en JP CLIPRZ.'],
   vercel: ['Vercel', 'Publiceren op Infinity Business Assistant.'], model: ['Vrij gesprek', 'Alles kunnen vragen. Anthropic rekent per gebruik.'],
@@ -24,7 +25,7 @@ const NL_LINKS = {
   home: ['Huis', 'Lampen, verwarming, ventilator en camera’s van Smart Connect.', '', { key: 'Tuya-sleutel', account: 'Access ID (alleen met een Tuya-project)' }], tv: ['Samsung-tv', 'De tv, de soundbar en de ingang van de PlayStation.', 'Tv zoeken', { input: 'HDMI van de PlayStation, 1 tot 4 (als je het weet)', host: 'IP-adres van de tv (alleen als hij niet gevonden wordt)' }],
 };
 // Los mismos objetos 3D del resto de la dashboard.
-const LINK_ICON = { mail: 'mail', voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard', claude: 'brain', meta: 'users', threads: 'message-circle' };
+const LINK_ICON = { phone: 'smartphone', mail: 'mail', voice: 'mic', github: 'octopus', hostinger: 'globe', vercel: 'rocket', model: 'message-circle', google: 'calendar-days', iphone: 'smartphone', home: 'house', tv: 'clapperboard', claude: 'brain', meta: 'users', threads: 'message-circle' };
 const PRODUCT_ICON = { '🌐': 'globe', '🤖': 'bot', '🧠': 'brain', '📍': 'map-pin', '🚗': 'car', '✂': 'scissors', '⚖': 'scale' };
 const tr = () => T[currentLanguage('founder')] || T.es;
 

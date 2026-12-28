@@ -35,7 +35,7 @@ const JanusGateway = (() => {
       const base = new URL(window.location.origin);
       if (coreUrl && coreUrl !== base.origin) { coreReady = false; return false; }
       const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(9000) : undefined;
-      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'omit', signal });
+      const response = await window.fetch(base.origin + '/health', { cache: 'no-store', credentials: 'same-origin', signal });
       const health = await response.json();
       if (!response.ok || !health || health.ok !== true || health.service !== 'janus-runtime') {
         return lost('El servicio del origen no es JANUS CORE');

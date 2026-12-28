@@ -199,8 +199,10 @@ export class FounderPasskeyService {
     this.now = options.now ?? (() => new Date());
   }
 
-  status(): { activePasskeys: number; allowedActions: readonly string[]; origins: readonly string[] } {
-    return { activePasskeys: this.store.list(true).length, allowedActions: this.allowedActions, origins: this.origins };
+  /** Con `origin`, solo cuenta las llaves de esa dirección: la de la tablet no sirve en el teléfono. */
+  status(origin?: string): { activePasskeys: number; allowedActions: readonly string[]; origins: readonly string[] } {
+    const keys = this.store.list(true), host = origin && this.origins.includes(origin) ? new URL(origin).hostname : null;
+    return { activePasskeys: host ? keys.filter((item) => item.rpId === host).length : keys.length, allowedActions: this.allowedActions, origins: this.origins };
   }
 
   private rpIdFor(origin: string): string {

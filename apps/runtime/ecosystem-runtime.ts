@@ -15,7 +15,7 @@ import type { DefaultToolGateway } from '../../packages/gateways/src/tool-gatewa
  * El ecosistema del Founder dentro del Core: estado real, órdenes con su visto bueno, historial y conexiones.
  * Una sola vía para voz, texto y pantalla. Las claves entran una vez, se comprueban antes de guardarse y nunca se devuelven.
  */
-export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads' | 'mail' | 'claude';
+export type ConnectionId = 'voice' | 'github' | 'hostinger' | 'vercel' | 'model' | 'google' | 'iphone' | 'home' | 'tv' | 'meta' | 'threads' | 'mail' | 'claude' | 'phone';
 /** Un dato que pide la pantalla. `secret`: no se muestra al escribirlo. */
 export interface ConnectionField { name: 'key' | 'account' | 'host' | 'input'; label: string; secret?: boolean; optional?: boolean }
 export interface EcosystemChange { at: string; productId: string; from: string; to: string; published: boolean }
@@ -36,6 +36,8 @@ export interface EcosystemRuntimeOptions {
   calendarConnected: (source: CalendarSource) => void;
   storeToken: (service: string, token: string) => Promise<void>;
   mailReady?: () => boolean;
+  /** Dirección propia para el teléfono; sin ella la conexión no se enseña. */
+  phone?: { address: string; devices: () => ReadonlyArray<{ name: string; createdAt: string }>; code: () => { code: string; minutes: number } | null; revoke: () => number };
   /** Comprueba y guarda un buzón, solo para leer. */
   connectMail?: (account: string, key: string, host: string) => Promise<string>;
   /** Comprueba y guarda una red social. Devuelve lo que se dice en pantalla. */
@@ -50,6 +52,8 @@ interface OrderContext { runId: string; principal: AuthorityPrincipal; say: (tex
 
 const STATUS_FRESH_MS = 60_000;
 const CONNECTIONS: ReadonlyArray<{ id: ConnectionId; name: string; gives: string; where?: string; /** Una página de claves por proveedor. */ links?: ReadonlyArray<{ label: string; url: string }>; steps: string; fields?: readonly ConnectionField[]; action?: string; /** Admite varias cuentas. */ several?: boolean }> = [
+  { id: 'phone', name: 'Mi teléfono', gives: 'Abrir este mismo Janus en tu teléfono, desde su icono.', steps: 'En el teléfono abre la dirección, añádela a la pantalla de inicio y escribe allí el código que saldrá aquí.', action: 'Ver el código', several: true,
+    fields: [{ name: 'input', label: 'Para desconectar los teléfonos escribe QUITAR', optional: true }] },
   { id: 'voice', name: 'Voces', gives: 'La voz oficial de Melanie y la tuya clonada.', where: 'https://elevenlabs.io/app/developers/api-keys', steps: 'ElevenLabs → Developers → API Keys → Create key. Si te pide permisos, activa «Text to Speech», «Voices» (leer) y «Agents» (leer).' },
   { id: 'github', name: 'GitHub', gives: 'Guardar los cambios en el código de cada producto.', where: 'https://github.com/settings/personal-access-tokens/new', steps: 'Repositorios: todos los tuyos. Permiso «Contents»: Read and write.' },
   { id: 'hostinger', name: 'Hostinger', gives: 'Publicar en InfinitySeed Group, RutaGo, APG y JP CLIPRZ.', where: 'https://hpanel.hostinger.com/profile/api', steps: 'Hostinger → Perfil → API → Nuevo token.' },
@@ -118,7 +122,8 @@ export class EcosystemRuntime {
   }
 
   connections(): Array<Record<string, unknown>> {
-    return CONNECTIONS.map((item) => ({ ...item, connected: item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'claude' ? this.options.configured('claude-routine') : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
+    const phone = this.options.phone, linked = phone?.devices() ?? [];
+    return CONNECTIONS.filter((item) => item.id !== 'phone' || phone).map((item) => ({ ...item, ...(item.id === 'phone' ? { gives: `${item.gives} Dirección: ${phone!.address}${linked.length ? ` · Conectado: ${linked.map((device) => device.name).join(', ')}` : ''}` } : {}), connected: item.id === 'phone' ? linked.length > 0 : item.id === 'voice' ? this.options.voiceReady() : item.id === 'model' ? this.options.modelReady() : item.id === 'google' || item.id === 'iphone' ? this.options.calendarReady(item.id) : item.id === 'home' ? this.options.homeReady() : item.id === 'tv' ? this.options.tvReady() : item.id === 'mail' ? Boolean(this.options.mailReady?.()) : item.id === 'claude' ? this.options.configured('claude-routine') : item.id === 'meta' ? this.options.configured('meta-pages') : this.options.configured(item.id) }));
   }
 
   async run(order: EcosystemOrder, context: OrderContext): Promise<string> {
@@ -182,6 +187,15 @@ export class EcosystemRuntime {
     const key = typeof rawKey === 'string' ? rawKey.trim() : '';
     if (!CONNECTIONS.some((item) => item.id === id)) throw new Error('Esa conexión no existe.');
     const text = (name: ConnectionField['name']) => (typeof extra[name] === 'string' ? extra[name].trim() : '');
+    if (id === 'phone') {
+      const phone = this.options.phone, word = text('input').toLowerCase();
+      if (!phone) throw new Error('Esa conexión no está disponible en este dispositivo.');
+      if (word === 'quitar') { const gone = phone.revoke(); return { message: gone ? 'Teléfonos desconectados. Ya no pueden entrar.' : 'No había ningún teléfono conectado.', restart: false }; }
+      if (word) throw new Error('Para desconectar los teléfonos escribe exactamente QUITAR. Para ver el código, deja la casilla vacía.');
+      const code = phone.code();
+      if (!code) throw new Error('Todavía no hay conexión con la dirección. Comprueba el internet de la tablet e inténtalo en un minuto.');
+      return { message: `Código: ${code.code}. Escríbelo en el teléfono, en ${phone.address}. Vale ${code.minutes} minutos y una sola vez.`, restart: false };
+    }
     if (id === 'tv') {
       const host = text('host'), input = text('input');
       if (input && !/^[1-4]$/.test(input)) throw new Error('El HDMI es un número del 1 al 4.');

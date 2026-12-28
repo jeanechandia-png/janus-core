@@ -44,6 +44,8 @@ export interface DelegateOperatorInput {
 }
 
 export interface LocalAuthorityAuthOptions {
+  /** Otros aparatos del Founder dados de alta con el código de la tablet (su teléfono). Se consulta en cada entrada: quitar uno surte efecto al momento. */
+  founderDeviceKeys?: () => readonly string[];
   challengeTtlMs?: number;
   sessionTtlMs?: number;
   founderPrincipalId?: string;
@@ -84,12 +86,26 @@ const DEFAULT_CHALLENGE_TTL_MS = 2 * 60_000;
 const DEFAULT_SESSION_TTL_MS = 15 * 60_000;
 const PRINCIPAL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
 
+function signatureMatches(publicKeyPem: string, payload: Buffer, signature: Buffer): boolean {
+  const attempt = (raw: boolean) => {
+    try {
+      const key = createPublicKey(publicKeyPem);
+      return verify('sha256', payload, raw ? { key, dsaEncoding: 'ieee-p1363' } : key, signature);
+    } catch {
+      return false;
+    }
+  };
+  // Browsers (WebCrypto ECDSA) sign in IEEE P1363 (r||s) form; DER stays the default.
+  return attempt(false) || (signature.length === 64 && attempt(true));
+}
+
 export class LocalAuthorityAuthService {
   private readonly store: AuthorityCredentialStore;
   private readonly challengeTtlMs: number;
   private readonly sessionTtlMs: number;
   private readonly founderPrincipalId: string;
   private readonly now: () => Date;
+  private readonly founderDeviceKeys: () => readonly string[];
   private readonly challenges = new Map<string, ChallengeRecord>();
   private readonly sessions = new Map<string, SessionRecord>();
 
@@ -99,6 +115,7 @@ export class LocalAuthorityAuthService {
     this.sessionTtlMs = positiveTtl(options.sessionTtlMs, DEFAULT_SESSION_TTL_MS);
     this.founderPrincipalId = options.founderPrincipalId?.trim() || 'founder';
     this.now = options.now ?? (() => new Date());
+    this.founderDeviceKeys = options.founderDeviceKeys ?? (() => []);
   }
 
   ensureFounderCredential(publicKeyPem: string, displayName?: string): AuthorityPublicCredential {
@@ -202,23 +219,9 @@ export class LocalAuthorityAuthService {
       throw new AuthorityAuthenticationError('invalid_signature', 'Signature is invalid');
     }
 
-    const publicKey = createPublicKey(credential.publicKeyPem);
     const payload = Buffer.from(challenge.signingPayload, 'utf8');
-    let valid = false;
-    try {
-      valid = verify('sha256', payload, publicKey, signature);
-    } catch {
-      valid = false;
-    }
-    // Browsers (WebCrypto ECDSA) sign in IEEE P1363 (r||s) form; DER stays the default.
-    if (!valid && signature.length === 64) {
-      try {
-        valid = verify('sha256', payload, { key: publicKey, dsaEncoding: 'ieee-p1363' }, signature);
-      } catch {
-        valid = false;
-      }
-    }
-    if (!valid) {
+    const candidates = [credential.publicKeyPem, ...(input.principalId === this.founderPrincipalId ? this.founderDeviceKeys() : [])];
+    if (!candidates.some((pem) => signatureMatches(pem, payload, signature))) {
       throw new AuthorityAuthenticationError('invalid_signature', 'Signature verification failed');
     }
 
