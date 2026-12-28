@@ -70,12 +70,12 @@ test('un extraño no ve nada: ni páginas, ni datos, ni piezas; solo la puerta y
     assert.notEqual((await ask(path, { headers: { cookie: forged } })).status, 200, path);
   }
   const door = await ask('/dashboard/a', { headers: { accept: 'text/html' } });
-  assert.equal(door.status, 200); assert.match(door.text, /Añadir a pantalla de inicio/); assert.match(door.text, /rel="apple-touch-icon" href="\/icons\/janus-icon-180\.png"/); assert.match(String(door.headers['cache-control']), /no-store/); assert.match(String(door.headers['content-security-policy']), /default-src 'none'/);
+  assert.equal(door.status, 200); assert.match(door.text, /Ponlo en tu teléfono/); assert.match(door.text, /rel="apple-touch-icon" href="\/icons\/janus-icon-180\.png"/); assert.match(String(door.headers['cache-control']), /no-store/); assert.match(String(door.headers['content-security-policy']), /default-src 'none'/);
   for (const path of ['/manifest.webmanifest', '/icons/janus-icon-180.png', '/apple-touch-icon.png', '/founder-session.js', '/enlace/puerta.js']) assert.equal((await ask(path)).status, 200, path);
   assert.equal(seen.length, 0, 'ninguna petición de un extraño llegó a Janus');
   // Ni siquiera acertando el canal: la llave la comprueba la tablet.
   const { canal } = canalDe(createHash('sha256').update(createPublicKey(JSON.parse(readFileSync(join(work, 'enlace.json'), 'utf8')).privateKeyPem).export({ type: 'spki', format: 'der' })).digest('hex'));
-  const near = await ask('/dashboard/a', { headers: { cookie: `__Host-janus=${canal}.${'b'.repeat(43)}`, accept: 'text/html' } }); assert.equal(near.status, 200); assert.match(near.text, /Añadir a pantalla de inicio/); assert.equal(seen.length, 0);
+  const near = await ask('/dashboard/a', { headers: { cookie: `__Host-janus=${canal}.${'b'.repeat(43)}`, accept: 'text/html' } }); assert.equal(near.status, 200); assert.match(near.text, /Ponlo en tu teléfono/); assert.equal(seen.length, 0);
 });
 
 test('una tablet falsa no puede hacerse pasar por la de Jean', async () => {
@@ -85,17 +85,25 @@ test('una tablet falsa no puede hacerse pasar por la de Jean', async () => {
     ws.on('message', (raw) => { const message = JSON.parse(String(raw)); if (message.t !== 'reto') { done(message.t); ws.terminate(); return; } ws.send(JSON.stringify({ t: 'soy', llave: pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), firma: sign('sha256', Buffer.from(reto(`127.0.0.1:${relayPort}`, message.nonce)), firmante.privateKey).toString('base64') })); });
   });
   assert.equal(await answer(other), 'cerrada', 'firma ajena');
-  assert.equal(await answer(pair), 'listo', 'antes del primer alta puede esperar, pero solo recibe códigos que empiecen por sus cifras');
+  assert.equal(await answer(pair), 'listo', 'antes del primer alta puede esperar, pero nada más');
+});
+
+test('con dos tablets y sin dueña no se adivina: nadie entra', async () => {
+  const other = startEnlace({ connect, url: `http://127.0.0.1:${relayPort}`, port: janusPort, statePath: join(work, 'intrusa.json') }); await until(() => other.connected);
+  assert.equal((await ask('/enlace/pide', { method: 'POST' })).status, 503); assert.equal((await enroll(enlace.code()!.code)).status, 503); assert.equal((await enroll(other.code()!.code)).status, 503);
+  other.stop(); await new Promise((next) => setTimeout(next, 200)); assert.equal(enlace.keys().length, 0);
 });
 
 test('el código: caduca, vale una vez y muere a los cinco fallos', async () => {
   assert.equal((await enroll('123')).status, 422);
-  const first = enlace.code()!; assert.match(first.code, /^\d{4} \d{3} \d{3}$/); assert.equal(first.minutes, 10);
-  const wrong = first.code.slice(0, 4) + String((Number(first.code.replace(/ /g, '').slice(4)) + 1) % 1_000_000).padStart(6, '0');
+  assert.equal(enlace.requested(), null, 'nadie lo ha pedido: la tablet no enseña nada');
+  const wanted = await ask('/enlace/pide', { method: 'POST' }); assert.equal(wanted.status, 200); assert.doesNotMatch(wanted.text, /\d/, 'el código no viaja al teléfono'); assert.equal(enlace.requested(), enlace.code()!.code);
+  const first = enlace.code()!; assert.match(first.code, /^\d{3} \d{3}$/); assert.equal(first.minutes, 10);
+  const wrong = String((Number(first.code.replace(' ', '')) + 1) % 1_000_000).padStart(6, '0');
   for (let i = 0; i < 5; i += 1) assert.equal((await enroll(wrong, undefined, { 'x-forwarded-for': `10.0.0.${i}` })).status, 403);
   assert.equal((await enroll(first.code, undefined, { 'x-forwarded-for': '10.0.0.9' })).status, 403, 'el bueno ya no vale tras cinco fallos');
   const second = enlace.code()!; assert.equal((await enroll(second.code, 'no es una llave', { 'x-forwarded-for': '10.0.0.10' })).status, 422);
-  const good = await enroll(second.code, undefined, { 'x-forwarded-for': '10.0.0.11' }); assert.equal(good.status, 200, good.text);
+  const good = await enroll(second.code, undefined, { 'x-forwarded-for': '10.0.0.11' }); assert.equal(good.status, 200, good.text); assert.equal(enlace.requested(), null, 'dentro ya, el código se quita de la tablet');
   assert.match(String(good.headers['set-cookie']), /^__Host-janus=[0-9a-f]{32}\.[\w-]{43}; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Lax$/);
   assert.equal((await enroll(second.code, undefined, { 'x-forwarded-for': '10.0.0.12' })).status, 403, 'una sola vez');
   assert.deepEqual(enlace.devices().map((item) => item.name), ['iPhone']);
@@ -133,7 +141,7 @@ test('quitar el teléfono lo deja fuera; la tablet apagada se dice y al volver s
 });
 
 test('demasiados intentos desde un mismo sitio se frenan en la dirección', async () => {
-  let last = 0; for (let i = 0; i < 9; i += 1) last = (await enroll('0000000000', undefined, { 'x-forwarded-for': '10.9.9.9' })).status; assert.equal(last, 429);
+  let last = 0; for (let i = 0; i < 9; i += 1) last = (await enroll('000000', undefined, { 'x-forwarded-for': '10.9.9.9' })).status; assert.equal(last, 429);
 });
 
 test('la dirección viene puesta solo en la tablet', () => {
@@ -155,12 +163,15 @@ test('Janus de verdad: el teléfono entra como el Founder solo mientras está da
     const phone = phoneKey(); assert.notEqual((await enter(port, phone)).status, 200, 'sin alta, su llave no vale');
     const tablet = { authorization: `Bearer ${(await enter(port, tabletKey)).json.session.token}` };
     const row = (await call(port, '/api/ecosystem', { headers: tablet })).json.connections.find((item: { id: string }) => item.id === 'phone'); assert.equal(row.connected, false); assert.match(row.gives, /localhost/);
-    const shown = (await call(port, '/api/ecosystem/connections', { headers: tablet, body: { id: 'phone' } })).json.message as string; const code = /\d{4} \d{3} \d{3}/.exec(shown)![0];
+    const shown = (await call(port, '/api/ecosystem/connections', { headers: tablet, body: { id: 'phone' } })).json.message as string; const code = /\d{3} \d{3}/.exec(shown)![0];
+    assert.equal((await call(port, '/api/phone-code', { headers: tablet })).json.code, null); assert.equal((await ask('/enlace/pide', { port: out2, method: 'POST', headers: { host: `localhost:${out2}` } })).status, 200);
+    assert.equal((await call(port, '/api/phone-code', { headers: tablet })).json.code, code, 'sale solo en la tablet, y es el mismo'); assert.equal((await call(port, '/api/phone-code')).status, 401, 'sin sesión del Founder no se enseña');
     const joined = await ask('/enlace/alta', { port: out2, method: 'POST', headers: { host: `localhost:${out2}`, 'user-agent': 'iPhone' }, body: JSON.stringify({ codigo: code, llave: pem(phone) }) }); assert.equal(joined.status, 200, joined.text);
     const cookie = { cookie: cookieOf(joined) }, session = await enter(out2, phone, cookie); assert.equal(session.status, 200, session.text);
     const mine = { ...cookie, authorization: `Bearer ${session.json.session.token}` };
     assert.equal((await call(out2, '/api/auth/session', { headers: mine })).json.principal.role, 'founder_director'); assert.equal((await call(out2, '/api/auth/session', { headers: { authorization: mine.authorization } })).status, 401, 'sin la llave del enlace, ni con sesión');
     assert.deepEqual([(await call(out2, '/dashboard/a', { headers: cookie })).status, (await call(out2, '/dashboard-access.js', { headers: cookie })).status], [200, 200]);
+    await ask('/enlace/pide', { port: out2, method: 'POST', headers: { host: `localhost:${out2}` } }); assert.equal((await call(out2, '/api/phone-code', { headers: mine })).json.code, null, 'por la dirección, nunca');
     const events = await new Promise<string>((done) => { const live = httpRequest({ host: '127.0.0.1', port: out2, path: '/api/events', headers: { host: `localhost:${out2}`, ...cookie } }, (response) => { done(`${response.statusCode} ${response.headers['content-type']}`); live.destroy(); }); live.on('error', () => {}); live.end(); });
     assert.match(events, /^200 text\/event-stream/);
     const face = (await call(out2, '/api/auth/passkey/status', { headers: mine })).json; assert.equal(face.canEnrollNow, true);

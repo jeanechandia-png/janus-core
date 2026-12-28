@@ -5542,6 +5542,13 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  // El teléfono está pidiendo su código: solo se enseña en este aparato, nunca a quien llega por la dirección.
+  if (request.method === 'GET' && url.pathname === '/api/phone-code') {
+    try { requireFounderAuthority(request); json(response, 200, { ok: true, code: enlace && !enlace.device(request) ? enlace.requested() : null }); }
+    catch (error) { json(response, authErrorStatus(error), authErrorBody(error)); }
+    return;
+  }
+
   // ── Llave de acceso del CEO (passkey con Face ID del navegador) ──
   if (url.pathname.startsWith('/api/auth/passkey/')) {
     try {

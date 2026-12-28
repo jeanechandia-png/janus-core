@@ -6,6 +6,6 @@ export declare function pack(type: number, id: number, content?: Buffer | string
 export declare function unpack(raw: Buffer | ArrayBuffer | Buffer[]): { type: number; id: number; body: Buffer } | null;
 export declare function slices(buffer: Buffer): Generator<Buffer>;
 export declare function reto(host: string, nonce: string): string;
-export declare function canalDe(huella: string): { canal: string; marca: string };
+export declare function canalDe(huella: string): { canal: string };
 export declare function cruzan(headers: IncomingHttpHeaders | OutgoingHttpHeaders): Record<string, string | string[]>;
 export declare function cookieDe(header: string | string[] | undefined): { canal: string; token: string } | null;

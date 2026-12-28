@@ -3,7 +3,7 @@
 **Orden Founder (28-dic):** «Sí, te autorizo, crea janus.infinityseed.group y conéctala con la tablet». Antes: «necesito el enlace directo, no necesito entrar por medio de Claude».
 **(a) Qué se cambió**
 - Pieza nueva `packages/modules/janus-enlace` 1.0.0. El teléfono abre la dirección, la añade a la pantalla de inicio con el medallón y usa el MISMO Janus de la tablet. La tablet llama hacia fuera; en casa no se abre ningún puerto.
-- ☰ → Conexiones → «Mi teléfono»: enseña el código de un solo uso y permite quitar los teléfonos (`QUITAR`).
+- El código de alta (seis números, un uso) sale solo en la tablet cuando el teléfono abre su icono. ☰ → Conexiones → «Mi teléfono» también lo enseña y permite quitar los teléfonos (`QUITAR`).
 - El núcleo admite la llave de cada teléfono dado de alta como otra llave del Founder, y su Face ID en esa dirección durante los 15 minutos siguientes al alta.
 - Hosting: paquete de `scripts/enlace-paquete.mjs`, desplegado en el plan que ya se pagaba. No se tocó ninguna otra web.
 **(b) Verificado:** `tests/janus-enlace.test.ts` (extraños, tablet falsa, código, cachés, corte al quitar, Janus real) y la dirección pública con un Janus de prueba.

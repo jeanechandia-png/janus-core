@@ -18,7 +18,7 @@ const SAFE = { 'strict-transport-security': 'max-age=31536000', 'x-content-type-
 const DOOR_CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
-  const tablets = new Map(); // canal → { ws, marca, live, next }
+  const tablets = new Map(); // canal → { ws, live, next }
   const fails = new Map();   // origen → momentos de los códigos fallidos
   let owner = null;
   try { if (existsSync(ownerPath)) owner = JSON.parse(readFileSync(ownerPath, 'utf8')).canal ?? null; } catch { owner = null; }
@@ -32,6 +32,18 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
 
   const recent = (key) => { const list = (fails.get(key) ?? []).filter((at) => now() - at < WINDOW); if (list.length) fails.set(key, list); else fails.delete(key); return list; };
   const origin = (request) => String(request.headers['x-forwarded-for'] ?? '').split(',')[0].trim().slice(0, 64) || request.socket.remoteAddress || '?';
+
+  /** La tablet de la casa. Sin dueña todavía, solo vale si hay una sola: con dos no se adivina. */
+  const home = () => owner ? [owner, tablets.get(owner)] : tablets.size === 1 ? [...tablets][0] : [];
+
+  /** El teléfono pide que su código salga en la tablet. */
+  function call(request, response) {
+    const from = `pide ${origin(request)}`, tablet = home()[1];
+    if (!tablet) { request.resume(); say(response, 503, { ok: false, error: 'La tablet no está en línea.' }); return; }
+    if (recent(from).length >= 12 || recent('pide').length >= 60) { request.resume(); say(response, 429, { ok: false, error: 'Demasiados intentos. Espera diez minutos.' }); return; }
+    for (const key of [from, 'pide']) fails.set(key, [...recent(key), now()]);
+    relay(tablet, request, response);
+  }
 
   /** Pasa una petición a la tablet y devuelve lo que conteste, trozo a trozo. */
   function relay(tablet, request, response, body, onStatus) {
@@ -63,10 +75,10 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
       let input = null;
       try { input = size <= 4096 ? JSON.parse(Buffer.concat(parts).toString('utf8')) : null; } catch { input = null; }
       const code = String(input?.codigo ?? '').replace(/\D/g, '');
-      if (code.length !== 10) { wrong(); say(response, 422, { ok: false, error: 'El código tiene diez números.' }); return; }
-      const found = [...tablets].find(([, item]) => item.marca === code.slice(0, 4));
-      if (!found) { wrong(); say(response, 403, { ok: false, error: 'Ese código no vale, o la tablet no está en línea.' }); return; }
-      const [canal, tablet] = found, body = Buffer.from(JSON.stringify({ codigo: code, llave: String(input.llave ?? ''), aparato: String(request.headers['user-agent'] ?? '').slice(0, 300) }));
+      if (code.length !== 6) { wrong(); say(response, 422, { ok: false, error: 'El código tiene seis números.' }); return; }
+      const [canal, tablet] = home();
+      if (!tablet) { say(response, 503, { ok: false, error: 'La tablet no está en línea.' }); return; }
+      const body = Buffer.from(JSON.stringify({ codigo: code, llave: String(input.llave ?? ''), aparato: String(request.headers['user-agent'] ?? '').slice(0, 300) }));
       relay(tablet, request, response, body, (status) => {
         if (status !== 200) { wrong(); return; }
         // La primera tablet que da de alta un teléfono se queda con la dirección: desde ahí no entra ninguna otra.
@@ -83,6 +95,7 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
     if (path === '/robots.txt') { send(response, 200, 'text/plain; charset=utf-8', 'User-agent: *\nDisallow: /\n'); return; }
     if (path === '/enlace/salud') { say(response, 200, { ok: true }); return; }
     if (path === '/enlace/alta') { if (request.method === 'POST') enroll(request, response); else say(response, 405, { ok: false }); return; }
+    if (path === '/enlace/pide') { if (request.method === 'POST') call(request, response); else say(response, 405, { ok: false }); return; }
     const cookie = cookieDe(request.headers.cookie);
     if (!cookie) { request.resume(); door(request, response); return; }
     const tablet = tablets.get(cookie.canal);
@@ -109,19 +122,18 @@ export function createRelevo({ host, publicDir, ownerPath, now = Date.now }) {
     ws.on('message', (raw, binary) => {
       if (!tablet) {
         if (binary || raw.length > 2048) { ws.terminate(); return; }
-        let valid = false, marca = '';
+        let valid = false;
         try {
           const input = JSON.parse(String(raw)), der = Buffer.from(input.llave, 'base64'), key = createPublicKey({ key: der, format: 'der', type: 'spki' });
           valid = key.asymmetricKeyDetails?.namedCurve === 'prime256v1' && verify('sha256', Buffer.from(reto(host, nonce)), key, Buffer.from(input.firma, 'base64'));
-          ({ canal, marca } = canalDe(createHash('sha256').update(der).digest('hex')));
+          ({ canal } = canalDe(createHash('sha256').update(der).digest('hex')));
         } catch { valid = false; }
         if (!valid) { ws.terminate(); return; }
         if (owner && owner !== canal) { refuse('la dirección ya tiene su tablet'); return; }
-        const taken = [...tablets].some(([other, item]) => other !== canal && item.marca === marca);
-        if (taken || (!tablets.has(canal) && tablets.size >= MAX_TABLETS)) { refuse('ocupada'); return; }
+        if (!tablets.has(canal) && tablets.size >= MAX_TABLETS) { refuse('ocupada'); return; }
         clearTimeout(late);
         const before = tablets.get(canal);
-        tablet = { ws, marca, live: new Map(), next: 0 }; tablets.set(canal, tablet); before?.ws.terminate();
+        tablet = { ws, live: new Map(), next: 0 }; tablets.set(canal, tablet); before?.ws.terminate();
         ws.send(JSON.stringify({ t: 'listo' }));
         return;
       }

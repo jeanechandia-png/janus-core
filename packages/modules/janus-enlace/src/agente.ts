@@ -37,6 +37,8 @@ export interface Enlace {
   keys(): string[];
   /** Código de un solo uso; `null` si todavía no hay conexión con la dirección. */
   code(): { code: string; minutes: number } | null;
+  /** El código, solo si hay un teléfono esperándolo ahora mismo. */
+  requested(): string | null;
   revoke(id?: string): number;
   /** El aparato que hace esta petición; `null` si no vino por el enlace. */
   device(request: IncomingMessage): EnlaceDevice | null;
@@ -78,9 +80,9 @@ export function startEnlace(options: EnlaceOptions): Enlace {
     save();
   }
   const spki = createPublicKey(state.privateKeyPem).export({ type: 'spki', format: 'der' });
-  const { canal, marca } = canalDe(sha(spki));
+  const { canal } = canalDe(sha(spki));
 
-  let pending: { hash: string; until: number; tries: number } | null = null;
+  let pending: { code: string; until: number; tries: number } | null = null, asked = 0;
   let socket: EnlaceSocket | null = null, ready = false, stopped = false, retry = 1000, timer: NodeJS.Timeout | undefined, alive = 0;
   let bigPage: { tag: string; data: Buffer } | null = null;
   const live = new Map<number, { upstream?: ClientRequest; parts?: Buffer[]; size: number }>();
@@ -116,10 +118,10 @@ export function startEnlace(options: EnlaceOptions): Enlace {
       const typed = String(input.codigo ?? '').replace(/\D/g, '');
       if (pending && (pending.until <= now() || pending.tries >= CODE_TRIES)) pending = null;
       if (pending) pending.tries += 1;
-      if (!pending || !same(pending.hash, sha(typed))) { answer(id, 403, { ok: false, error: 'Ese código no vale. Pide uno nuevo en la tablet: ☰ → Conexiones → Mi teléfono.' }); return; }
+      if (!pending || !same(pending.code, typed)) { answer(id, 403, { ok: false, error: 'Ese código no es. Mira el que sale en la tablet.' }); return; }
       let publicKeyPem: string;
       try { publicKeyPem = p256Pem(input.llave); } catch { answer(id, 422, { ok: false, error: 'Este navegador no pudo crear su llave segura.' }); return; }
-      pending = null;
+      pending = null; asked = 0;
       const token = randomBytes(32).toString('base64url'), at = new Date(now()).toISOString();
       const name = /iPhone/i.test(agentName) ? 'iPhone' : /iPad/i.test(agentName) ? 'iPad' : /Android/i.test(agentName) ? 'Android' : 'Ordenador';
       state.devices = [...state.devices.filter((item) => item.publicKeyPem !== publicKeyPem), { id: randomBytes(6).toString('hex'), name, createdAt: at, seenAt: at, tokenHash: sha(token), publicKeyPem }].slice(-MAX_DEVICES);
@@ -131,6 +133,7 @@ export function startEnlace(options: EnlaceOptions): Enlace {
       const entry: { upstream?: ClientRequest; parts?: Buffer[]; size: number } = { size: 0 };
       live.set(id, entry);
       if (head.m === 'POST' && head.u === '/enlace/alta') { entry.parts = []; return; }
+      if (head.m === 'POST' && head.u === '/enlace/pide') { asked = now(); answer(id, 200, { ok: true }); return; }
       const device = findDevice(head.h.cookie);
       if (!device) { live.delete(id); send(T.RES, id, { s: 401, puerta: true, h: {} }); send(T.FIN, id); return; }
       if (head.h.origin && head.h.origin !== base.origin) { answer(id, 403, { ok: false, error: 'Origen no permitido.' }); return; }
@@ -237,10 +240,11 @@ export function startEnlace(options: EnlaceOptions): Enlace {
     keys: () => state.devices.map((item) => item.publicKeyPem),
     code() {
       if (!ready) return null;
-      const code = marca + String(randomInt(1_000_000)).padStart(6, '0');
-      pending = { hash: sha(code), until: now() + CODE_MS, tries: 0 };
-      return { code: `${code.slice(0, 4)} ${code.slice(4, 7)} ${code.slice(7)}`, minutes: CODE_MS / 60_000 };
+      // El que ya se está enseñando sigue valiendo: dos sitios de la tablet nunca muestran códigos distintos.
+      if (!pending || pending.tries >= CODE_TRIES || pending.until - now() < 60_000) pending = { code: String(randomInt(1_000_000)).padStart(6, '0'), until: now() + CODE_MS, tries: 0 };
+      return { code: `${pending.code.slice(0, 3)} ${pending.code.slice(3)}`, minutes: Math.ceil((pending.until - now()) / 60_000) };
     },
+    requested() { return asked && now() - asked < CODE_MS ? this.code()?.code ?? null : null; },
     revoke(id) {
       const before = state.devices.length;
       state.devices = id ? state.devices.filter((item) => item.id !== id) : [];
