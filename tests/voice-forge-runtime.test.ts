@@ -82,7 +82,19 @@ test('de la primera voz a borrarla, con el Core real y sin proveedor', { timeout
 
 test('preparar el motor: avance a la vista, llave fuera de los registros y velocidad ya medida al terminar', { timeout: 30_000 }, async () => {
   const home = mkdtempSync(join(tmpdir(), 'janus-motor-')), engineDir = join(home, 'motor'), seen = join(home, 'visto.json'), script = join(home, 'instala.mjs');
-  writeFileSync(script, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(2), token: process.env.HF_TOKEN ?? '', secrets: Object.keys(process.env).filter((key) => /JANUS_.*KEY|ELEVENLABS/.test(key)) })); console.log(JSON.stringify({ step: 'descarga', text: 'Descargando la voz', percent: 40 })); setTimeout(() => { if (process.argv.includes('nl')) { console.error('No hay espacio suficiente: hacen falta 900 MB.'); process.exit(1); } process.exit(0); }, 400);`);
+  writeFileSync(script, `import { existsSync, writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(seen)}, JSON.stringify({ args: process.argv.slice(2), token: process.env.HF_TOKEN ?? '', secrets: Object.keys(process.env).filter((key) => /JANUS_.*KEY|ELEVENLABS/.test(key)) })); console.log(JSON.stringify({ step: 'descarga', text: 'Descargando la voz', percent: 40 }));
+    if (process.argv.includes('nl')) {
+      console.error('No hay espacio suficiente: hacen falta 900 MB.');
+      process.exit(1);
+    }
+    // El instalador real termina después de medir. Sincronizar por el resultado, no por el reloj.
+    const speedFile = ${JSON.stringify(join(engineDir, 'velocidad.json'))};
+    const deadline = Date.now() + 20000;
+    while (!existsSync(speedFile)) {
+      if (Date.now() >= deadline) throw new Error('Falta la medida del motor de prueba');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+`);
   process.env.JANUS_CREDENTIAL_VAULT_KEY = 'no-debe-salir'; let saved: string | null = null; const make = () => new VoiceForgeRuntime({ dir: join(home, 'voces'), engineDir, key: randomBytes(32), load: () => saved, save: (value) => { saved = value; }, installer: [process.execPath, script] }), runtime = make();
   const until = async (ready: () => boolean) => { for (let i = 0; i < 400 && !ready(); i += 1) await new Promise((next) => setTimeout(next, 25)); assert.ok(ready()); };
   try {
