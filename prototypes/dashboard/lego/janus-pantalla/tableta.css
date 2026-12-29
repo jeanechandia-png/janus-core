@@ -110,7 +110,7 @@
   .jh-shell.jh-shell .jh-chat>.esc .esc-tx p{margin:0;max-height:1.25em;overflow:hidden}
   .jh-shell.jh-shell .jh-chat>.esc .esc-stop{display:none} /* un solo «Parar»: el del botón que se pulsó */
   .jh-shell .jh-composer .jh-mic.dict>span{display:inline-block;text-align:center}.jh-shell .jh-composer .jh-mic.dict>span::after{content:attr(data-otro);display:block;height:0;overflow:hidden;visibility:hidden} /* mide lo mismo diciendo «Dictar» que «Parar», con cualquier letra */
-  /* «Equipo» es un botón más de la fila: mismo alto, canto, letra, icono y línea que sus vecinos. */
+  /* «Mi equipo» es un botón más de la fila: mismo alto, canto, letra, icono y línea que sus vecinos. */
   .jh-shell.jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d:not(.off){box-sizing:border-box;height:var(--bh);min-height:0;min-block-size:0;flex-direction:column;justify-content:center;gap:1px;padding:3px 6px 5px;border-radius:14px}
   .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-icon{width:var(--bi);height:var(--bi);inline-size:var(--bi);block-size:var(--bi)}
   .jh-shell.jh-shell .janus-header-tools .janus-team-panel.b3d .jtp-title{font-size:calc(var(--bf)*var(--fit-b,1))!important;line-height:1.15;letter-spacing:-.02em}

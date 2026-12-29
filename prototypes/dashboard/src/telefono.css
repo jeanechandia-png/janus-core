@@ -28,4 +28,7 @@
   .jh-shell.jh-shell .jh-alerts>.janus-team-panel.b3d .jtp-title.jtp-title{font:inherit!important;letter-spacing:inherit}
   .jh-shell.jh-shell .jh-alerts>.janus-team-panel.b3d .jtp-icon.jtp-icon{width:var(--bi);height:var(--bi);inline-size:var(--bi);block-size:var(--bi);animation:none}
   .jh-shell .jh-alerts>.janus-team-panel .jtp-lamps{position:absolute;inset:3px 4px auto auto;gap:2px}.jh-shell .jh-alerts>.janus-team-panel .jtp-lamp{inline-size:7px;block-size:7px;font-size:0}
+  /* ☰: solo las rayas, discretas; no es un botón. El dedo conserva sus 44 px. */
+  .stage.stage :is(#view,.jh-shell) .janus-access-menu>summary{width:44px!important;height:44px!important;border:0;background:none!important;box-shadow:none!important;color:#d9c9a3!important;font:400 21px/1 system-ui,sans-serif;text-shadow:none;opacity:.8}
+  .stage.stage.b :is(#view,.jh-shell) .janus-access-menu>summary{color:#24437c!important}
 }
