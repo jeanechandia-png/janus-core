@@ -1,0 +1,20 @@
+{
+  "piece": "janus-proyectos",
+  "name": "Sala de trabajo: proyectos a la izquierda y «Equipo» al pie",
+  "moduleVersion": "1.0.0",
+  "origin": "29 dic 2026, orden de Jean: como Claude o ChatGPT, los proyectos y su lista al lado izquierdo y abajo del todo un botón para el equipo; siempre abierta en tablet y de lado, pestaña que se desliza en el teléfono de pie.",
+  "files": {
+    "janus-proyectos.js": "PROY: columna, pestaña del teléfono y gesto de deslizar",
+    "janus-proyectos.css": "columna fija (desde 37.5em) o pestaña que tapa parte de la pantalla; Opción A y Opción B (blanca y azul, sin dorado)"
+  },
+  "requires": [
+    "src/chat.js (enchufe PROY; sin la pieza, la Sala queda como estaba)",
+    "src/projects.js (la lista de proyectos)",
+    "src/sala.js (acciones pSel, pFilter y newChat)"
+  ],
+  "slots": { "data-janus-team-slot": "la aplicación pone aquí el botón «Equipo»; vacío, no se ve" },
+  "dependencies": [],
+  "excludedFrom": ["build.cjs --kendra: la app de Kendra no carga esta pieza"],
+  "tests": ["tests/sala.cjs"],
+  "knownLimits": ["Probada en Chromium con toque simulado; en la Samsung y el iPhone reales, por confirmar.", "En un teléfono de lado los 13 proyectos no caben a la vez: se mueve solo la lista."]
+}

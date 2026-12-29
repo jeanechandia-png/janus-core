@@ -1,0 +1,47 @@
+/* ===== Pieza Lego janus-proyectos: columna de proyectos de la Sala (Jean, 29-12-2026) ===== */
+.chx.con-pj{--pj:min(78vw,320px);--pj-m:#d8ab4f;--pj-f:linear-gradient(180deg,#232126,#141317);--pj-t:#fff7e6}
+.stage.b .chx.con-pj{--pj-m:#24437c;--pj-f:linear-gradient(180deg,#fff,#e4edfb);--pj-t:#0b1833}
+#view .chx .pj-col{position:absolute;z-index:4;inset:0 auto 0 0;width:var(--pj);box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 14px) 12px calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 12px);background:var(--pj-f);color:var(--pj-t);border-inline-end:2px solid var(--pj-m)}
+#view .chx .pj-t{flex:none;margin:0 4px;font:800 21px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.01em;color:inherit}
+/* La lista reparte el alto: si cabe, se ve entera; si no, se mueve solo ella. */
+#view .chx .pj-col .pjl{flex:1 1 0;min-height:0;margin:0;display:flex;flex-direction:column;gap:4px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin}
+#view .chx .pj-col .pjr{flex:0 1 50px;min-height:40px;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:0 10px;border:1px solid #0000;border-radius:12px;background:none;box-shadow:none;cursor:pointer}
+#view .chx .pj-col .pjr b{flex:1 1 0;min-width:0;font:600 15.5px/1.12 Inter,system-ui,sans-serif;color:inherit;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#view .chx .pj-col .pjr .bb{flex:none;width:28px;height:28px}
+#view .chx .pj-col .pjr .ct{flex:none;min-width:22px;padding:2px 6px;border-radius:99px;text-align:center;font:700 12px/1.4 Inter,system-ui,sans-serif;color:inherit;background:color-mix(in srgb,var(--pj-m) 30%,#0000)}
+#view .chx .pj-col .pjr:hover{background:color-mix(in srgb,var(--pj-m) 14%,#0000)}
+#view .chx .pj-col .pjr.on{background:linear-gradient(180deg,#2f8bff,#0b4fd0);border-color:#8cc8ff;box-shadow:0 3px 0 #06307e,0 8px 14px -8px #000}#view .chx .pj-col .pjr.on :is(b,.ct){color:#fff}#view .chx .pj-col .pjr.on .ct{background:#ffffff33}
+/* «Equipo», al pie: el mismo botón y la misma ventana de la portada. */
+#view .chx .pj-eq{flex:none;padding:12px 2px 5px;border-top:1px solid color-mix(in srgb,var(--pj-m) 50%,#0000)}#view .chx .pj-eq:empty{display:none}
+#app #view .chx .pj-eq>.janus-team-panel.b3d.b3d{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;width:100%;block-size:52px;min-height:0;box-sizing:border-box;margin:0;padding:0 14px 2px;border:2.5px solid #0000!important;border-radius:15px;color:#fff!important;text-decoration:none;text-shadow:0 1px 0 #00164f,0 2px 3px #000c;
+  background:radial-gradient(60% 34% at 50% 8%,#ffffff8c 0,#ffffff2e 55%,#fff0 100%) padding-box,linear-gradient(180deg,#2f8bff 0,#0b5be0 46%,#0640b0 54%,#0a57d8 100%) padding-box,linear-gradient(180deg,#fff0c0,#d9a23c 45%,#8a5a12) border-box!important;box-shadow:0 5px 0 #7a4e0f,0 11px 16px -7px #000!important}
+#app.stage.b #view .chx .pj-eq>.janus-team-panel.b3d.b3d{background:radial-gradient(60% 34% at 50% 8%,#ffffff8c 0,#ffffff2e 55%,#fff0 100%) padding-box,linear-gradient(180deg,#2f8bff 0,#0b5be0 46%,#0640b0 54%,#0a57d8 100%) padding-box,linear-gradient(180deg,#d6e8ff,#3f78d8 45%,#0a2f7c) border-box!important;box-shadow:0 5px 0 #0a2a68,0 11px 16px -8px #0a2a6899!important}
+#app.stage #view .chx .pj-eq>.janus-team-panel.b3d.b3d:active{transform:translateY(4px);box-shadow:0 1px 0 #0a2a68!important}
+#view .chx .pj-eq .jtp-title.jtp-title{font:800 17px/1 Inter,system-ui,sans-serif;letter-spacing:-.01em;text-transform:none;color:#fff}#view .chx .pj-eq .jtp-icon.jtp-icon{width:32px;height:32px;object-fit:contain}
+#view .chx .pj-eq .jtp-lamps{position:absolute!important;inset:0 14px 0 auto;display:flex;align-items:center;gap:4px}#view .chx .pj-eq .jtp-lamp{inline-size:9px;block-size:9px;font-size:0}#view .chx .pj-eq :is(.jtp-more,.jtp-none,.jtp-go){display:none}
+#view .chx .pj-eq .jtp-badge{position:absolute!important;inset:-9px -9px auto auto;border:2px solid #fff;background:#d3202c}
+/* Teléfono de pie: pestaña que se desliza hasta parte de la pantalla. */
+#view .chx .pj-velo{position:absolute;z-index:3;inset:0;background:#000a;opacity:0;visibility:hidden;transition:opacity .24s,visibility .24s}
+#view .chx .pj-col{transform:translateX(-101%);visibility:hidden;transition:transform .26s cubic-bezier(.2,.8,.25,1),visibility .26s;box-shadow:14px 0 34px #000a}
+#view .chx .pj-asa.pj-asa{position:absolute;z-index:5;top:calc(env(safe-area-inset-top) + 66px);inset-inline-start:0;display:flex;align-items:center;gap:7px;height:44px;padding:0 10px 2px 9px;border:2px solid var(--pj-m);border-inline-start:0;border-radius:0 14px 14px 0;background:var(--pj-f);color:var(--pj-t);box-shadow:0 4px 0 #0006,0 9px 14px -6px #000a;transition:transform .26s cubic-bezier(.2,.8,.25,1)}
+#view .chx .pj-asa b{font:700 15px/1 Inter,system-ui,sans-serif;color:inherit}#view .chx .pj-asa i{font:700 22px/1 system-ui,sans-serif;margin-top:-3px}#view .chx .pj-asa .bb{width:24px;height:24px}
+#view .chx.pj-on .pj-velo{opacity:1;visibility:visible}#view .chx.pj-on .pj-col{transform:none;visibility:visible}
+#view .chx.pj-on .pj-asa.pj-asa{transform:translateX(var(--pj));padding-inline:9px}#view .chx.pj-on .pj-asa :is(b,.bb){display:none}
+#view .chx.con-pj>.chx-h+:is(.thr,.chx-menu){padding-top:60px}
+@media (prefers-reduced-motion:reduce){#view .chx :is(.pj-col,.pj-velo,.pj-asa.pj-asa){transition:none}}
+/* Tablet, computador y teléfono de lado: siempre abierta, al lado de la conversación. */
+@media (min-width:37.5em){
+  .chx.con-pj{--pj:clamp(230px,25.5vw,330px);padding-inline-start:var(--pj);box-sizing:border-box}
+  #view .chx .pj-col{transform:none;visibility:visible;transition:none;box-shadow:none}
+  #view .chx :is(.pj-velo,.pj-asa.pj-asa){display:none}
+  #view .chx.con-pj>.chx-h+:is(.thr,.chx-menu){padding-top:14px}
+}
+@media (min-width:37.5em) and (max-height:31.25em){
+  .chx.con-pj{--pj:calc(clamp(196px,26vw,250px) + env(safe-area-inset-left))}
+  #view .chx .pj-col{gap:6px;padding-block:8px calc(env(safe-area-inset-bottom)*.5 + 8px)}#view .chx .pj-t{font-size:17px}
+  #view .chx .pj-col .pjr b{font-size:14px}#view .chx .pj-col .pjr .bb{width:23px;height:23px}
+  #view .chx .pj-eq{padding-top:7px}#app #view .chx .pj-eq>.janus-team-panel.b3d.b3d{block-size:40px;border-radius:12px}#view .chx .pj-eq .jtp-title.jtp-title{font-size:15px}#view .chx .pj-eq .jtp-icon.jtp-icon{width:25px;height:25px}
+}
+@media (min-width:1600px) and (min-height:850px){
+  .chx.con-pj{--pj:400px}#view .chx .pj-t{font-size:27px}#view .chx .pj-col .pjr{flex-basis:62px}#view .chx .pj-col .pjr b{font-size:19px}#view .chx .pj-col .pjr .bb{width:36px;height:36px}
+}

@@ -361,6 +361,8 @@ let menuRoute = location.hash;
 // En la portada, «Equipo» es el quinto botón de su fila, al lado de «Redes», en todos los aparatos (Jean, 29-12-2026).
 function placeTeam() {
   const row = document.querySelector('#dash .jh-shell>.jh-header>.jh-alerts');
+  const sala = document.querySelector('#view:not([hidden]) [data-janus-team-slot]'); // en la Sala, al pie de los proyectos
+  if (sala) { if (sala.firstElementChild !== team.compact) sala.append(team.compact); return; }
   if (row) { if (row.lastElementChild !== team.compact) row.append(team.compact); }
   else if (controls.closest('#view')) team.compact.remove(); // en las pestañas no hay fila: ahí empujaba ☰ fuera del teléfono
   else if (team.compact.parentElement !== controls) controls.prepend(team.compact);
