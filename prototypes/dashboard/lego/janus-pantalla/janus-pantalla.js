@@ -47,6 +47,8 @@ const TUMBADO = [['a', FAMILIAS[0][1].split(',')[0]], ['b', FAMILIAS[0][1].split
 /* Se repasa tras cada repintado, al girar el teléfono, al abrir «Más» y cuando la letra termina de cargar. */
 { let q = 0, z = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); if (PANT.pagina) { PANT.pagina(); clearTimeout(z); z = setTimeout(() => PANT.pagina(), 260); /* cuando iconos y letra ya tienen su tamaño */ } }); };
   const arranca = () => { const r = document.querySelector('#app') || document.body; new MutationObserver(pide).observe(r, { childList: true, subtree: true, characterData: true }); pide(); };
+  /* Si la fila de arriba cambia de ancho (entra el aviso de aprobaciones), la letra se ajusta antes de pintarse: nunca se ve fuera del botón. */
+  const fila = window.ResizeObserver && new ResizeObserver(() => PANT.ajusta()); let vista = null; const mira = () => { const f = document.querySelector('.jh-header>.jh-alerts'); if (fila && f !== vista) { if (vista) fila.unobserve(vista); vista = f; if (f) fila.observe(f); } }; new MutationObserver(mira).observe(document.documentElement, { childList: true, subtree: true });
   if (document.body && document.querySelector('#app')) arranca(); else document.addEventListener('DOMContentLoaded', arranca);
   window.addEventListener('resize', pide); window.addEventListener('pageshow', pide); document.addEventListener('toggle', () => PANT.ajusta(), true); /* al momento: «Más» nunca se ve un instante con la letra fuera */ if (document.fonts) { document.fonts.ready.then(pide); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', pide); } }
 /* «Atrás» del teléfono cierra «Más» y vuelve a la portada. */

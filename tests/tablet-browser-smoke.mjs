@@ -65,8 +65,8 @@ async function verifyTeamCta(page, skin) {
       sameColor: labelStyle.color === peerStyle.color, sameHeight: style.minHeight === peerStyle.minHeight,
       path: new URL(link.href).pathname };
   });
-  assert.deepEqual(mark, { label: 'Mi equipo', transform: 'none', sameBlue: true, sameColor: true, sameHeight: true, path: '/work/team' },
-    'Mi equipo reutiliza la familia azul y conserva su destino (' + skin + ')');
+  assert.deepEqual(mark, { label: 'Equipo', transform: 'none', sameBlue: true, sameColor: true, sameHeight: true, path: '/work/team' },
+    'Equipo reutiliza la familia azul y conserva su destino (' + skin + ')');
 }
 
 try {
@@ -203,7 +203,7 @@ try {
     assert.ok(look.solid && look.ratio >= 4.5 && look.height >= 44 && !look.clipped, skin + ': selector de voz legible ' + JSON.stringify(look));
     // Ningún botón de la cabecera corta su texto, con «Aprobar» a la vista o sin él.
     for (const waiting of [true, false]) {
-      const cut = await page.evaluate(show => { document.querySelector('.jh-header .janus-approvals').hidden = !show;
+      const cut = await page.evaluate(async show => { document.querySelector('.jh-header .janus-approvals').hidden = !show; await new Promise(r => requestAnimationFrame(() => setTimeout(r))); // lo que se llega a pintar
         return [...document.querySelectorAll('.jh-alerts > .jh-cta')].filter(b => { const r = document.createRange(); r.selectNodeContents(b); const t = r.getBoundingClientRect(), c = b.getBoundingClientRect(); return b.offsetWidth && (t.right > c.right - 2 || t.left < c.left + 2); }).map(b => b.textContent); }, waiting);
       assert.deepEqual(cut, [], `${skin}: cabecera sin cortar texto (Aprobar ${waiting ? 'visible' : 'oculto'})`);
       if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/voz-${skin}-${waiting}.png` });
