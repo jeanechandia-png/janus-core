@@ -243,3 +243,12 @@ test('Janus de verdad: el teléfono entra como el Founder solo mientras está da
     assert.equal((await enter(port, tabletKey)).status, 200, 'la tablet sigue entrando como siempre');
   } finally { child.kill(); relayTwo.close(); relayTwo.closeAllConnections(); }
 });
+
+test('el relevo empaquetado usa la versión exacta de ws validada por el núcleo', () => {
+  const manifest = JSON.parse(readFileSync(join(work, 'relevo/package.json'), 'utf8'));
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  const version = lock.packages['node_modules/ws'].version;
+  assert.equal(manifest.dependencies.ws, version);
+  const [major, minor] = version.split('.').map(Number);
+  assert.ok(major > 8 || (major === 8 && minor >= 23));
+});

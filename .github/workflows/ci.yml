@@ -50,3 +50,5 @@ jobs:
         run: npm test
       - name: Runtime smoke
         run: node tests/runtime-smoke.mjs
+      - name: Work runtime smoke (local)
+        run: node tests/work-runtime-smoke.mjs
