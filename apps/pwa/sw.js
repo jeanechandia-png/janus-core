@@ -1,4 +1,4 @@
-const CACHE = 'janus-shell-v76';
+const CACHE = 'janus-shell-v77';
 const SHELL = [
   '/',
   '/index.html',

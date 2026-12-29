@@ -1,3 +1,15 @@
+## 29-dic-2026 (2) · «Equipo» y ☰ discreto en todos los aparatos, y ningún texto fuera de su botón
+
+**Orden Founder (29-dic):** «La versión tablet sigue igual, dice mi equipo». «Los textos se salen del botón también». «Utiliza los filtros. No inventes».
+**(a) Qué se cambió**
+- «Equipo» es el quinto botón de la fila de «Redes», igual que sus vecinos, también en la tablet, el computador y el teléfono de lado. ☰ son solo las rayas en todos.
+- «Equipo» está solo ahí. En la cabecera de las pestañas ya no sale: en el teléfono empujaba ☰ fuera de la pantalla.
+- La letra de esos cinco botones se ajusta sola y por igual si no cabe (`PANT.ajusta`, familia `a`).
+- Con esto las banderas y ☰ ya no pisan el clima (el pendiente de la entrada anterior queda resuelto).
+**(b) Verificado:** `tests/telefono.cjs`, 15 casos (teléfono de pie y de lado, tablet de pie y de lado, computador), con dos anchos de letra: nada encimado, nada fuera de la cabecera, ningún texto fuera de su botón. La app de Kendra queda igual.
+**No comprobado:** la tablet y el iPhone reales de Jean.
+**Lección:** la orden valía para todos los aparatos y se aplicó solo al teléfono. Una orden sobre un botón vale en todas partes salvo que Jean diga otra cosa. Manda su última orden: `docs/aprobados/tableta-*.webp` es anterior a estas órdenes y ya no sirve de modelo para la cabecera ni para las voces.
+
 ## 29-dic-2026 · «Equipo» al lado de «Redes», ☰ sin forma de botón y voces fuera de la tablet
 
 **Orden Founder (29-dic):** «El botón ese se llamará solo equipo. Y lo ubicarás al lado de Redes». «[☰] deja de ser un botón y será solo rayas discretas». «No estás autorizado a cambiar el diseño, sigue las órdenes». «Si en versión tablet también tienes el botón de Jan y de Melanie, lo borras».

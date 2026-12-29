@@ -31,9 +31,9 @@ Object.assign(PANT, {
     const mide = () => { const x = p.getBoundingClientRect().width / patron(p); return x > .5 && x < 3 ? x : 1; }, letra = (v) => { PANT.letra = v; for (const x of ['--pt-letra', '-webkit-text-size-adjust', 'text-size-adjust']) R.style.setProperty(x, v.toFixed(1) + '%', x[0] === '-' && x[1] === '-' ? '' : 'important'); };
     let k = mide(); if (Math.abs(k - 1) >= .015) { const v = (PANT.letra || 100) / k; if (v > 50 && v < 200) { letra(v); const n = mide(); if (Math.abs(n - 1) > Math.abs(k - 1) - .01) letra(100); k = mide(); } }
     if (k < 1.015) k = 1; if (k > 1) PANT.encoge(k); // el aparato no deja corregirla: se compensa texto a texto
-    for (const [n, q] of tumbado() ? TUMBADO : FAMILIAS) {
+    for (const [n, q] of tumbado() || document.querySelector('.jh-alerts>.janus-team-panel') ? TUMBADO : FAMILIAS) {
       if (n > 'l' && n < 'q' && !document.querySelector('.jh-more[open]')) continue; let f = 1 / k; const antes = parseFloat(R.style.getPropertyValue('--fit-' + n)) || 1;
-      for (const b of document.querySelectorAll(q)) { const s = [...b.children].filter((x) => x.matches('span:not(.jh-symbol)')).at(-1); if (!s || !b.offsetParent) continue; const g = document.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect().width / antes, otros = n === 'p' || (n === 'm' && getComputedStyle(b).flexDirection === 'row') ? b.firstElementChild.offsetWidth + 14 : 0, hay = b.clientWidth - otros - (n === 'a' ? 4 : 8); if (w > 0 && hay > 0) f = Math.min(f, hay / w); }
+      for (const b of document.querySelectorAll(q)) { const s = [...b.children].filter((x) => x.matches('span:not(.jh-symbol,.jtp-lamps)')).at(-1); if (!s || !b.offsetParent) continue; const g = document.createRange(); g.selectNodeContents(s); const w = g.getBoundingClientRect().width / antes, otros = n === 'p' || (n === 'm' && getComputedStyle(b).flexDirection === 'row') ? b.firstElementChild.offsetWidth + 14 : 0, hay = b.clientWidth - otros - (n !== 'a' ? 8 : tumbado() ? 4 : 6); if (w > 0 && hay > 0) f = Math.min(f, hay / w); }
       f = Math.max(.55, Math.floor(f * 100) / 100); if (f !== antes) R.style.setProperty('--fit-' + n, f);
     }
   },
@@ -42,7 +42,7 @@ PANT.encoge = (k) => { const c = parseFloat(getComputedStyle(document.getElement
 /** Ancho verdadero del texto patrón con la letra que tenga ESTE aparato: el lienzo no obedece al ajuste de letra de la página. Comparar con el ancho de «Inter», que iPhone y Samsung no traen, cambiaba toda la letra sin motivo (27-12-2026). */
 const patron = (p) => { const x = (patron.x = patron.x || document.createElement('canvas').getContext('2d')); x.font = '800 100px Inter,system-ui,sans-serif'; return x.measureText(p.textContent).width || 1e9; };
 const FAMILIAS = [['b', '.jh-alerts>.jh-cta,.jh-nav>.jh-cta,.jh-more>summary'], ['q', '.jh-quick button'], ['m', '.jh-more-list>.jh-cta:not(.pt-piel)'], ['p', '.jh-more-list>.pt-piel']];
-/** Teléfono tumbado: arriba caben botones estrechos y abajo anchos; «Solicitudes» no encoge la letra de los de abajo. */
+/** Teléfono tumbado, o con «Equipo» en la fila: arriba caben botones estrechos y abajo anchos; «Solicitudes» no encoge la letra de los de abajo. */
 const TUMBADO = [['a', FAMILIAS[0][1].split(',')[0]], ['b', FAMILIAS[0][1].split(',').slice(1).join()], ...FAMILIAS.slice(1)];
 /* Se repasa tras cada repintado, al girar el teléfono, al abrir «Más» y cuando la letra termina de cargar. */
 { let q = 0, z = 0; const pide = () => { if (!q) q = requestAnimationFrame(() => { q = 0; PANT.ajusta(); if (PANT.pagina) { PANT.pagina(); clearTimeout(z); z = setTimeout(() => PANT.pagina(), 260); /* cuando iconos y letra ya tienen su tamaño */ } }); };
