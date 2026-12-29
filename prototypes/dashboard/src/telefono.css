@@ -12,7 +12,7 @@
   .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now :is(strong,p){display:inline-block;margin:0;height:30px;line-height:30px;vertical-align:top}
   .jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p{margin-inline-start:7px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p b{line-height:30px}.jh-shell .jh-wx.jh-wx:has(.jh-wind) .wx-now.wx-now p small{display:none}
 }
-/* Teléfono estrecho: el nombre, «Mi equipo», las banderas y ☰ siguen en un solo renglón. */
+/* Teléfono estrecho: el nombre, las banderas y ☰ siguen en un solo renglón. */
 @media (max-width:25.9em) and (max-aspect-ratio:1/1){
   .jh-shell.jh-shell .jh-header{column-gap:4px}.jh-shell .janus-language-switch.janus-language-switch{gap:5px}
   .jh-shell .jh-brand .jh-logo{width:46px;height:46px}
@@ -20,3 +20,12 @@
   .jh-shell .jh-wx.jh-wx.jh-wx .wx-next.wx-next :is(small,b),.jh-shell .jh-wx.jh-wx.jh-wx .wx-air.wx-air{font-size:12.5px;letter-spacing:-.02em}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next.wx-next{gap:2px}.jh-shell .jh-wx.jh-wx.jh-wx .wx-next.wx-next>span{gap:1px}
 }
 @media (max-width:47.5em) and (max-aspect-ratio:1/1) and (max-height:720px){.jh-shell.jh-shell.jh-shell{padding-top:calc(max(env(safe-area-inset-top),var(--tope,0px)) + 7px)}.jh-shell .jh-hero .jh-who [data-founder-welcome]{font-size:18px}}
+/* «Equipo», al lado de «Redes»: cinco botones iguales en la misma fila (Jean, 29-12-2026). Sus luces y su aviso, en la esquina. */
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){
+  .jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts:has(>.janus-team-panel){grid-template-columns:repeat(5,minmax(0,74px));column-gap:clamp(4px,1.4vw,6px)}
+  .jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts:has(>.janus-team-panel)>.jh-cta.jh-cta:not(.off){font-size:clamp(10.4px,2.75vw,11.8px);letter-spacing:-.03em}
+  .jh-shell.jh-shell.jh-shell .jh-alerts>.janus-team-panel.b3d.b3d:not(.off){position:relative;display:flex;justify-content:center;align-items:center;min-height:0;block-size:var(--bh)}
+  .jh-shell.jh-shell .jh-alerts>.janus-team-panel.b3d .jtp-title.jtp-title{font:inherit!important;letter-spacing:inherit}
+  .jh-shell.jh-shell .jh-alerts>.janus-team-panel.b3d .jtp-icon.jtp-icon{width:var(--bi);height:var(--bi);inline-size:var(--bi);block-size:var(--bi);animation:none}
+  .jh-shell .jh-alerts>.janus-team-panel .jtp-lamps{position:absolute;inset:3px 4px auto auto;gap:2px}.jh-shell .jh-alerts>.janus-team-panel .jtp-lamp{inline-size:7px;block-size:7px;font-size:0}
+}

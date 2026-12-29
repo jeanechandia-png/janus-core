@@ -18,7 +18,6 @@
 .jh-shell .janus-header-tools{gap:calc(.5*var(--u));margin-inline-start:0}
 .jh-shell .janus-header-tools .janus-language-switch{gap:calc(.3*var(--u))}
 .jh-shell .janus-header-tools .janus-language-button{inline-size:calc(3.6*var(--u));block-size:calc(3.6*var(--u));min-inline-size:0;min-block-size:0;flex:0 0 auto;padding:calc(.25*var(--u))}
-.jh-shell .janus-access-menu>summary{width:calc(4.4*var(--u))!important;height:calc(4.4*var(--u))!important;font-size:calc(2.2*var(--u));border-radius:calc(1.1*var(--u))}
 .jh-shell .janus-team-panel.b3d:not(.off){flex-direction:column;min-height:calc(5.2*var(--u));padding:calc(.3*var(--u)) calc(.7*var(--u));gap:0;block-size:auto}.jh-shell .janus-team-panel .jtp-title{font-size:calc(1.32*var(--u))!important}.jh-shell .janus-team-panel.b3d .jtp-icon{width:calc(2.6*var(--u));height:calc(2.6*var(--u))}
 
 /* Janus y la conversación */
