@@ -147,16 +147,22 @@ try {
   ok('archivos: subir y VER solo en proyectos propios; sin descarga para colaboradores; aperturas registradas');
 
   // ── Agenda: lo personal es privado; el CEO solo ve lo de trabajo ──────────────────────────────
-  const priv = await call('POST', '/api/work/agenda', dev, { date: '2026-12-01', time: '17:00', text: 'Recoger el coche' }, 201);
+  // El panel omite los elementos terminados de días anteriores.
+  const upcoming = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const priv = await call('POST', '/api/work/agenda', dev, { date: upcoming(2), time: '17:00', text: 'Recoger el coche' }, 201);
   assert.equal(priv.item.visibility, 'private');
-  const avail = await call('POST', '/api/work/agenda', dev, { kind: 'availability', visibility: 'private', date: '2026-12-02', time: '09:00', endTime: '14:00' }, 201);
+  const avail = await call('POST', '/api/work/agenda', dev, { kind: 'availability', visibility: 'private', date: upcoming(3), time: '09:00', endTime: '14:00' }, 201);
   assert.equal(avail.item.visibility, 'work', 'la disponibilidad siempre es de trabajo');
-  const linked = await call('POST', '/api/work/agenda', dev, { date: '2026-12-03', text: 'Entregar paginación', projectId: 'p-api', visibility: 'private' }, 201);
+  const linked = await call('POST', '/api/work/agenda', dev, { date: upcoming(4), text: 'Entregar paginación', projectId: 'p-api', visibility: 'private' }, 201);
   assert.equal(linked.item.visibility, 'work', 'lo ligado a un proyecto siempre es de trabajo');
-  await call('POST', '/api/work/agenda', dev, { date: '2026-12-03', text: 'x', projectId: 'p-privado' }, 403);
+  await call('POST', '/api/work/agenda', dev, { date: upcoming(4), text: 'x', projectId: 'p-privado' }, 403);
   await call('POST', '/api/work/agenda', dev, { date: 'mañana', text: 'x' }, 400);
-  await call('POST', '/api/work/agenda', founder, { date: '2026-12-03', text: 'x' }, 403);
-  await call('POST', '/api/work/agenda', null, { date: '2026-12-03', text: 'x' }, 401);
+  const ownReminder = await call('POST', '/api/work/agenda', founder, { date: upcoming(4), text: 'Recordatorio propio' }, 201);
+  assert.equal(ownReminder.item.visibility, 'private');
+  const ownAgenda = await call('GET', '/api/work/agenda?scope=own', founder, undefined, 200);
+  assert.ok(ownAgenda.items.some(item => item.id === ownReminder.item.id));
+  assert.ok(!ownAgenda.items.some(item => item.id === priv.item.id));
+  await call('POST', '/api/work/agenda', null, { date: upcoming(4), text: 'x' }, 401);
   assert.equal((await call('GET', '/api/work/agenda', dev, undefined, 200)).items.length, 3);
   const founderAgenda = await call('GET', '/api/work/agenda', founder, undefined, 200);
   assert.equal(founderAgenda.scope, 'work-only'); assert.equal(founderAgenda.items.length, 2);
@@ -204,7 +210,7 @@ try {
   await call('POST', '/api/work/push/subscription', dev, { endpoint: 'http://127.0.0.1:1/push', keys: deviceKeys }, 400);
   await call('POST', '/api/work/push/subscription', dev, { endpoint: 'https://web.push.apple.com/dispositivo-1', keys: deviceKeys }, 201);
   assert.equal((await call('GET', '/api/work/push', dev, undefined, 200)).devices, 1);
-  await call('GET', '/api/work/push', founder, undefined, 403);
+  assert.equal((await call('GET', '/api/work/push', founder, undefined, 200)).devices, 0, 'las suscripciones del colaborador no cuentan para el titular');
   await call('DELETE', '/api/work/push/subscription', dev, { endpoint: 'https://web.push.apple.com/dispositivo-1' }, 200);
   assert.equal((await call('GET', '/api/work/push', dev, undefined, 200)).devices, 0);
   const sw = await fetch(`${base}/work-sw.js`);
