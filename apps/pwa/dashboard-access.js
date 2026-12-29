@@ -23,7 +23,7 @@ controls.setAttribute('aria-label', uiLabel('founder', 'headerTools'));
 const languageControl = document.createElement('div');
 languageControl.className = 'janus-language-switch';
 controls.append(languageControl);
-// «Mi equipo»: tarjeta con una lucecita por colaborador; al tocarla se abre «¿Cómo va el equipo?» (/work/team).
+// «Equipo»: tarjeta con una lucecita por colaborador; al tocarla se abre «¿Cómo va el equipo?» (/work/team).
 // Tablet/escritorio: en la cabecera (la rejilla aprobada no se toca). Teléfono: tarjeta en la columna.
 const teamText = {
   es: { close: 'Cerrar', full: 'Ver el detalle del equipo', signin: 'Toca «Identificarme» para ver a tu equipo.', unavailable: 'Ahora no se puede leer el estado del equipo. Se reintenta solo.', states: { working: 'Trabajando', unconfirmed: 'Sesión abierta, sin señal', paused: 'En pausa', online: 'Conectado', offline: 'Desconectado' },
@@ -31,11 +31,10 @@ const teamText = {
   nl: { close: 'Sluiten', full: 'Teamdetails bekijken', signin: 'Log in om je team te zien.', unavailable: 'De teamstatus is nu niet beschikbaar. We proberen het vanzelf opnieuw.', states: { working: 'Aan het werk', unconfirmed: 'Sessie open, geen signaal', paused: 'Gepauzeerd', online: 'Online', offline: 'Offline' },
     since: (t) => `sinds ${t}`, seen: (m) => `${m} min geleden gezien`, attention: (n) => (n === 1 ? '1 punt vraagt aandacht' : `${n} punten vragen aandacht`) },
 };
-const phoneRow = matchMedia('(max-width:47.5em) and (max-aspect-ratio:1/1)'); // teléfono en vertical
 const team = mountTeamPanel({
   back: location.pathname === '/dashboard/b' ? '/dashboard/b' : '/dashboard/a',
   labels: () => ({
-    title: phoneRow.matches ? (currentLanguage('founder') === 'nl' ? 'Team' : 'Equipo') : uiLabel('founder', 'team'),
+    title: uiLabel('founder', 'team'),
     open: uiLabel('founder', 'teamOpen'),
     empty: uiLabel('founder', 'teamEmpty'),
     ...teamText[currentLanguage('founder')],
@@ -359,13 +358,13 @@ document.addEventListener('janus:core-restarted', () => { founderCheckedToken = 
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
 let menuRoute = location.hash;
-// En el teléfono, «Equipo» es el quinto botón de su fila, al lado de «Redes» (Jean, 29-12-2026). En los demás tamaños no cambia nada.
+// En la portada, «Equipo» es el quinto botón de su fila, al lado de «Redes», en todos los aparatos (Jean, 29-12-2026).
 function placeTeam() {
-  const row = phoneRow.matches && document.querySelector('#dash .jh-shell>.jh-header>.jh-alerts');
+  const row = document.querySelector('#dash .jh-shell>.jh-header>.jh-alerts');
   if (row) { if (row.lastElementChild !== team.compact) row.append(team.compact); }
+  else if (controls.closest('#view')) team.compact.remove(); // en las pestañas no hay fila: ahí empujaba ☰ fuera del teléfono
   else if (team.compact.parentElement !== controls) controls.prepend(team.compact);
 }
-phoneRow.addEventListener('change', () => { placeTeam(); team.repaint(); });
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
     || document.querySelector('#dash .a2h, #dash .pvh, #dash .hd, #dash .pl-hd');
