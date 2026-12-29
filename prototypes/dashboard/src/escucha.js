@@ -37,7 +37,7 @@ document.addEventListener('janus:voice-failed', (ev) => {
 const voiceChip = () => {
   const V = window.JanusAssistantVoice || {};
   if (V.ready === false && hasSession()) return '<button type="button" class="jh-voz off" data-janus-ecosystem="voice">' + escT('Activar la voz de ', 'Stem activeren: ') + '<b>' + voiceName() + '</b></button>';
-  return isPhone() && PANT.una() ? '' : voiceSeg(); // en el teléfono la voz se elige en ☰, no en la portada (Jean, 28-12-2026)
+  return PANT.una() ? '' : voiceSeg(); // la voz se elige en ☰; ni el teléfono ni la tablet llevan los botones (Jean, 29-12-2026)
 };
 window.addEventListener('janus:voice-profile', () => rerender());
 function escTitle() {

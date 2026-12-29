@@ -1,3 +1,12 @@
+## 29-dic-2026 · «Equipo» al lado de «Redes», ☰ sin forma de botón y voces fuera de la tablet
+
+**Orden Founder (29-dic):** «El botón ese se llamará solo equipo. Y lo ubicarás al lado de Redes». «[☰] deja de ser un botón y será solo rayas discretas». «No estás autorizado a cambiar el diseño, sigue las órdenes». «Si en versión tablet también tienes el botón de Jan y de Melanie, lo borras».
+**(a) Qué se cambió**
+- Teléfono en vertical: «Equipo» es el quinto botón de la fila, al lado de «Redes» e igual que sus vecinos; ☰ son solo las rayas y abre el mismo menú.
+- Tablet: la portada ya no lleva Melanie / Jean. En todos los aparatos la voz se elige en ☰.
+**(b) Intacto:** el resto de la cabecera de la tablet, el teléfono de lado y la app de Kendra.
+**(c) Pendiente:** en ventanas apaisadas de 1024 a 1280 px de ancho, la cabecera de la tablet deja las banderas y ☰ encima del clima. Ya pasaba antes de este cambio; no se toca sin orden de Jean.
+
 ## 28-dic-2026 · Portada del teléfono en vertical
 
 **Orden Founder (28-dic):** «Si pongo el teléfono de forma lateral, se ve bien, pero así se ve terrible». «Eso de Jan y Melanie sale de ahí… Eso ya se ve en la configuración de las rayitas».

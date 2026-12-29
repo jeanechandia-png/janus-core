@@ -31,10 +31,11 @@ const teamText = {
   nl: { close: 'Sluiten', full: 'Teamdetails bekijken', signin: 'Log in om je team te zien.', unavailable: 'De teamstatus is nu niet beschikbaar. We proberen het vanzelf opnieuw.', states: { working: 'Aan het werk', unconfirmed: 'Sessie open, geen signaal', paused: 'Gepauzeerd', online: 'Online', offline: 'Offline' },
     since: (t) => `sinds ${t}`, seen: (m) => `${m} min geleden gezien`, attention: (n) => (n === 1 ? '1 punt vraagt aandacht' : `${n} punten vragen aandacht`) },
 };
+const phoneRow = matchMedia('(max-width:47.5em) and (max-aspect-ratio:1/1)'); // teléfono en vertical
 const team = mountTeamPanel({
   back: location.pathname === '/dashboard/b' ? '/dashboard/b' : '/dashboard/a',
   labels: () => ({
-    title: uiLabel('founder', 'team'),
+    title: phoneRow.matches ? (currentLanguage('founder') === 'nl' ? 'Team' : 'Equipo') : uiLabel('founder', 'team'),
     open: uiLabel('founder', 'teamOpen'),
     empty: uiLabel('founder', 'teamEmpty'),
     ...teamText[currentLanguage('founder')],
@@ -358,6 +359,13 @@ document.addEventListener('janus:core-restarted', () => { founderCheckedToken = 
 setInterval(() => { if (!document.hidden && sessionToken()) { founderCheckedToken = null; void checkFounderEntry(); } }, 5 * 60_000);
 
 let menuRoute = location.hash;
+// En el teléfono, «Equipo» es el quinto botón de su fila, al lado de «Redes» (Jean, 29-12-2026). En los demás tamaños no cambia nada.
+function placeTeam() {
+  const row = phoneRow.matches && document.querySelector('#dash .jh-shell>.jh-header>.jh-alerts');
+  if (row) { if (row.lastElementChild !== team.compact) row.append(team.compact); }
+  else if (team.compact.parentElement !== controls) controls.prepend(team.compact);
+}
+phoneRow.addEventListener('change', () => { placeTeam(); team.repaint(); });
 function mountInExistingHeader() {
   const header = document.querySelector('#view:not([hidden]) .vh')
     || document.querySelector('#dash .a2h, #dash .pvh, #dash .hd, #dash .pl-hd');
@@ -379,8 +387,9 @@ function mountTeamCard() {
 }
 const app = document.getElementById('app');
 if (app) {
-  new MutationObserver(() => { mountInExistingHeader(); mountTeamCard(); paintFounderEntry();}).observe(app, { childList: true, subtree: true });
+  new MutationObserver(() => { mountInExistingHeader(); placeTeam(); mountTeamCard(); paintFounderEntry();}).observe(app, { childList: true, subtree: true });
   mountInExistingHeader();
+  placeTeam();
   mountTeamCard();
   void checkFounderEntry().then(autoEnterFounder);
   void noticeIfCoreIsOff();
