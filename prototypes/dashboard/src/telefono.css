@@ -36,8 +36,6 @@
 @media (max-width:47.5em) and (max-aspect-ratio:1/1){
   .jh-shell.jh-shell.jh-shell .jh-header>.jh-alerts.jh-alerts:has(>.janus-team-panel){flex:none;grid-template-columns:repeat(5,minmax(0,74px));column-gap:clamp(4px,1.4vw,6px)}
 }
-/* El aviso rojo de aprobaciones, solo con su número: el texto ya está en el botón «Aprobar» y la fila necesita el sitio. */
-.jh-shell .jh-header:has(.janus-team-panel) .janus-approvals-chip{padding:0 9px;gap:4px}.jh-shell .jh-header:has(.janus-team-panel) .janus-approvals-chip .jap-text{display:none}
 /* ☰: solo las rayas, discretas; no es un botón, en ningún aparato. El dedo conserva sus 44 px. */
 .stage.stage.stage :is(#view,.jh-shell) .janus-access-menu>summary{width:44px!important;height:44px!important;border:0;background:none!important;box-shadow:none!important;color:#d9c9a3!important;font:400 21px/1 system-ui,sans-serif;text-shadow:none;opacity:.8}
 .stage.stage.stage.b :is(#view,.jh-shell) .janus-access-menu>summary{color:#24437c!important}
