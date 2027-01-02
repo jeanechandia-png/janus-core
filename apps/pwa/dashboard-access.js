@@ -263,11 +263,21 @@ document.addEventListener('click', event => {
 // ya tiene su llave registrada, JANUS entra solo al abrir, al volver a la app y cuando la sesión caduca.
 // La llave privada no sale del navegador; si falta o no coincide, se avisa y no se reintenta en bucle.
 let autoEntryBlocked = false;
+// En el teléfono, sin llave no hay «Vincular»: se vuelve a la puerta y basta la cara (Jean, 02-01-2027).
+// Pasa al poner el icono: el iPhone le copia el pase de Safari, pero no la llave.
+let leavingToDoor = false;
+async function faceDoor() {
+  if (leavingToDoor) return true;
+  leavingToDoor = true;
+  try { leavingToDoor = (await fetch('/enlace/sal', { method: 'POST', cache: 'no-store' })).ok; } catch { leavingToDoor = false; }
+  if (leavingToDoor) location.replace('/');
+  return leavingToDoor;
+}
 async function autoEnterFounder() {
   if (founderAuthBusy || autoEntryBlocked || document.hidden || coreWait || !autoEntryAllowed()) return;
   if (founderVerifiedToken && founderVerifiedToken === sessionToken()) return;
   if (sessionToken()) return;
-  if (!await loadDeviceKey()) return;
+  if (!await loadDeviceKey()) { await faceDoor(); return; }
   await enterFounder(true);
 }
 // El chat y la voz piden la sesión en vez de mandar a Jean a buscar un botón: true cuando ya se puede contestar.
@@ -301,6 +311,7 @@ async function enterFounder(silent) {
   try {
     const key = await loadDeviceKey();
     if (!key) {
+      if (await faceDoor()) return;
       showFounderSetup = true;
       founderNotice = founderCopy('Vincula este dispositivo una sola vez.', 'Koppel dit apparaat eenmalig.');
       return;
@@ -312,6 +323,7 @@ async function enterFounder(silent) {
     founderSessionChanged(); void lookForFounder().then(() => setTimeout(autoGestures, 1500));
   } catch (error) {
     const cause = authFailure(error);
+    if ((cause === 'unregistered' || cause === 'mismatch') && await faceDoor()) return;
     if (cause !== 'off') autoEntryBlocked = true;
     showFounderSetup = cause === 'unregistered';
     if (cause === 'off') waitForCore(true);

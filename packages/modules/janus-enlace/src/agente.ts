@@ -173,6 +173,8 @@ export function startEnlace(options: EnlaceOptions): Enlace {
       const device = findDevice(head.h.cookie);
       if (!device) { live.delete(id); send(T.RES, id, { s: 401, puerta: true, h: {} }); send(T.FIN, id); return; }
       if (head.h.origin && head.h.origin !== base.origin) { answer(id, 403, { ok: false, error: 'Origen no permitido.' }); return; }
+      // El iPhone copia el pase al icono, pero no la llave: se retira el pase de este navegador y la puerta pide la cara.
+      if (head.m === 'POST' && head.u === '/enlace/sal') { answer(id, 200, { ok: true }, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax` }); return; }
       if (!/^\/(?!\/)/.test(head.u)) { answer(id, 400, { ok: false, error: 'Dirección no válida.' }); return; }
       seen(device);
       const headers = cruzan(head.h), accepts = /\bgzip\b/.test(String(headers['accept-encoding'] ?? '')), known = String(headers['if-none-match'] ?? ''), ranged = 'range' in headers;

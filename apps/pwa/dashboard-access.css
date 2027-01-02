@@ -357,3 +357,5 @@
 /* Platino: letra oscura sobre claro también en «Mi equipo» del teléfono. */
 .stage.b .janus-team-card{color:#15223c;border-color:#8fa9d2;background:linear-gradient(180deg,#fff,#eaf1fc)}
 .stage.b .janus-team-card :is(.jtp-title,.jtp-go){color:#0c2f7a}.stage.b .janus-team-card :is(small,.jtp-empty,.jtp-none,.jtp-more){color:#46546e}
+/* Teléfono: mientras se ve el aviso de la entrada, sobra «Identificación necesaria»; los dos textos se montaban. */
+@media (max-width:47.5em) and (max-aspect-ratio:1/1){.jh-shell .jh-hero:has([data-founder-entry-status]:not(:empty)) .jh-state{display:none}}

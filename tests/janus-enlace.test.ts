@@ -191,6 +191,17 @@ test('quitar el teléfono lo deja fuera; la tablet apagada se dice y al volver s
   assert.equal((await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'buena' } }, { 'x-forwarded-for': '10.0.2.2' })).status, 403);
 });
 
+test('un icono con el pase pero sin la llave vuelve a la puerta; los demás siguen dentro', async () => {
+  const cookie = cookieOf(await join1('10.0.3.1')); seen.length = 0;
+  assert.equal((await ask('/enlace/sal', { method: 'POST' })).status, 401, 'sin pase no hay nada que retirar');
+  assert.equal((await ask('/enlace/sal', { method: 'POST', headers: { cookie, origin: 'https://evil.example' } })).status, 403);
+  const out = await ask('/enlace/sal', { method: 'POST', headers: { cookie } }); assert.equal(out.status, 200);
+  assert.match(String(out.headers['set-cookie']?.[0]), /^__Host-janus=; Path=\/; Max-Age=0; Secure; HttpOnly/); assert.equal(seen.length, 0, 'no llega a Janus');
+  assert.match((await ask('/', { headers: { accept: 'text/html' } })).text, /Entrar con mi cara/);
+  assert.equal((await ask('/', { headers: { cookie } })).status, 200, 'Safari, con el mismo pase, sigue dentro');
+  assert.equal((await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'buena' } }, { 'x-forwarded-for': '10.0.3.1' })).status, 201, 'y el icono entra solo con la cara');
+});
+
 test('demasiados intentos desde un mismo sitio se frenan en la dirección', async () => {
   let last = 0; for (let i = 0; i < 13; i += 1) last = (await door('entra', { llave: pem(phoneKey()), respuesta: { cara: 'mala' } }, { 'x-forwarded-for': '10.9.9.9' })).status; assert.equal(last, 429);
 });

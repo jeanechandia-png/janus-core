@@ -1,3 +1,15 @@
+## 2-ene-2027 · El icono del teléfono ya no se queda sin sesión
+
+**Aviso Founder (2-ene):** «Entro a mi app y no es la misma, está desactualizada», con captura: versión al día, pero sin sesión y con «Vincular este dispositivo».
+**Causa (reproducida en navegador simulado):** el icono tenía el pase de entrada, pero no la llave del aparato. Con pase, la dirección no enseña la puerta; sin llave, la dashboard no puede entrar. Que el iPhone copie el pase de Safari al icono y no la llave es la explicación que encaja; no se ha visto en su aparato.
+**(a) Qué se cambió**
+- `dashboard-access.js`: si falta la llave, o la tablet no la conoce, se vuelve a la puerta y basta la cara. Nunca «Vincular» por la dirección.
+- `janus-enlace`: `POST /enlace/sal` retira el pase de ese navegador. Los demás aparatos siguen dentro. El relevo no cambia.
+- Teléfono: el aviso de entrada y «Identificación necesaria» ya no se montan.
+**(b) Verificado:** `tests/janus-enlace.test.ts` y recorrido simulado Safari → icono → cara → reabrir; la tablet entra como siempre.
+**No comprobado:** el iPhone real de Jean.
+**Lección:** la prueba del icono borraba el pase y la llave a la vez; el caso real es con pase y sin llave.
+
 ## 29-dic-2026 (2) · «Equipo» y ☰ discreto en todos los aparatos, y ningún texto fuera de su botón
 
 **Orden Founder (29-dic):** «La versión tablet sigue igual, dice mi equipo». «Los textos se salen del botón también». «Utiliza los filtros. No inventes».
